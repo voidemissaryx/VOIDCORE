@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -7,6 +9,7 @@ class VoidcoreAuthService {
   static const _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
   static const _access = 'voidcore.auth.access';
   static const _refresh = 'voidcore.auth.refresh';
+  static const _cachedUser = 'voidcore.auth.cached_user';
   static const _storage = FlutterSecureStorage();
   static const redirectUrl = 'voidcore://auth-callback';
   static bool get isConfigured => _url.startsWith('https://') && _key.isNotEmpty;
@@ -16,17 +19,53 @@ class VoidcoreAuthService {
     if (!isConfigured) return null;
     var token = await _getAccessToken();
     if (token == null) return null;
-    var r = await http.get(Uri.parse('$_base/auth/v1/user'),
-      headers: {'apikey': _key, 'Authorization': 'Bearer $token'});
-    if (r.statusCode == 401) {
-      token = await _getAccessToken(forceRefresh: true);
-      if (token == null) return null;
-      r = await http.get(Uri.parse('$_base/auth/v1/user'),
-        headers: {'apikey': _key, 'Authorization': 'Bearer $token'});
+
+    try {
+      var r = await http.get(
+        Uri.parse('$_base/auth/v1/user'),
+        headers: {'apikey': _key, 'Authorization': 'Bearer $token'},
+      ).timeout(const Duration(seconds: 7));
+      if (r.statusCode == 401) {
+        token = await _getAccessToken(forceRefresh: true);
+        if (token == null) return null;
+        r = await http.get(
+          Uri.parse('$_base/auth/v1/user'),
+          headers: {'apikey': _key, 'Authorization': 'Bearer $token'},
+        ).timeout(const Duration(seconds: 7));
+      }
+      if (r.statusCode == 200) {
+        final user = _map(r.body);
+        if (user.isNotEmpty) {
+          await _storage.write(key: _cachedUser, value: jsonEncode(user));
+          return user;
+        }
+      }
+      if (r.statusCode == 401) await _clear();
+      return null;
+    } on SocketException {
+      return _readOfflineUser();
+    } on TimeoutException {
+      return _readOfflineUser();
+    } on http.ClientException {
+      return _readOfflineUser();
     }
-    if (r.statusCode == 200) return _map(r.body);
-    if (r.statusCode == 401) await _clear();
-    return null;
+  }
+
+  /// Restores the last server-confirmed identity only when this device still has
+  /// the locally stored session tokens. This is an offline UI session, not proof
+  /// that Supabase would currently accept the session or authorize sensitive actions.
+  Future<Map<String, dynamic>?> _readOfflineUser() async {
+    final access = await _storage.read(key: _access);
+    final refresh = await _storage.read(key: _refresh);
+    if ((access == null || access.isEmpty) &&
+        (refresh == null || refresh.isEmpty)) {
+      return null;
+    }
+    final encoded = await _storage.read(key: _cachedUser);
+    if (encoded == null || encoded.isEmpty) return null;
+    final user = _map(encoded);
+    if (user.isEmpty) return null;
+    return {...user, '_offline_session': true};
   }
 
   /// Creates the user and asks Supabase Auth to send its email OTP.
@@ -155,9 +194,10 @@ class VoidcoreAuthService {
   Future<bool> isAdmin() async {
     if (!isConfigured) return false;
     final user = await currentUser();
-    final id = user?['id'];
+    if (user == null || user['_offline_session'] == true) return false;
+    final id = user['id'];
     if (id is! String || id.isEmpty) return false;
-    final metadata = user?['user_metadata'];
+    final metadata = user['user_metadata'];
     final username = metadata is Map
         ? (metadata['username'] ?? '').toString().toLowerCase()
         : '';
@@ -267,7 +307,11 @@ class VoidcoreAuthService {
     if (d['access_token'] is String) await _storage.write(key: _access, value: d['access_token']);
     if (d['refresh_token'] is String) await _storage.write(key: _refresh, value: d['refresh_token']);
   }
-  Future<void> _clear() async { await _storage.delete(key: _access); await _storage.delete(key: _refresh); }
+  Future<void> _clear() async {
+    await _storage.delete(key: _access);
+    await _storage.delete(key: _refresh);
+    await _storage.delete(key: _cachedUser);
+  }
   static Map<String, dynamic> _map(String body) {
     try { final v = jsonDecode(body); return v is Map ? Map<String, dynamic>.from(v) : {}; }
     catch (_) { return {}; }
