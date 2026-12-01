@@ -8,6 +8,7 @@ import 'ui/home_page.dart';
 import 'ui/setup_wizard.dart';
 import 'ui/theme.dart';
 import 'services/voidcore_auth.dart';
+import 'ui/forced_update_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -99,9 +100,11 @@ class _RootState extends State<_Root> {
   @override
   Widget build(BuildContext context) {
     final needsSetup = AppScope.of(context).needsSetup;
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
-      child: needsSetup ? const SetupWizard(key: ValueKey('setup')) : const HomePage(key: ValueKey('home')),
+    return ForcedUpdateGate(
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: needsSetup ? const SetupWizard(key: ValueKey('setup')) : const HomePage(key: ValueKey('home')),
+      ),
     );
   }
 }
