@@ -233,6 +233,12 @@ class VoidcoreAuthService {
     return data;
   }
 
+  /// Fetches the centrally managed VPN policy for an authenticated app session.
+  /// The Edge Function verifies the access token and returns only public service status.
+  Future<Map<String, dynamic>> vpnServiceStatusRequest() {
+    return adminServicesRequest({'action': 'get'});
+  }
+
   Future<Map<String, dynamic>> adminServicesRequest(Map<String, dynamic> body) async {
     final token = await _getAccessToken();
     if (token == null) throw Exception('Sign in to continue.');
