@@ -17,7 +17,7 @@ import 'update_banner.dart';
 import 'v2rayng_page.dart';
 import 'voidcore_account_page.dart';
 import 'cf_accounts_page.dart';
-import 'admin_users_page.dart';
+import 'admin_dashboard_page.dart';
 import '../services/voidcore_auth.dart';
 
 enum _AppSection { voidCore, v2rayNg }
@@ -177,7 +177,7 @@ class _HomePageState extends State<HomePage> {
             return IconButton(
               tooltip: 'Admin Dashboard',
               icon: const Icon(Symbols.admin_panel_settings_rounded),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminUsersPage())),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminDashboardPage())),
             );
           }),
           IconButton(tooltip: 'Settings', icon: const Icon(Symbols.settings_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()))),
