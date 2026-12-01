@@ -3,7 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../services/voidcore_auth.dart';
 
 class AdminUsersPage extends StatefulWidget {
-  const AdminUsersPage({super.key});
+  final bool showAppBar;\n  const AdminUsersPage({super.key, this.showAppBar = true});
   @override
   State<AdminUsersPage> createState() => _AdminUsersPageState();
 }
