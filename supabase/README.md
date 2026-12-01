@@ -65,3 +65,22 @@ Keep JWT verification enabled. The function uses the server-side
 for every request. Never add the service-role key to Flutter or GitHub build variables.
 The admin dashboard lists accounts vertically and supports disable/enable, edit username/email/
 password, and permanent deletion. Admin accounts are protected from these actions.
+
+
+## 7. Remote VPN service controls
+
+Apply `migrations/202612010001_vpn_service_config.sql` in the Supabase SQL Editor.
+Deploy the protected Edge Function with JWT verification enabled:
+
+```sh
+supabase functions deploy admin-services
+```
+
+The function reads the central `vpn_service_config` row for signed-in users and allows
+only the immutable owner account or a profile with `role = 'admin'` to update it.
+Keep the Supabase service-role/secret key server-side only.
+
+The Admin Dashboard contains Services and Accounts tabs. Services saves the enabled,
+maintenance, and user-notice settings to Supabase. These settings are the remote policy
+source; they do not by themselves terminate an already-running VPN tunnel. Enforcing the
+policy on every client connection and on the VPN server is a separate integration step.
