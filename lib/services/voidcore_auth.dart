@@ -233,6 +233,21 @@ class VoidcoreAuthService {
     return data;
   }
 
+  Future<Map<String, dynamic>> adminServicesRequest(Map<String, dynamic> body) async {
+    final token = await _getAccessToken();
+    if (token == null) throw Exception('Sign in to continue.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/admin-services'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    );
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Service control request failed').toString());
+    }
+    return data;
+  }
+
   Future<void> signOut() async {
     final token = await _getAccessToken();
     try {
