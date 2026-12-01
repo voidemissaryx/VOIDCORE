@@ -965,7 +965,10 @@ class AppState extends ChangeNotifier {
       }
     } else {
       _trafficTimer?.cancel();
-      if (status == VpnStatus.disconnected) _servicePolicyTimer?.cancel();
+      if (status == VpnStatus.disconnected) {
+        _servicePolicyTimer?.cancel();
+        _servicePolicyTimer = null;
+      }
       upSpeed = downSpeed = 0;
       if (status == VpnStatus.disconnected) {
         pingMs = null;
@@ -1294,7 +1297,8 @@ class AppState extends ChangeNotifier {
   }
 
   void _startServicePolicyMonitor() {
-    _servicePolicyTimer ??= Timer.periodic(
+    if (_servicePolicyTimer?.isActive == true) return;
+    _servicePolicyTimer = Timer.periodic(
       const Duration(seconds: 20),
       (_) => unawaited(_checkRemoteServicePolicy()),
     );

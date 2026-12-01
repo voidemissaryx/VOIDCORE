@@ -246,7 +246,7 @@ class VoidcoreAuthService {
       Uri.parse('$_base/functions/v1/admin-services'),
       headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
       body: jsonEncode(body),
-    );
+    ).timeout(const Duration(seconds: 8));
     final data = _map(response.body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception((data['error'] ?? 'Service control request failed').toString());
