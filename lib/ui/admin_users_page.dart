@@ -3,7 +3,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../services/voidcore_auth.dart';
 
 class AdminUsersPage extends StatefulWidget {
-  final bool showAppBar;\n  const AdminUsersPage({super.key, this.showAppBar = true});
+  final bool showAppBar;
+  const AdminUsersPage({super.key, this.showAppBar = true});
   @override
   State<AdminUsersPage> createState() => _AdminUsersPageState();
 }
@@ -97,10 +98,10 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('VOIDCORE Admin'),
+      appBar: widget.showAppBar ? AppBar(
+        title: const Text('Accounts'),
         actions: [IconButton(tooltip: 'Refresh accounts', onPressed: _loading ? null : _load, icon: const Icon(Symbols.refresh_rounded))],
-      ),
+      ) : null,
       body: _loading
         ? const Center(child: CircularProgressIndicator())
         : _error != null
