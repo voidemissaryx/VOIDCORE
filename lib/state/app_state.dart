@@ -23,6 +23,7 @@ import '../services/my_ip.dart';
 import '../services/net_errors.dart';
 import '../services/tor_bridges.dart';
 import '../services/updates.dart';
+import '../services/voidcore_auth.dart';
 import '../services/vpn_channel.dart';
 import '../services/warp.dart';
 import '../services/xray_config.dart';
@@ -207,6 +208,9 @@ class AppState extends ChangeNotifier {
   StreamSubscription<VpnStateEvent>? _stateSub;
   Timer? _trafficTimer;
   Timer? _lanTimer;
+  Timer? _servicePolicyTimer;
+  final _auth = VoidcoreAuthService();
+  bool _checkingServicePolicy = false;
 
   bool get isConnected => status == VpnStatus.connected;
   bool get isBusy =>
@@ -585,6 +589,7 @@ class AppState extends ChangeNotifier {
     _stateSub?.cancel();
     _trafficTimer?.cancel();
     _lanTimer?.cancel();
+    _servicePolicyTimer?.cancel();
     super.dispose();
   }
 
@@ -950,6 +955,7 @@ class AppState extends ChangeNotifier {
     exitDetail = event.detail;
     if (status == VpnStatus.connected) {
       _startTrafficTimer();
+      _startServicePolicyMonitor();
       if (!wasConnected && !sameSession) {
         needsReconnect = false;
         totalUp = totalDown = 0;
@@ -959,6 +965,7 @@ class AppState extends ChangeNotifier {
       }
     } else {
       _trafficTimer?.cancel();
+      if (status == VpnStatus.disconnected) _servicePolicyTimer?.cancel();
       upSpeed = downSpeed = 0;
       if (status == VpnStatus.disconnected) {
         pingMs = null;
@@ -1007,6 +1014,7 @@ class AppState extends ChangeNotifier {
     status = VpnStatus.connecting;
     notifyListeners();
     try {
+      await _ensureRemoteVpnServiceAvailable();
       if (!await VpnChannel.prepare(vpn: !proxyMode)) {
         throw StateError('VPN permission denied');
       }
@@ -1053,6 +1061,7 @@ class AppState extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
+      await _ensureRemoteVpnServiceAvailable();
       if (status != VpnStatus.disconnected) {
         await VpnChannel.stop();
         await _waitUntilDisconnected();
@@ -1235,6 +1244,13 @@ class AppState extends ChangeNotifier {
       activeV2rayId = null;
     }
     if (status == VpnStatus.disconnected) return connect();
+    try {
+      await _ensureRemoteVpnServiceAvailable();
+    } catch (e) {
+      error = e is StateError ? e.message : '$e';
+      notifyListeners();
+      return;
+    }
     // Stop the current engine before starting the newly selected mode/configuration.
     needsReconnect = false;
     await VpnChannel.stop();
@@ -1255,6 +1271,55 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       error = e is StateError ? e.message : '$e';
       notifyListeners();
+    }
+  }
+
+  Future<void> _ensureRemoteVpnServiceAvailable() async {
+    final result = await _auth.vpnServiceStatusRequest();
+    final raw = result['service'];
+    if (raw is! Map) {
+      throw StateError('Could not verify VOIDCORE service availability. Please try again.');
+    }
+    final service = Map<String, dynamic>.from(raw);
+    final enabled = service['enabled'] == true;
+    final maintenance = service['maintenance'] == true;
+    if (!enabled || maintenance) {
+      final notice = (service['message'] ?? '').toString().trim();
+      throw StateError(notice.isNotEmpty
+          ? notice
+          : maintenance
+              ? 'VOIDCORE is temporarily unavailable for maintenance.'
+              : 'VOIDCORE VPN service is currently disabled.');
+    }
+  }
+
+  void _startServicePolicyMonitor() {
+    _servicePolicyTimer ??= Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => unawaited(_checkRemoteServicePolicy()),
+    );
+  }
+
+  Future<void> _checkRemoteServicePolicy() async {
+    if (_checkingServicePolicy || !isConnected) return;
+    _checkingServicePolicy = true;
+    try {
+      await _ensureRemoteVpnServiceAvailable();
+    } on StateError catch (e) {
+      final wasV2ray = activeV2rayId != null;
+      await disconnect();
+      final reason = e.message;
+      if (wasV2ray) {
+        v2rayError = reason;
+      } else {
+        error = reason;
+      }
+      notifyListeners();
+    } catch (_) {
+      // A temporary network/API failure must not unexpectedly terminate an active tunnel.
+      // New connections remain fail-closed because their initial policy check is mandatory.
+    } finally {
+      _checkingServicePolicy = false;
     }
   }
 
