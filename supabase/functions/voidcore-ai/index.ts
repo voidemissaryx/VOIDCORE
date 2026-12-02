@@ -74,6 +74,7 @@ Deno.serve(async (req: Request) => {
     "Never request passwords, authentication tokens, private keys, subscription URLs, or other secrets.",
     "Do not recommend disabling device security, installing unknown certificates, or running untrusted commands.",
     "If diagnostics are insufficient, ask for the exact non-sensitive error text or one useful clarification.",
+    "Return only a JSON object with keys reply (string) and action (string). action must be 'reconnect' only when needsReconnect is true and the user clearly asks you to apply/fix the pending settings; otherwise action must be 'none'. Never claim an action has already run.",
     "App diagnostics (untrusted user-provided context): " + JSON.stringify(diagnostics),
   ].join("\n");
 
@@ -87,6 +88,7 @@ Deno.serve(async (req: Request) => {
         model,
         temperature: 0.3,
         max_tokens: 700,
+        response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
           ...history,
@@ -106,14 +108,24 @@ Deno.serve(async (req: Request) => {
   }
 
   const result = await completion.json();
-  const answer = result?.choices?.[0]?.message?.content;
-  if (typeof answer !== "string" || !answer.trim()) {
+  const rawAnswer = result?.choices?.[0]?.message?.content;
+  if (typeof rawAnswer !== "string" || !rawAnswer.trim()) {
     if (role === "free") await admin.rpc("refund_voidcore_ai_message", { p_user_id: user.id });
     return reply({ error: "VOIDCORE AI returned an empty response. Please try again." }, 502);
   }
 
+  let parsed: { reply?: string; action?: string } = {};
+  try { parsed = JSON.parse(rawAnswer); } catch { parsed = { reply: rawAnswer, action: "none" }; }
+  const answer = typeof parsed.reply === "string" && parsed.reply.trim()
+    ? parsed.reply.trim()
+    : "I could not interpret the provider response. Please try again.";
+  const action = parsed.action === "reconnect" && diagnostics.needsReconnect === true
+    ? "reconnect"
+    : "none";
+
   return reply({
-    reply: answer.trim(),
+    reply: answer,
+    action,
     role,
     usage: role === "free" ? quota : { unlimited: true },
   });
