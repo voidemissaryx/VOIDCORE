@@ -100,8 +100,8 @@ class _HomePageState extends State<HomePage> {
                 onTap: () { setState(() => _section = _AppSection.v2rayNg); Navigator.pop(context); },
               ),
               _WorkspaceButton(
-                title: 'Void AI',
-                subtitle: 'AI assistant & troubleshooting',
+                title: 'Void Assistant',
+                subtitle: 'AI support & troubleshooting',
                 icon: Symbols.auto_awesome_rounded,
                 selected: false,
                 onTap: () {
