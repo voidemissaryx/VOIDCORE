@@ -1,5 +1,5 @@
 -- VOIDCORE AI roles and permanent Free quota.
--- The first AI request starts a one-time 72-hour access window.
+-- The first authenticated app entry initializes a one-time 72-hour access window.
 -- Free users receive at most five successful/attempted requests in that window.
 -- Expiry or quota exhaustion is permanent; neither app reinstall nor time passage resets it.
 
