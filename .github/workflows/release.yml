@@ -96,6 +96,12 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # Reuse downloaded Gradle/Kotlin artifacts to reduce Maven Central requests
+      # and avoid transient HTTP 429 rate limits on repeated release builds.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
