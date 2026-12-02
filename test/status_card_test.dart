@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('network recheck displays Reconnecting', (tester) async {
+  testWidgets('network recheck displays RECONNECTING', (tester) async {
     final state = AppState()
       ..status = VpnStatus.connecting
       ..connectedAt = DateTime.now()
@@ -24,7 +24,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('connecting remains cancellable and describes retrying', (
+  testWidgets('CONNECTING remains cancellable and describes retrying', (
     tester,
   ) async {
     final state = AppState()
@@ -65,6 +65,24 @@ void main() {
     await tester.tap(powerButton);
     await tester.pump();
     expect(calls, ['stop']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+
+  testWidgets('disconnected error displays CONNECTION FAILED', (tester) async {
+    final state = AppState()
+      ..status = VpnStatus.disconnected
+      ..error = 'Test connection error';
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      AppScope(
+        state: state,
+        child: const MaterialApp(home: Scaffold(body: StatusCard())),
+      ),
+    );
+
+    expect(find.text('CONNECTION FAILED'), findsOneWidget);
+    expect(find.text('Test connection error'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
