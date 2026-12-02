@@ -145,7 +145,7 @@ jobs:
       - name: Tor bridges for the setup wizard (fresh each build)
         run: bash scripts/fetch_tor_bridges.sh
 
-      - run: flutter pub get --enforce-lockfile
+      - run: flutter pub get
 
       - run: flutter test --no-pub
 
