@@ -34,7 +34,7 @@ Deno.serve(async (req: Request) => {
   if (!isOwner && profile?.role !== "admin") {
     return reply({ error: "Administrator access required" }, 403);
   }
-  let body: { action?: string; userId?: string; username?: string; email?: string; password?: string };
+  let body: { action?: string; userId?: string; username?: string; email?: string; password?: string; role?: string };
   try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
   if (body.action === "list") {
     const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 500 });
@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
     const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
     return reply({ users: data.users.map((u) => ({
       id: u.id, email: u.email, username: byId.get(u.id)?.username ?? u.user_metadata?.username ?? "Unknown",
-      role: u.id === "94b075d7-2d97-40d0-86d8-22a1b075d473" ? "admin" : (byId.get(u.id)?.role ?? "user"), created_at: u.created_at,
+      role: u.id === "94b075d7-2d97-40d0-86d8-22a1b075d473" ? "admin" : (byId.get(u.id)?.role ?? "free"), created_at: u.created_at,
       email_confirmed_at: u.email_confirmed_at,
       disabled: Boolean(byId.get(u.id)?.disabled_at) || Boolean(u.banned_until && new Date(u.banned_until) > new Date()),
     })) });
@@ -57,6 +57,18 @@ Deno.serve(async (req: Request) => {
   const { data: targetProfile } = await admin.from("profiles").select("role").eq("id", body.userId).maybeSingle();
   if (body.userId === "94b075d7-2d97-40d0-86d8-22a1b075d473" || targetProfile?.role === "admin") {
     return reply({ error: "Administrator accounts are protected" }, 403);
+  }
+  if (body.action === "set_role") {
+    if (!["free", "premium", "admin"].includes(body.role ?? "")) {
+      return reply({ error: "Choose a valid account role" }, 400);
+    }
+    if (body.role === "admin" && !isOwner) {
+      return reply({ error: "Only the VOIDCORE owner can grant administrator access" }, 403);
+    }
+    const { error } = await admin.from("profiles")
+      .update({ role: body.role }).eq("id", body.userId);
+    if (error) return reply({ error: error.message }, 400);
+    return reply({ success: true, role: body.role });
   }
   if (body.action === "disable" || body.action === "enable") {
     const disabled = body.action === "disable";
