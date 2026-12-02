@@ -233,6 +233,28 @@ class VoidcoreAuthService {
     return data;
   }
 
+  Future<Map<String, dynamic>> aiRequest(Map<String, dynamic> body) async {
+    final token = await _getAccessToken();
+    if (token == null) throw Exception('Sign in to use VOIDCORE AI.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/voidcore-ai'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    ).timeout(const Duration(seconds: 35));
+    final data = _map(response.body);
+    if (response.statusCode == 429 && data['code'] == 'AI_LIMIT_REACHED') {
+      throw VoidcoreAiException(
+        (data['message'] ?? "You're Limited.").toString(),
+        code: 'AI_LIMIT_REACHED',
+        usage: data['usage'] is Map ? Map<String, dynamic>.from(data['usage']) : null,
+      );
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'VOIDCORE AI is temporarily unavailable.').toString());
+    }
+    return data;
+  }
+
   /// Fetches the centrally managed VPN policy for an authenticated app session.
   /// The Edge Function verifies the access token and returns only public service status.
   Future<Map<String, dynamic>> vpnServiceStatusRequest() {
@@ -337,4 +359,12 @@ class VoidcoreAuthService {
     try { final v = jsonDecode(body); return v is Map ? Map<String, dynamic>.from(v) : {}; }
     catch (_) { return {}; }
   }
+} 
+class VoidcoreAiException implements Exception {
+  final String message;
+  final String? code;
+  final Map<String, dynamic>? usage;
+  const VoidcoreAiException(this.message, {this.code, this.usage});
+  @override
+  String toString() => message;
 }
