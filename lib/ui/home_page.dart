@@ -99,6 +99,18 @@ class _HomePageState extends State<HomePage> {
                 selected: _section == _AppSection.v2rayNg,
                 onTap: () { setState(() => _section = _AppSection.v2rayNg); Navigator.pop(context); },
               ),
+              _WorkspaceButton(
+                title: 'Void AI',
+                subtitle: 'AI assistant & troubleshooting',
+                icon: Symbols.auto_awesome_rounded,
+                selected: false,
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AiSupportPage()),
+                  );
+                },
+              ),
               const Spacer(),
               const Divider(height: 1),
               Padding(
@@ -195,18 +207,6 @@ class _HomePageState extends State<HomePage> {
           IconButton(tooltip: 'Connection history', icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
         ],
       ),
-      floatingActionButton: _section == _AppSection.voidCore
-          ? FloatingActionButton(
-              heroTag: 'voidcore-ai-support',
-              tooltip: 'AI Support',
-              shape: const CircleBorder(),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AiSupportPage()),
-              ),
-              child: const Icon(Symbols.support_agent_rounded),
-            )
-          : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 320),
         reverseDuration: const Duration(milliseconds: 220),
