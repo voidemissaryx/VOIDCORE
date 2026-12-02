@@ -3,9 +3,9 @@
 -- Free users receive at most five successful/attempted requests in that window.
 -- Expiry or quota exhaustion is permanent; neither app reinstall nor time passage resets it.
 
+alter table public.profiles drop constraint if exists profiles_role_check;
 update public.profiles set role = 'free' where role = 'user';
 alter table public.profiles alter column role set default 'free';
-alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check
   check (role in ('free', 'premium', 'admin'));
 
