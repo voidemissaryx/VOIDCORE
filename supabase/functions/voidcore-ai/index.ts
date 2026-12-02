@@ -26,6 +26,19 @@ Deno.serve(async (req: Request) => {
 
   let body: { message?: string; history?: unknown; diagnostics?: unknown };
   try { body = await req.json(); } catch { return reply({ error: "Invalid request body." }, 400); }
+  if (body.action === "status") {
+    const { data: profile, error: profileError } = await admin.from("profiles")
+      .select("role").eq("id", user.id).maybeSingle();
+    if (profileError) return reply({ error: "Could not verify your account role." }, 500);
+    const role = user.id === OWNER_USER_ID ? "admin" : (profile?.role ?? "free");
+    if (role === "free") {
+      const { data: usage, error } = await admin.rpc("get_voidcore_ai_status", { p_user_id: user.id });
+      if (error) return reply({ error: "Could not load your AI access status." }, 500);
+      return reply({ role, usage });
+    }
+    return reply({ role, usage: { unlimited: true } });
+  }
+
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!message || message.length > MAX_MESSAGE_LENGTH) {
     return reply({ error: "Message must contain between 1 and 2,000 characters." }, 400);
