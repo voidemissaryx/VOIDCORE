@@ -54,6 +54,20 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     }
   }
 
+  Future<void> _setRole(Map<String, dynamic> user, String role) async {
+    try {
+      await _auth.adminRequest({'action': 'set_role', 'userId': user['id'], 'role': role});
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Role updated to $role.')),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    }
+  }
+
   Future<void> _edit(Map<String, dynamic> user) async {
     final username = TextEditingController(text: (user['username'] ?? '').toString());
     final email = TextEditingController(text: (user['email'] ?? '').toString());
@@ -127,7 +141,8 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   }
 
   Widget _userCard(Map<String, dynamic> user, ThemeData theme) {
-    final isAdmin = user['role'] == 'admin';
+    final role = (user['role'] ?? 'free').toString();
+    final isAdmin = role == 'admin';
     final disabled = user['disabled'] == true;
     final username = (user['username'] ?? 'Unknown').toString();
     final email = (user['email'] ?? 'No email').toString();
@@ -152,6 +167,25 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             _status(verified ? 'EMAIL VERIFIED' : 'UNVERIFIED', verified ? Colors.green : Colors.orange),
             if (isAdmin) _status('PROTECTED ADMIN', theme.colorScheme.primary),
           ]),
+          if (!isAdmin) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: role,
+              decoration: const InputDecoration(labelText: 'Account role', isDense: true),
+              items: const [
+                DropdownMenuItem(value: 'free', child: Text('Free')),
+                DropdownMenuItem(value: 'premium', child: Text('Premium')),
+                DropdownMenuItem(value: 'admin', child: Text('Admin')),
+              ],
+              onChanged: (value) {
+                if (value != null && value != role) _setRole(user, value);
+              },
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: _status('ROLE: ADMIN', theme.colorScheme.primary),
+            ),
           if (!isAdmin) ...[
             const Divider(height: 20),
             Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 4, children: [
