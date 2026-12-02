@@ -123,7 +123,31 @@ Deno.serve(async (req: Request) => {
 
   if (!completion.ok) {
     if (role === "free") await admin.rpc("refund_voidcore_ai_message", { p_user_id: user.id });
-    return reply({ error: "VOIDCORE AI is temporarily unavailable. Please try again later." }, 502);
+    let providerError: Record<string, unknown> = {};
+    try {
+      const payload = await completion.clone().json();
+      if (payload?.error && typeof payload.error === "object") {
+        providerError = payload.error as Record<string, unknown>;
+      }
+    } catch {
+      // Keep the diagnostic response useful even if the provider returned non-JSON.
+    }
+    const providerCode = typeof providerError.code === "string"
+      ? providerError.code
+      : typeof providerError.type === "string" ? providerError.type : "unknown";
+    const providerMessage = typeof providerError.message === "string"
+      ? providerError.message.slice(0, 240)
+      : "The AI provider rejected the request.";
+    console.error("VOIDCORE AI provider error", {
+      status: completion.status,
+      code: providerCode,
+      message: providerMessage,
+      model,
+    });
+    return reply({
+      code: "AI_PROVIDER_ERROR",
+      error: `AI provider error (HTTP ${completion.status}, ${providerCode}): ${providerMessage}`,
+    }, 502);
   }
 
   const result = await completion.json();
