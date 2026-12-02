@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -432,8 +433,39 @@ class _MessageBubble extends StatelessWidget {
   }
 }
 
-class _TypingIndicator extends StatelessWidget {
+class _TypingIndicator extends StatefulWidget {
   const _TypingIndicator();
+
+  @override
+  State<_TypingIndicator> createState() => _TypingIndicatorState();
+}
+
+class _TypingIndicatorState extends State<_TypingIndicator>
+    with SingleTickerProviderStateMixin {
+  static const _labels = [
+    'Thinking.',
+    'Thinking..',
+    'Thinking...',
+    'Thinking..',
+    'Thinking.',
+  ];
+
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -441,13 +473,109 @@ class _TypingIndicator extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        margin: const EdgeInsets.only(bottom: 14, right: 42),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(19),
+            topRight: Radius.circular(19),
+            bottomLeft: Radius.circular(5),
+            bottomRight: Radius.circular(19),
+          ),
+          border: Border.all(
+            color: scheme.primary.withValues(alpha: .16),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.primary.withValues(alpha: .07),
+              blurRadius: 18,
+              spreadRadius: 1,
+            ),
+          ],
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary)), const SizedBox(width: 10), Text('Thinking...', style: TextStyle(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600))]),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: scheme.primary.withValues(alpha: .12),
+              ),
+              child: Icon(
+                Symbols.auto_awesome_rounded,
+                size: 17,
+                color: scheme.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final index = (_controller.value * _labels.length)
+                    .floor()
+                    .clamp(0, _labels.length - 1);
+                final label = _labels[index];
+                return AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  switchInCurve: Curves.easeOut,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, .18),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  child: Text(
+                    label,
+                    key: ValueKey(label),
+                    style: TextStyle(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: .2,
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(width: 9),
+            ...List.generate(3, (index) {
+              return AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) {
+                  final phase = (_controller.value * 2 * math.pi) +
+                      (index * 2 * math.pi / 3);
+                  final pulse = (math.sin(phase) + 1) / 2;
+                  return Container(
+                    width: 5 + pulse * 2,
+                    height: 5 + pulse * 2,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: scheme.primary.withValues(
+                        alpha: .35 + pulse * .65,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: scheme.primary.withValues(
+                            alpha: .12 + pulse * .24,
+                          ),
+                          blurRadius: 5 + pulse * 4,
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            }),
+          ],
+        ),
       ),
     );
   }
