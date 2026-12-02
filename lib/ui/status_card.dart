@@ -70,7 +70,7 @@ class _StatusCardState extends State<StatusCard> {
         state.exitDetail ?? 'Starting the tunnel…',
       ),
       VpnStatus.disconnecting => ('DISCONNECTING', 'Stopping the tunnel…'),
-      VpnStatus.disconnected when failed => ('Connection failed', state.error!),
+      VpnStatus.disconnected when failed => ('CONNECTION FAILED', state.error!),
       VpnStatus.disconnected => ('DISCONNECTED', 'Tap to connect'),
     };
     final titleColor = homeConnected
