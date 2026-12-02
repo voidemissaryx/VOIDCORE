@@ -97,7 +97,7 @@ ThemeData _buildTheme(ColorScheme scheme) {
       ),
     ),
     // Floating messages, shaped like the small cards.
-    appBarTheme: AppBarTheme(centerTitle: false, elevation: 0, scrolledUnderElevation: 0, backgroundColor: scheme.surface, surfaceTintColor: Colors.transparent, titleTextStyle: TextStyle(color: scheme.onSurface, fontSize: 20, fontWeight: FontWeight.w800, fontFamily: 'OpenSans')),
+    appBarTheme: AppBarTheme(centerTitle: false, elevation: 0, scrolledUnderElevation: 0, backgroundColor: scheme.surface, surfaceTintColor: Colors.transparent, titleTextStyle: TextStyle(color: scheme.onSurface, fontSize: 20, fontWeight: FontWeight.w800, fontFamily: 'Baloo')),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13))),
     outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12))),
     snackBarTheme: SnackBarThemeData(
