@@ -62,16 +62,16 @@ class _StatusCardState extends State<StatusCard> {
     final (title, subtitle) = switch (homeStatus) {
       // Psiphon / Tor say what they're doing: progress while connecting, or reconnecting.
       VpnStatus.connected => (
-        'Connected',
+        'CONNECTED',
         state.exitDetail ?? 'Tap to disconnect',
       ),
       VpnStatus.connecting => (
-        state.connectedAt == null ? 'Connecting' : 'Reconnecting',
+        state.connectedAt == null ? 'CONNECTING' : 'RECONNECTING',
         state.exitDetail ?? 'Starting the tunnel…',
       ),
-      VpnStatus.disconnecting => ('Disconnecting', 'Stopping the tunnel…'),
+      VpnStatus.disconnecting => ('DISCONNECTING', 'Stopping the tunnel…'),
       VpnStatus.disconnected when failed => ('Connection failed', state.error!),
-      VpnStatus.disconnected => ('Disconnected', 'Tap to connect'),
+      VpnStatus.disconnected => ('DISCONNECTED', 'Tap to connect'),
     };
     final titleColor = homeConnected
         ? _green
@@ -126,6 +126,20 @@ class _StatusCardState extends State<StatusCard> {
                                 color: muted,
                               ),
                             ),
+                            if (homeConnected && state.connectedAt != null) ...[
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Symbols.timer_rounded, size: 18, color: muted),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    formatDuration(DateTime.now().difference(state.connectedAt!)),
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -151,109 +165,74 @@ class _StatusCardState extends State<StatusCard> {
   }
 }
 
-/// Duration, ping and the two exit IPs in a 2×2 grid.
+/// Ping, exit IPs and LAN address in the BPB-style vertical card layout.
 class _Metrics extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final voidCoreConnected = state.isConnected && state.activeV2rayId == null && !state.v2rayConnecting && !state.v2rayDisconnecting && !state.v2raySmartConnecting;
-    final since = voidCoreConnected ? state.connectedAt : null;
+    final voidCoreConnected = state.isConnected &&
+        state.activeV2rayId == null &&
+        !state.v2rayConnecting &&
+        !state.v2rayDisconnecting &&
+        !state.v2raySmartConnecting;
     final ips = voidCoreConnected ? state.myIps : null;
+    final twoIps = state.mode.needsWorker && state.exitNode == ExitNode.worker;
+    final refreshIps = voidCoreConnected ? state.refreshMyIps : null;
 
     Widget ip(IpInfo? info) {
       final text = !voidCoreConnected
           ? '—'
           : ips == null
-          ? (state.loadingIps ? '…' : '—')
-          : info == null
-          ? 'Unavailable'
-          : info.country == null
-          ? info.ip
-          : '${countryFlag(info.country!)} ${info.ip}';
+              ? (state.loadingIps ? '…' : '—')
+              : info == null
+                  ? 'Unavailable'
+                  : info.country == null
+                      ? info.ip
+                      : '${countryFlag(info.country!)} ${info.ip}';
       return Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
     }
 
-    final refreshIps = voidCoreConnected ? state.refreshMyIps : null;
-    final twoIps = state.mode.needsWorker && state.exitNode == ExitNode.worker;
-    // This phone's LAN address (always shown); with LAN connections allowed, other
-    // devices use it with port 10808 for the SOCKS/HTTP proxy.
     final lanIp = state.lanIp;
-    final lan = _Metric(
-      icon: Symbols.network_node_rounded,
-      label: 'LAN IP',
-      value: Text(lanIp ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis),
-      tooltip: 'Tap to copy',
-      onTap: lanIp == null
-          ? null
-          : () {
-              Clipboard.setData(ClipboardData(text: lanIp));
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text('Copied $lanIp')));
-            },
-    );
+    final metrics = <Widget>[
+      _Metric(
+        icon: Symbols.speed_rounded,
+        label: 'Ping',
+        value: voidCoreConnected ? const _PingButton() : const Text('—'),
+      ),
+      _Metric(
+        icon: Symbols.location_on_rounded,
+        label: 'My IP',
+        value: ip(ips?.other ?? ips?.cloudflare),
+        onTap: refreshIps,
+      ),
+      if (twoIps && voidCoreConnected)
+        _Metric(
+          icon: Symbols.location_on_rounded,
+          label: 'My IP Cloudflare',
+          value: ip(ips?.cloudflare),
+          onTap: refreshIps,
+        ),
+      _Metric(
+        icon: Symbols.network_node_rounded,
+        label: 'LAN IP',
+        value: Text(lanIp ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis),
+        tooltip: 'Tap to copy',
+        onTap: lanIp == null
+            ? null
+            : () {
+                Clipboard.setData(ClipboardData(text: lanIp));
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text('Copied $lanIp')));
+              },
+      ),
+    ];
+
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _Metric(
-                icon: Symbols.timer_rounded,
-                label: 'Duration',
-                value: Text(
-                  voidCoreConnected && since != null
-                      ? formatDuration(DateTime.now().difference(since))
-                      : '—',
-                ),
-              ),
-            ),
-            Expanded(
-              child: _Metric(
-                icon: Symbols.speed_rounded,
-                label: 'Ping',
-                value: voidCoreConnected
-                    ? const _PingButton()
-                    : const Text('—'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        // Through the worker alone, Cloudflare-hosted sites see the proxy IP and others the
-        // worker's exit IP. WARP, Serverless and the chain / Psiphon exits have a single exit IP.
-        Row(
-          children: twoIps
-              ? [
-                  Expanded(
-                    child: _Metric(
-                      icon: Symbols.location_on_rounded,
-                      label: 'My IP',
-                      value: ip(ips?.other),
-                      onTap: refreshIps,
-                    ),
-                  ),
-                  Expanded(
-                    child: _Metric(
-                      icon: Symbols.location_on_rounded,
-                      label: 'My IP Cloudflare',
-                      value: ip(ips?.cloudflare),
-                      onTap: refreshIps,
-                    ),
-                  ),
-                ]
-              : [
-                  Expanded(
-                    child: _Metric(
-                      icon: Symbols.location_on_rounded,
-                      label: 'My IP',
-                      value: ip(ips?.other ?? ips?.cloudflare),
-                      onTap: refreshIps,
-                    ),
-                  ),
-                  Expanded(child: lan),
-                ],
-        ),
-        // Both target IPs fill the row, so the LAN IP gets its own.
-        if (twoIps) ...[const SizedBox(height: 14), lan],
+        for (var i = 0; i < metrics.length; i++) ...[
+          if (i > 0) const SizedBox(height: 10),
+          metrics[i],
+        ],
       ],
     );
   }
@@ -263,8 +242,6 @@ class _Metric extends StatelessWidget {
   final IconData icon;
   final String label;
   final Widget value;
-
-  /// Tap action (refresh the IPs, copy the proxy address) and its hint.
   final VoidCallback? onTap;
   final String tooltip;
 
@@ -279,54 +256,58 @@ class _Metric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final content = Row(
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: theme.colorScheme.onSurfaceVariant,
-              weight: 500,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+        Expanded(
+          flex: 4,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 2),
-        DefaultTextStyle.merge(
-          style: theme.textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.w600)
-              .merge(_tabular),
-          child: SizedBox(
-            height: 28,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: value,
+        const SizedBox(width: 16),
+        Expanded(
+          flex: 6,
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: DefaultTextStyle.merge(
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600).merge(_tabular),
+              child: SizedBox(
+                height: 28,
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: value,
+                ),
+              ),
             ),
           ),
         ),
       ],
     );
-    if (onTap == null) {
-      return Padding(padding: const EdgeInsets.only(right: 8), child: content);
-    }
+    final padded = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: content,
+    );
+    if (onTap == null) return padded;
     return Tooltip(
       message: tooltip,
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: content,
-        ),
+        child: padded,
       ),
     );
   }
