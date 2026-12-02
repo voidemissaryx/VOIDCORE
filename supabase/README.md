@@ -92,7 +92,7 @@ Apply `migrations/202612020001_voidcore_ai.sql` in the Supabase SQL Editor. This
 - Changes account roles to `free`, `premium`, and `admin` (existing `user` accounts become `free`).
 - Promotes the immutable VOIDCORE owner account to `admin`.
 - Creates a server-only usage ledger for Free AI access.
-- Starts a one-time 72-hour window on the user's first AI message and allows at most five messages.
+- Starts a one-time 72-hour window on the first authenticated app entry and allows at most five messages.
 - Never resets the Free allowance after expiry or quota exhaustion. Reinstalling the app does not reset it.
 - Keeps the usage ledger and quota RPCs unavailable to client roles.
 
