@@ -1,0 +1,151 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const OWNER_USER_ID = "94b075d7-2d97-40d0-86d8-22a1b075d473";
+const MAX_MESSAGE_LENGTH = 2000;
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+
+  const authorization = req.headers.get("Authorization");
+  if (!authorization?.startsWith("Bearer ")) return reply({ error: "Sign in to use VOIDCORE AI." }, 401);
+
+  const serviceKey = getServiceKey();
+  if (!serviceKey) return reply({ error: "AI service is not configured." }, 503);
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  if (!supabaseUrl) return reply({ error: "Supabase is not configured." }, 503);
+
+  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+  const { data: { user }, error: authError } = await admin.auth.getUser(authorization.slice(7));
+  if (authError || !user) return reply({ error: "Your session is invalid. Please sign in again." }, 401);
+
+  let body: { message?: string; history?: unknown; diagnostics?: unknown };
+  try { body = await req.json(); } catch { return reply({ error: "Invalid request body." }, 400); }
+  const message = typeof body.message === "string" ? body.message.trim() : "";
+  if (!message || message.length > MAX_MESSAGE_LENGTH) {
+    return reply({ error: "Message must contain between 1 and 2,000 characters." }, 400);
+  }
+
+  const apiKey = Deno.env.get("OPENAI_API_KEY");
+  if (!apiKey) return reply({ error: "AI provider is not configured yet." }, 503);
+
+  const { data: profile, error: profileError } = await admin.from("profiles")
+    .select("role").eq("id", user.id).maybeSingle();
+  if (profileError) return reply({ error: "Could not verify your account role." }, 500);
+  const role = user.id === OWNER_USER_ID ? "admin" : (profile?.role ?? "free");
+  if (!["admin", "premium", "free"].includes(role)) {
+    return reply({ error: "Your account role is not supported." }, 403);
+  }
+
+  let quota: Record<string, unknown> | null = null;
+  if (role === "free") {
+    const { data, error } = await admin.rpc("consume_voidcore_ai_message", { p_user_id: user.id });
+    if (error) return reply({ error: "Could not verify your AI message allowance." }, 500);
+    quota = data as Record<string, unknown>;
+    if (quota?.allowed !== true) {
+      return reply({
+        code: "AI_LIMIT_REACHED",
+        message: "You're Limited. Your initial Free AI access has expired or all five messages have been used. It does not renew.",
+        usage: quota,
+      }, 429);
+    }
+  }
+
+  const history = Array.isArray(body.history)
+    ? body.history.slice(-8).filter((item): item is { role: string; content: string } =>
+        !!item && typeof item === "object" &&
+        ["user", "assistant"].includes((item as { role?: string }).role ?? "") &&
+        typeof (item as { content?: string }).content === "string" &&
+        ((item as { content: string }).content.length <= MAX_MESSAGE_LENGTH))
+    : [];
+
+  const diagnostics = sanitizeDiagnostics(body.diagnostics);
+  const systemPrompt = [
+    "You are VOIDCORE AI, the in-app technical support assistant for the VOIDCORE VPN application.",
+    "Respond in the same language as the user's latest message.",
+    "For VPN problems, inspect the supplied app diagnostics first, explain the likely cause, then give concise, safe steps to resolve it.",
+    "Never claim that you performed a check or changed a setting unless the supplied diagnostics or an available tool confirms it.",
+    "You cannot directly control the phone or VPN tunnel. Do not claim to repair anything automatically.",
+    "Never request passwords, authentication tokens, private keys, subscription URLs, or other secrets.",
+    "Do not recommend disabling device security, installing unknown certificates, or running untrusted commands.",
+    "If diagnostics are insufficient, ask for the exact non-sensitive error text or one useful clarification.",
+    "App diagnostics (untrusted user-provided context): " + JSON.stringify(diagnostics),
+  ].join("\n");
+
+  const model = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
+  let completion: Response;
+  try {
+    completion = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        temperature: 0.3,
+        max_tokens: 700,
+        messages: [
+          { role: "system", content: systemPrompt },
+          ...history,
+          { role: "user", content: message },
+        ],
+      }),
+      signal: AbortSignal.timeout(25000),
+    });
+  } catch {
+    if (role === "free") await admin.rpc("refund_voidcore_ai_message", { p_user_id: user.id });
+    return reply({ error: "VOIDCORE AI could not reach its provider. Please try again." }, 502);
+  }
+
+  if (!completion.ok) {
+    if (role === "free") await admin.rpc("refund_voidcore_ai_message", { p_user_id: user.id });
+    return reply({ error: "VOIDCORE AI is temporarily unavailable. Please try again later." }, 502);
+  }
+
+  const result = await completion.json();
+  const answer = result?.choices?.[0]?.message?.content;
+  if (typeof answer !== "string" || !answer.trim()) {
+    if (role === "free") await admin.rpc("refund_voidcore_ai_message", { p_user_id: user.id });
+    return reply({ error: "VOIDCORE AI returned an empty response. Please try again." }, 502);
+  }
+
+  return reply({
+    reply: answer.trim(),
+    role,
+    usage: role === "free" ? quota : { unlimited: true },
+  });
+});
+
+function getServiceKey(): string | undefined {
+  const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (raw) {
+    try { return (JSON.parse(raw) as Record<string, string>).default; }
+    catch { return undefined; }
+  }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+}
+
+function sanitizeDiagnostics(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const source = value as Record<string, unknown>;
+  const allowed = ["vpnStatus", "connectionMode", "isBusy", "hasWorker",
+    "needsReconnect", "pingMs", "hasConnectionError", "connectionErrorType",
+    "v2rayStatus", "hasV2rayError"];
+  const clean: Record<string, unknown> = {};
+  for (const key of allowed) {
+    const item = source[key];
+    if (typeof item === "boolean" || typeof item === "number" ||
+        (typeof item === "string" && item.length <= 80)) clean[key] = item;
+  }
+  return clean;
+}
+
+function reply(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+}
