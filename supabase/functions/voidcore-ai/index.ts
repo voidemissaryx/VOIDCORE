@@ -24,7 +24,7 @@ Deno.serve(async (req: Request) => {
   const { data: { user }, error: authError } = await admin.auth.getUser(authorization.slice(7));
   if (authError || !user) return reply({ error: "Your session is invalid. Please sign in again." }, 401);
 
-  let body: { message?: string; history?: unknown; diagnostics?: unknown };
+  let body: { action?: string; message?: string; history?: unknown; diagnostics?: unknown };
   try { body = await req.json(); } catch { return reply({ error: "Invalid request body." }, 400); }
   if (body.action === "status") {
     const { data: profile, error: profileError } = await admin.from("profiles")
