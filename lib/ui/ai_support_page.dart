@@ -99,6 +99,7 @@ class _AiSupportPageState extends State<AiSupportPage> {
           _messages.add({
             'role': 'assistant',
             'content': (response['reply'] ?? 'I could not prepare a response.').toString(),
+            'action': (response['action'] ?? 'none').toString(),
           });
           _sending = false;
         });
@@ -125,6 +126,40 @@ class _AiSupportPageState extends State<AiSupportPage> {
       });
     }
     _scrollToBottom();
+  }
+
+  Future<void> _confirmReconnect() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reconnect VOIDCORE?'),
+        content: const Text('This will restart the current VPN connection to apply the pending settings. Your connection may briefly be interrupted.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Reconnect'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final state = AppScope.of(context);
+    try {
+      await state.reconnect();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(state.error == null
+              ? 'Reconnect request completed.'
+              : 'Reconnect needs attention: ${state.error}')),
+        );
+      }
+    } catch (error) {
+      if (mounted) _showMessage('Could not reconnect: $error');
+    }
   }
 
   void _showMessage(String message) {
@@ -203,6 +238,7 @@ class _AiSupportPageState extends State<AiSupportPage> {
               return _MessageBubble(
                 text: item['content'] ?? '',
                 isUser: isUser,
+                onReconnect: item['action'] == 'reconnect' ? _confirmReconnect : null,
               );
             },
           ),
@@ -291,7 +327,8 @@ class _AiSupportPageState extends State<AiSupportPage> {
 class _MessageBubble extends StatelessWidget {
   final String text;
   final bool isUser;
-  const _MessageBubble({required this.text, required this.isUser});
+  final VoidCallback? onReconnect;
+  const _MessageBubble({required this.text, required this.isUser, this.onReconnect});
 
   @override
   Widget build(BuildContext context) {
@@ -313,12 +350,26 @@ class _MessageBubble extends StatelessWidget {
             bottomRight: Radius.circular(isUser ? 5 : 18),
           ),
         ),
-        child: SelectableText(
-          text,
-          style: TextStyle(
-            color: isUser ? scheme.onPrimary : scheme.onSurface,
-            height: 1.45,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SelectableText(
+              text,
+              style: TextStyle(
+                color: isUser ? scheme.onPrimary : scheme.onSurface,
+                height: 1.45,
+              ),
+            ),
+            if (onReconnect != null) ...[
+              const SizedBox(height: 10),
+              FilledButton.tonalIcon(
+                onPressed: onReconnect,
+                icon: const Icon(Symbols.sync_rounded, size: 18),
+                label: const Text('Reconnect to apply changes'),
+              ),
+            ],
+          ],
         ),
       ),
     );
