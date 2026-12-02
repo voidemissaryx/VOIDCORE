@@ -1,4 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/voidcore_auth.dart';
@@ -15,13 +18,17 @@ class _AiSupportPageState extends State<AiSupportPage> {
   final _auth = VoidcoreAuthService();
   final _input = TextEditingController();
   final _scroll = ScrollController();
-  final List<Map<String, String>> _messages = [
+  final List<Map<String, dynamic>> _messages = [
     {
       'role': 'assistant',
       'content': "Hi! I'm Void Assistant. Tell me what isn't working, and I'll check the app's available connection diagnostics before suggesting a fix.",
     },
   ];
   bool _sending = false;
+  final _picker = ImagePicker();
+  Uint8List? _selectedImage;
+  String? _selectedImageMime;
+  static const int _maxImageBytes = 4 * 1024 * 1024;
   bool _limited = false;
   int? _usedMessages;
   int? _messageLimit;
@@ -85,9 +92,25 @@ class _AiSupportPageState extends State<AiSupportPage> {
     };
   }
 
+  Future<void> _pickImage() async {
+    if (_sending || _limited) return;
+    try {
+      final file = await _picker.pickImage(source: ImageSource.gallery, maxWidth: 2048, maxHeight: 2048, imageQuality: 82);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.length > _maxImageBytes) { _showMessage('Image is too large. Choose an image under 4 MB.'); return; }
+      final mime = file.mimeType ?? (file.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
+      if (!['image/jpeg', 'image/png', 'image/webp'].contains(mime)) { _showMessage('Choose a JPG, PNG, or WebP image.'); return; }
+      if (!mounted) return;
+      setState(() { _selectedImage = bytes; _selectedImageMime = mime; });
+    } catch (error) { _showMessage('Could not open the image: $error'); }
+  }
+
   Future<void> _send() async {
     final message = _input.text.trim();
-    if (message.isEmpty || _sending || _limited) return;
+    final image = _selectedImage;
+    final imageMime = _selectedImageMime;
+    if ((message.isEmpty && image == null) || _sending || _limited) return;
     if (message.length > 2000) {
       _showMessage('Please keep your message under 2,000 characters.');
       return;
@@ -95,18 +118,20 @@ class _AiSupportPageState extends State<AiSupportPage> {
 
     setState(() {
       _sending = true;
-      _messages.add({'role': 'user', 'content': message});
+      _messages.add({'role': 'user', 'content': message, if (image != null) 'imageBytes': image});
       _input.clear();
+      _selectedImage = null;
+      _selectedImageMime = null;
     });
     _scrollToBottom();
 
     try {
       final state = AppScope.of(context);
-      final history = _messages.length > 1
-          ? _messages.take(_messages.length - 1).toList()
-          : <Map<String, String>>[];
+      final history = _messages.length > 1 ? _messages.take(_messages.length - 1).map((item) => {'role': item['role'], 'content': item['content']}).toList() : <Map<String, dynamic>>[];
       final response = await _auth.aiRequest({
-        'message': message,
+        'message': message.isEmpty ? 'Please analyze the attached image for VOIDCORE support.' : message,
+        if (image != null) 'imageBase64': base64Encode(image),
+        if (image != null) 'imageMimeType': imageMime,
         'history': history,
         'diagnostics': _diagnostics(state),
       });
@@ -262,7 +287,8 @@ class _AiSupportPageState extends State<AiSupportPage> {
               final item = _messages[index];
               final isUser = item['role'] == 'user';
               return _MessageBubble(
-                text: item['content'] ?? '',
+                text: (item['content'] ?? '').toString(),
+                imageBytes: item['imageBytes'] is Uint8List ? item['imageBytes'] as Uint8List : null,
                 isUser: isUser,
                 onReconnect: item['action'] == 'reconnect' ? _confirmReconnect : null,
               );
@@ -294,11 +320,13 @@ class _AiSupportPageState extends State<AiSupportPage> {
               ],
             ),
           ),
+        if (_selectedImage != null) Container(margin: const EdgeInsets.fromLTRB(14, 4, 14, 0), padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(14)), child: Row(children: [ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.memory(_selectedImage!, width: 58, height: 58, fit: BoxFit.cover)), const SizedBox(width: 10), const Expanded(child: Text('Image attached')), IconButton(onPressed: _sending ? null : () => setState(() { _selectedImage = null; _selectedImageMime = null; }), icon: const Icon(Symbols.close_rounded))])),
         SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              IconButton(tooltip: 'Attach image', onPressed: _sending || _limited ? null : _pickImage, icon: const Icon(Symbols.add_photo_alternate_rounded)),
               Expanded(
                 child: TextField(
                   controller: _input,
@@ -354,7 +382,8 @@ class _MessageBubble extends StatelessWidget {
   final String text;
   final bool isUser;
   final VoidCallback? onReconnect;
-  const _MessageBubble({required this.text, required this.isUser, this.onReconnect});
+  final Uint8List? imageBytes;
+  const _MessageBubble({required this.text, required this.isUser, this.onReconnect, this.imageBytes});
 
   @override
   Widget build(BuildContext context) {
@@ -380,7 +409,8 @@ class _MessageBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            SelectableText(
+            if (imageBytes != null) ...[ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(imageBytes!, width: 220, fit: BoxFit.cover)), if (text.isNotEmpty) const SizedBox(height: 8)],
+            if (text.isNotEmpty) SelectableText(
               text,
               style: TextStyle(
                 color: isUser ? scheme.onPrimary : scheme.onSurface,
@@ -417,14 +447,7 @@ class _TypingIndicator extends StatelessWidget {
           color: scheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(18),
         ),
-        child: SizedBox(
-          width: 18,
-          height: 18,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: scheme.primary,
-          ),
-        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary)), const SizedBox(width: 10), Text('Thinking...', style: TextStyle(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600))]),
       ),
     );
   }
