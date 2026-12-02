@@ -24,7 +24,7 @@ Deno.serve(async (req: Request) => {
   const { data: { user }, error: authError } = await admin.auth.getUser(authorization.slice(7));
   if (authError || !user) return reply({ error: "Your session is invalid. Please sign in again." }, 401);
 
-  let body: { action?: string; message?: string; history?: unknown; diagnostics?: unknown };
+  let body: { action?: string; message?: string; history?: unknown; diagnostics?: unknown; imageBase64?: string; imageMimeType?: string };
   try { body = await req.json(); } catch { return reply({ error: "Invalid request body." }, 400); }
   if (body.action === "status") {
     const { data: profile, error: profileError } = await admin.from("profiles")
@@ -40,9 +40,11 @@ Deno.serve(async (req: Request) => {
   }
 
   const message = typeof body.message === "string" ? body.message.trim() : "";
-  if (!message || message.length > MAX_MESSAGE_LENGTH) {
-    return reply({ error: "Message must contain between 1 and 2,000 characters." }, 400);
-  }
+  const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
+  const imageMimeType = typeof body.imageMimeType === "string" ? body.imageMimeType : "";
+  const hasImage = imageBase64.length > 0;
+  if ((!message && !hasImage) || message.length > MAX_MESSAGE_LENGTH) return reply({ error: "A message or image is required. Text must be under 2,000 characters." }, 400);
+  if (hasImage && (!["image/jpeg", "image/png", "image/webp"].includes(imageMimeType) || imageBase64.length > 5600000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64))) return reply({ error: "Invalid image. Use JPG, PNG, or WebP under 4 MB." }, 400);
 
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   if (!apiKey) return reply({ error: "AI provider is not configured yet." }, 503);
@@ -86,6 +88,7 @@ Deno.serve(async (req: Request) => {
       : "LANGUAGE RULE: The latest user message does not contain Persian script. Write the entire reply in English, even if previous conversation messages were Persian. Do not answer in the language of earlier history.",
     "SCOPE RULE: Only assist with VOIDCORE, VPN connection/setup/troubleshooting, app settings, account access, and closely related technical support. For unrelated, nonsensical, random, or entertainment/homework requests unrelated to VOIDCORE, do not answer the request. Reply briefly with this refusal in English: Sorry, I can only help with VOIDCORE, VPN setup, connection issues, and app support. If the latest message is Persian, express the same refusal naturally in Persian.",
     "For VPN problems, inspect the supplied app diagnostics first, explain the likely cause, then give concise, safe steps to resolve it.",
+    "When an image is attached, inspect it for VOIDCORE app screens or non-sensitive error messages. Describe only what is visible. If unrelated to VOIDCORE support, politely refuse according to the scope rule.",
     "Never claim that you performed a check or changed a setting unless the supplied diagnostics or an available tool confirms it.",
     "You cannot directly control the phone or VPN tunnel. Do not claim to repair anything automatically.",
     "Never request passwords, authentication tokens, private keys, subscription URLs, or other secrets.",
@@ -111,7 +114,7 @@ Deno.serve(async (req: Request) => {
         messages: [
           { role: "system", content: systemPrompt },
           ...history,
-          { role: "user", content: message },
+          { role: "user", content: hasImage ? [{ type: "text", text: message || "Analyze this image for VOIDCORE support." }, { type: "image_url", image_url: { url: "data:" + imageMimeType + ";base64," + imageBase64, detail: "high" } }] : message },
         ],
       }),
       signal: AbortSignal.timeout(25000),
