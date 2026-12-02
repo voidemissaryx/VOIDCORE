@@ -23,6 +23,8 @@ create table if not exists public.voidcore_ai_usage (
 
 alter table public.voidcore_ai_usage enable row level security;
 revoke all on public.voidcore_ai_usage from anon, authenticated;
+grant select, update on public.profiles to service_role;
+grant select, insert, update, delete on public.voidcore_ai_usage to service_role;
 
 create or replace function public.consume_voidcore_ai_message(p_user_id uuid)
 returns jsonb
