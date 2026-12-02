@@ -18,6 +18,7 @@ import 'v2rayng_page.dart';
 import 'voidcore_account_page.dart';
 import 'cf_accounts_page.dart';
 import 'admin_dashboard_page.dart';
+import 'ai_support_page.dart';
 import '../services/voidcore_auth.dart';
 
 enum _AppSection { voidCore, v2rayNg }
@@ -185,6 +186,18 @@ class _HomePageState extends State<HomePage> {
           IconButton(tooltip: 'Connection history', icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
         ],
       ),
+      floatingActionButton: _section == _AppSection.voidCore
+          ? FloatingActionButton(
+              heroTag: 'voidcore-ai-support',
+              tooltip: 'AI Support',
+              shape: const CircleBorder(),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AiSupportPage()),
+              ),
+              child: const Icon(Symbols.support_agent_rounded),
+            )
+          : null,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 320),
         reverseDuration: const Duration(milliseconds: 220),
