@@ -84,3 +84,31 @@ The Admin Dashboard contains Services and Accounts tabs. Services saves the enab
 maintenance, and user-notice settings to Supabase. These settings are the remote policy
 source; they do not by themselves terminate an already-running VPN tunnel. Enforcing the
 policy on every client connection and on the VPN server is a separate integration step.
+
+
+## 8. VOIDCORE AI support and account roles
+
+Apply `migrations/202612020001_voidcore_ai.sql` in the Supabase SQL Editor. This migration:
+- Changes account roles to `free`, `premium`, and `admin` (existing `user` accounts become `free`).
+- Promotes the immutable VOIDCORE owner account to `admin`.
+- Creates a server-only usage ledger for Free AI access.
+- Starts a one-time 72-hour window on the user's first AI message and allows at most five messages.
+- Never resets the Free allowance after expiry or quota exhaustion. Reinstalling the app does not reset it.
+- Keeps the usage ledger and quota RPCs unavailable to client roles.
+
+### Configure the AI provider
+
+In Supabase Dashboard → Edge Functions → Secrets, add:
+- `OPENAI_API_KEY`: an OpenAI API key (server-side only).
+- `OPENAI_MODEL` (optional): defaults to `gpt-4o-mini`.
+
+Never put the provider key in Flutter, GitHub source files, or client build variables.
+
+### Deploy
+
+The manually triggered GitHub Actions workflow `Deploy Supabase Admin Edge Functions` now deploys:
+- `admin-users`
+- `admin-services`
+- `voidcore-ai`
+
+It requires the existing GitHub Actions secret `SUPABASE_ACCESS_TOKEN`. Apply the SQL migration and configure `OPENAI_API_KEY` before using the AI endpoint. The deployment workflow does not build the Android APK.
