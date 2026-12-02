@@ -86,7 +86,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare usage_row public.voidcore_ai_usage%rowtype;
 begin
   insert into public.voidcore_ai_usage (user_id, first_used_at, expires_at, messages_used)
@@ -104,7 +104,7 @@ begin
     'expires_at', usage_row.expires_at
   );
 end;
-$;
+$$;
 
 revoke all on function public.get_voidcore_ai_status(uuid) from public, anon, authenticated;
 grant execute on function public.get_voidcore_ai_status(uuid) to service_role;
