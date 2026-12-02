@@ -80,6 +80,35 @@ as $$
   where user_id = p_user_id;
 $$;
 
+
+create or replace function public.get_voidcore_ai_status(p_user_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $
+declare usage_row public.voidcore_ai_usage%rowtype;
+begin
+  insert into public.voidcore_ai_usage (user_id, first_used_at, expires_at, messages_used)
+  values (p_user_id, now(), now() + interval '72 hours', 0)
+  on conflict (user_id) do nothing;
+
+  select * into usage_row
+  from public.voidcore_ai_usage
+  where user_id = p_user_id;
+
+  return jsonb_build_object(
+    'allowed', now() < usage_row.expires_at and usage_row.messages_used < 5,
+    'used', usage_row.messages_used,
+    'limit', 5,
+    'expires_at', usage_row.expires_at
+  );
+end;
+$;
+
+revoke all on function public.get_voidcore_ai_status(uuid) from public, anon, authenticated;
+grant execute on function public.get_voidcore_ai_status(uuid) to service_role;
+
 revoke all on function public.consume_voidcore_ai_message(uuid) from public, anon, authenticated;
 revoke all on function public.refund_voidcore_ai_message(uuid) from public, anon, authenticated;
 grant execute on function public.consume_voidcore_ai_message(uuid) to service_role;
