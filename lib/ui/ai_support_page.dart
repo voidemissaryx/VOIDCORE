@@ -18,7 +18,7 @@ class _AiSupportPageState extends State<AiSupportPage> {
   final List<Map<String, String>> _messages = [
     {
       'role': 'assistant',
-      'content': "Hi! I'm VOIDCORE AI Support. Tell me what isn't working, and I'll check the app's available connection diagnostics before suggesting a fix.",
+      'content': "Hi! I'm Void Assistant. Tell me what isn't working, and I'll check the app's available connection diagnostics before suggesting a fix.",
     },
   ];
   bool _sending = false;
@@ -227,7 +227,7 @@ class _AiSupportPageState extends State<AiSupportPage> {
           const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('VOIDCORE AI', style: TextStyle(fontSize: 16)),
+              Text('Void Assistant', style: TextStyle(fontSize: 16)),
               Text('Technical Support',
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.normal)),
             ],
