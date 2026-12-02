@@ -39,6 +39,15 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _adminStatus = VoidcoreAuthService().isAdmin();
+    _initializeAiAccess();
+  }
+
+  Future<void> _initializeAiAccess() async {
+    try {
+      await VoidcoreAuthService().aiRequest({'action': 'status'});
+    } catch (_) {
+      // AI access is optional until the user signs in and the backend is configured.
+    }
   }
 
   void _refreshAdminStatus() {
@@ -111,7 +120,7 @@ class _HomePageState extends State<HomePage> {
                         onTap: () {
                           Navigator.pop(context);
                           Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VoidcoreAccountPage()))
-                            .then((_) { if (mounted) { setState(() {}); _refreshAdminStatus(); } });
+                            .then((_) { if (mounted) { setState(() {}); _refreshAdminStatus(); _initializeAiAccess(); } });
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
