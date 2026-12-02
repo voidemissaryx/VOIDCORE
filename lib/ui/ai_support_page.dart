@@ -27,6 +27,29 @@ class _AiSupportPageState extends State<AiSupportPage> {
   int? _messageLimit;
 
   @override
+  void initState() {
+    super.initState();
+    _loadQuotaStatus();
+  }
+
+  Future<void> _loadQuotaStatus() async {
+    try {
+      final response = await _auth.aiRequest({'action': 'status'});
+      final usage = response['usage'];
+      if (!mounted || usage is! Map) return;
+      final used = usage['used'];
+      final limit = usage['limit'];
+      setState(() {
+        if (used is num) _usedMessages = used.toInt();
+        if (limit is num) _messageLimit = limit.toInt();
+        _limited = usage['allowed'] == false;
+      });
+    } catch (_) {
+      // The chat will show a sign-in or service error when the user sends a message.
+    }
+  }
+
+  @override
   void dispose() {
     _input.dispose();
     _scroll.dispose();
@@ -93,6 +116,9 @@ class _AiSupportPageState extends State<AiSupportPage> {
         final limit = usage['limit'];
         if (used is num) _usedMessages = used.toInt();
         if (limit is num) _messageLimit = limit.toInt();
+        if (used is num && limit is num && used.toInt() >= limit.toInt()) {
+          _limited = true;
+        }
       }
       if (mounted) {
         setState(() {
