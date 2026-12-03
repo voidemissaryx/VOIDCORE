@@ -165,7 +165,6 @@ class VoidcoreAuthService {
     await _post('/auth/v1/recover?redirect_to=$redirect', {'email': email.trim()});
   }
 
-
   /// Verifies a Supabase recovery OTP and updates the password using the resulting session.
   Future<void> resetPasswordWithCode({required String email, required String code, required String newPassword}) async {
     _requireGmail(email);
