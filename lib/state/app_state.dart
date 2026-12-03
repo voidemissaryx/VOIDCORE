@@ -550,6 +550,10 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // Unreadable secrets (e.g. restored from another device): set up again.
     }
+    // Migrate a token from an older device-local install into the signed-in VOIDCORE account.
+    // This is best-effort: local setup remains usable if the account service is temporarily offline.
+    unawaited(_migrateLocalCloudflareCredential());
+
     _applyDeviceSideEffects();
 
     _stateSub = VpnChannel.states.listen(_onVpnState);
@@ -1753,6 +1757,25 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  Future<void> _migrateLocalCloudflareCredential() async {
+    if (cfAccounts.isEmpty) return;
+    try {
+      final auth = VoidcoreAuthService();
+      final user = await auth.currentUser();
+      if (user == null || user['_offline_session'] == true) return;
+      final account = cfAccounts.first;
+      await auth.cloudflareCredentialRequest({
+        'action': 'save',
+        'token': account.token,
+        'cloudflareAccountId': account.id,
+        'cloudflareAccountName': account.name,
+        'email': account.email,
+      });
+    } catch (_) {
+      // Never block app startup or local deployments on a cloud sync failure.
+    }
+  }
+
   /// Checks [token]; returns it cleaned up, its user's email and the accounts it can access.
   Future<({String token, String email, List<CfAccount> accounts})> checkCfToken(
     String token,
@@ -1844,6 +1867,17 @@ class AppState extends ChangeNotifier {
         ..sort((a, b) => a.type.index.compareTo(b.type.index)),
     );
     await _saveAccounts([saved]);
+    // Keep the Cloudflare credential attached to the authenticated VOIDCORE account.
+    // Failure does not undo a successful local deployment.
+    try {
+      await VoidcoreAuthService().cloudflareCredentialRequest({
+        'action': 'save',
+        'token': saved.token,
+        'cloudflareAccountId': saved.id,
+        'cloudflareAccountName': saved.name,
+        'email': saved.email,
+      });
+    } catch (_) {}
     selectDeployment(saved, saved.deployments.first);
   }
 
