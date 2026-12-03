@@ -152,6 +152,7 @@ class AppState extends ChangeNotifier {
   /// App theme colour and light/dark mode. Separate notifiers so only the theme rebuilds.
   final themeColor = ValueNotifier(ThemeColor.purple);
   final themeMode = ValueNotifier(ThemeMode.system);
+  final language = ValueNotifier<String>('en');
 
   VpnStatus status = VpnStatus.disconnected;
   String? error;
@@ -472,6 +473,12 @@ class AppState extends ChangeNotifier {
 
   void setThemeMode(ThemeMode value) => write('device.theme.mode', value.name);
 
+  void setLanguage(String value) {
+    if (value != 'en' && value != 'fa') return;
+    write('device.language', value);
+    language.value = value;
+  }
+
   // endregion
 
   // region configs
@@ -680,6 +687,7 @@ class AppState extends ChangeNotifier {
         ThemeColor.values.asNameMap()[device.themeColor] ?? ThemeColor.purple;
     themeMode.value =
         ThemeMode.values.asNameMap()[device.themeMode] ?? ThemeMode.system;
+    language.value = device.language;
   }
 
   /// Defaults everywhere except the private parts and the configured clean IPs and endpoints.
