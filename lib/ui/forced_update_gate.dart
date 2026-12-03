@@ -27,6 +27,16 @@ class _ForcedUpdateGateState extends State<ForcedUpdateGate> {
   Future<ForcedUpdateResult> _runCheck() async {
     try {
       final info = await VpnChannel.appInfo().timeout(const Duration(seconds: 8));
+      final forceUpdateEnabled = await VoidcoreAuthService().publicForceUpdateEnabled();
+      if (forceUpdateEnabled == false) {
+        return ForcedUpdateResult(
+          installedVersion: info.version,
+          update: null,
+          canContinue: true,
+          checkedOnline: true,
+          message: 'Forced updates are temporarily disabled by the administrator.',
+        );
+      }
       final client = http.Client();
       try {
         return await UpdateChecker(client).checkWithCache(
