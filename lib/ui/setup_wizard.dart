@@ -1258,7 +1258,7 @@ class _DoneStep extends StatelessWidget {
                           _verified
                               ? 'Continue'
                               : _sent
-                                  ? (_loginOtpPending ? 'Verify and sign in' : 'Verify email')
+                                  ? 'Verify email'
                                   : _signIn
                                       ? 'Send sign-in code'
                                       : 'Create account',
