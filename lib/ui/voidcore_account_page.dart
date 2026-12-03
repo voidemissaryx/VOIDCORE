@@ -137,7 +137,6 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     });
   }
 
-
   Future<void> _completePasswordReset() async {
     final code = _verificationCode.text.trim();
     if (!RegExp(r'^[0-9]{6}
@@ -430,7 +429,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                         busy: _busy, onPressed: _forgotPassword ? (_resetCodeSent ? _completePasswordReset : _sendPasswordReset) : _submit),
                       if (!_creating && !_forgotPassword)
                         Align(alignment: Alignment.centerRight,
-                          child: TextButton(onPressed: _busy ? null : () => setState(() { _forgotPassword = true; _message = null; }),
+                          child: TextButton(onPressed: _busy ? null : () => setState(() { _forgotPassword = true; _resetCodeSent = false; _verificationCode.clear(); _password.clear(); _confirm.clear(); _message = null; }),
                             child: const Text('Forgot password?'))),
                     ],
                     const SizedBox(height: 18),
