@@ -31,7 +31,7 @@ void main() {
     expect(find.text('Password'), findsOneWidget);
   });
 
-  testWidgets('sign-in mode uses email OTP and hides username and password', (tester) async {
+  testWidgets('sign-in mode uses email and password and offers password recovery', (tester) async {
     await pumpWizard(tester);
 
     await tester.tap(find.text('Sign in').first);
@@ -40,8 +40,9 @@ void main() {
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Username'), findsNothing);
     expect(find.text('Email address'), findsOneWidget);
-    expect(find.text('Password'), findsNothing);
-    expect(find.text('Send sign-in code'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Forgot password?'), findsOneWidget);
+    expect(find.text('Sign in'), findsWidgets);
 
     await tester.tap(find.text('Sign up').first);
     await tester.pumpAndSettle();
