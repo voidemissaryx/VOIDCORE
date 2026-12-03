@@ -1191,6 +1191,7 @@ class DeviceSettings {
 
   final String themeColor;
   final String themeMode;
+  final String language;
 
   /// The selected deployment: `<account id>/<workers or pages>`; empty for the first one.
   final String deployment;
@@ -1220,6 +1221,7 @@ class DeviceSettings {
     this.exitRegion = '',
     this.themeColor = 'purple',
     this.themeMode = 'system',
+    this.language = 'en',
     this.deployment = '',
     this.setupDone = false,
   });
@@ -1283,6 +1285,7 @@ class DeviceSettings {
       exitRegion: exitRegions.containsKey(region) ? region : d.exitRegion,
       themeColor: _str(theme['color'], d.themeColor),
       themeMode: _str(theme['mode'], d.themeMode),
+      language: _choice(_str(j['language'], d.language), const {'en', 'fa'}, d.language),
       deployment: _str(j['deployment'], d.deployment),
       setupDone: _bool(j['setupDone'], d.setupDone),
     );
@@ -1315,6 +1318,7 @@ class DeviceSettings {
       'region': exitRegion,
     },
     'theme': {'color': themeColor, 'mode': themeMode},
+    'language': language,
     'deployment': deployment,
     'setupDone': setupDone,
   };
