@@ -74,6 +74,7 @@ class VoidcoreAuthService {
     _requireGmail(email);
     final usernameError = validateVoidcoreUsername(username);
     if (usernameError != null) throw Exception(usernameError);
+    await _ensureUsernameAvailable(username);
     if (password.length < 8) throw Exception('Password must be at least 8 characters.');
     final redirect = Uri.encodeComponent(redirectUrl);
     await _post('/auth/v1/signup?redirect_to=$redirect', {
@@ -290,6 +291,25 @@ class VoidcoreAuthService {
   static void _requireGmail(String email) {
     final error = validateGmailAddress(email);
     if (error != null) throw Exception(error);
+  }
+
+
+  Future<void> _ensureUsernameAvailable(String username) async {
+    final response = await http.post(
+      Uri.parse('$_base/rest/v1/rpc/is_voidcore_username_available'),
+      headers: {
+        'apikey': _key,
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'p_username': username.trim()}),
+    ).timeout(const Duration(seconds: 8));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Could not verify username availability. Please try again.');
+    }
+    final available = jsonDecode(response.body);
+    if (available != true) {
+      throw Exception('This username is already taken. Choose another username.');
+    }
   }
 
   static String _friendlyAuthError(Map<String, dynamic> data) {
