@@ -83,15 +83,6 @@ class VoidcoreAuthService {
     });
   }
 
-  /// Sends a passwordless email OTP for an existing account.
-  Future<void> sendLoginCode(String email) async {
-    _requireGmail(email);
-    await _post('/auth/v1/otp', {
-      'email': email.trim(),
-      'create_user': false,
-    });
-  }
-
   /// Confirms the six-digit email code for signup or passwordless sign-in.
   Future<void> verifyEmailCode({
     required String email,
