@@ -137,7 +137,6 @@ void main() {
     expect(validateLocalDns('udp://8.8.8.8'), isNotNull);
     expect(validateLocalDns('dns.google'), isNotNull);
   });
-}
 
   test('VOIDCORE accounts accept only syntactically valid Gmail addresses', () {
     expect(validateGmailAddress('ratin@gmail.com'), isNull);
