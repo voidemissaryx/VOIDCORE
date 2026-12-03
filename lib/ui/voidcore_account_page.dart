@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/voidcore_auth.dart';
+import '../services/auth_validators.dart';
 import 'cf_accounts_page.dart';
 
 class VoidcoreAccountPage extends StatefulWidget {
@@ -119,8 +120,9 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
 
   Future<void> _sendPasswordReset() async {
     final email = _email.text.trim();
-    if (!email.contains('@')) {
-      setState(() => _message = 'Enter your email address first.');
+    final emailError = validateGmailAddress(email);
+    if (emailError != null) {
+      setState(() => _message = emailError);
       return;
     }
     await _run(() async {
@@ -181,14 +183,14 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
   Future<void> _editUsername(String current) => _editField(
     title: 'Change username', label: 'New username', initial: current,
     success: 'Username updated.',
-    validate: (v) => RegExp(r'^[A-Za-z0-9_]{3,24}$').hasMatch((v ?? '').trim()) ? null : 'Use 3–24 letters, numbers or underscores.',
+    validate: validateVoidcoreUsername,
     save: _auth.updateUsername,
   );
 
   Future<void> _editEmail(String current) => _editField(
     title: 'Change email', label: 'New email address', initial: current,
     success: 'Confirmation email sent. Your new email will be active after verification.',
-    validate: (v) => (v ?? '').contains('@') ? null : 'Enter a valid email address.',
+    validate: validateGmailAddress,
     save: _auth.updateEmail,
   );
 
@@ -372,12 +374,12 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                       Form(key: _form, child: Column(children: [
                         if (_creating && !_forgotPassword) ...[
                           _authTextField(controller: _username, label: 'Username', icon: Symbols.person_outline_rounded,
-                            validator: (v) => RegExp(r'^[A-Za-z0-9_]{3,24}$').hasMatch((v ?? '').trim()) ? null : 'Use 3–24 letters, numbers or underscores.'),
+                            validator: validateVoidcoreUsername),
                           const SizedBox(height: 13),
                         ],
                         _authTextField(controller: _email, label: 'Email address', icon: Symbols.mail_outline_rounded,
                           keyboardType: TextInputType.emailAddress,
-                          validator: (v) => (v ?? '').contains('@') ? null : 'Enter a valid email address.'),
+                          validator: validateGmailAddress),
                         if (_creating && !_forgotPassword) ...[
                           const SizedBox(height: 13),
                           TextFormField(controller: _password, obscureText: _hide, style: const TextStyle(color: Colors.white),
