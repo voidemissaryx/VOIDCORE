@@ -246,6 +246,23 @@ class VoidcoreAuthService {
     return data;
   }
 
+  /// Reads the public app policy without requiring a signed-in user.
+  Future<bool?> publicForceUpdateEnabled() async {
+    if (!isConfigured) return null;
+    try {
+      final response = await http.post(
+        Uri.parse('$_base/rest/v1/rpc/get_voidcore_app_config'),
+        headers: {'apikey': _key, 'Authorization': 'Bearer $_key', 'Content-Type': 'application/json'},
+        body: '{}',
+      ).timeout(const Duration(seconds: 7));
+      if (response.statusCode != 200) return null;
+      final data = _map(response.body);
+      return data['force_update_enabled'] is bool ? data['force_update_enabled'] as bool : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Fetches the centrally managed VPN policy for an authenticated app session.
   /// The Edge Function verifies the access token and returns only public service status.
   Future<Map<String, dynamic>> vpnServiceStatusRequest() {
