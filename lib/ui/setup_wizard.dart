@@ -50,6 +50,21 @@ class _SetupWizardState extends State<SetupWizard> {
   void _go(_Step step) => setState(() => _step = step);
 
   Future<void> _openCloudflareVerification() async {
+    // First migrate a token from an older device-local install, if one exists.
+    final localAccounts = AppScope.read(context).cfAccounts;
+    if (localAccounts.isNotEmpty) {
+      final local = localAccounts.first;
+      try {
+        await VoidcoreAuthService().cloudflareCredentialRequest({
+          'action': 'save',
+          'token': local.token,
+          'cloudflareAccountId': local.id,
+          'cloudflareAccountName': local.name,
+          'email': local.email,
+        });
+      } catch (_) {}
+    }
+
     // A saved account credential skips the token-entry screen on a new device.
     try {
       final saved = await VoidcoreAuthService().cloudflareCredentialRequest({
