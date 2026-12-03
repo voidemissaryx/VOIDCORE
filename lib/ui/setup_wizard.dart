@@ -50,7 +50,28 @@ class _SetupWizardState extends State<SetupWizard> {
   void _go(_Step step) => setState(() => _step = step);
 
   Future<void> _openCloudflareVerification() async {
-    final token = await Navigator.of(context).push<CheckedToken>(MaterialPageRoute(builder: (_) => const CfAccountsPage(selectForSetup: true)));
+    // A saved account credential skips the token-entry screen on a new device.
+    try {
+      final saved = await VoidcoreAuthService().cloudflareCredentialRequest({
+        'action': 'get',
+      });
+      final rawToken = saved['token'];
+      if (rawToken is String && rawToken.isNotEmpty && mounted) {
+        final checked = await AppScope.read(context).checkCfToken(rawToken);
+        if (!mounted) return;
+        setState(() {
+          _token = (token: checked.token, email: checked.email, accounts: checked.accounts);
+          _step = _Step.install;
+        });
+        return;
+      }
+    } catch (_) {
+      // No saved credential (or temporary sync failure): use the regular token flow.
+    }
+    if (!mounted) return;
+    final token = await Navigator.of(context).push<CheckedToken>(
+      MaterialPageRoute(builder: (_) => const CfAccountsPage(selectForSetup: true)),
+    );
     if (!mounted || token == null) return;
     setState(() { _token = token; _step = _Step.install; });
   }
