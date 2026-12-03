@@ -15,6 +15,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
   final _message = TextEditingController();
   bool _enabled = true;
   bool _maintenance = false;
+  bool _forceUpdateEnabled = true;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -41,6 +42,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
       setState(() {
         _enabled = service['enabled'] != false;
         _maintenance = service['maintenance'] == true;
+        _forceUpdateEnabled = service['force_update_enabled'] != false;
         _message.text = (service['message'] ?? '').toString();
         _updatedAt = DateTime.tryParse((service['updated_at'] ?? '').toString())?.toLocal();
         _loading = false;
@@ -57,6 +59,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
         'action': 'update',
         'enabled': _enabled,
         'maintenance': _maintenance,
+        'force_update_enabled': _forceUpdateEnabled,
         'message': _message.text.trim(),
       });
       final service = Map<String, dynamic>.from(result['service'] as Map? ?? {});
@@ -123,6 +126,14 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
               subtitle: const Text('Allow users to start new VPN connections.'),
               value: _enabled,
               onChanged: _saving ? null : (value) => setState(() => _enabled = value),
+            ),
+            const Divider(height: 1, indent: 16, endIndent: 16),
+            SwitchListTile(
+              secondary: const Icon(Symbols.system_update_alt_rounded),
+              title: const Text('Force update'),
+              subtitle: const Text('Require users to install the latest release before opening the app.'),
+              value: _forceUpdateEnabled,
+              onChanged: _saving ? null : (value) => setState(() => _forceUpdateEnabled = value),
             ),
             const Divider(height: 1, indent: 16, endIndent: 16),
             SwitchListTile(
