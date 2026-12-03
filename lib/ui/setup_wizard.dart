@@ -613,7 +613,7 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
                         ),
                         const SizedBox(height: 13),
                       ],
-                      if (!_sent) ...[
+                      if (!_sent && !(_forgotPassword && _resetCodeSent)) ...[
                         field(
                           _email,
                           'Email address',
