@@ -100,9 +100,6 @@ class VoidcoreAuthService {
   }) async {
     _requireGmail(email);
     if (!RegExp(r'^[0-9]{6}$').hasMatch(code.trim())) {
-      throw Exception('Invalid verification code. Enter the 6-digit code from your email.');
-    }
-    if (type != 'signup' && type != 'email') {
       throw ArgumentError.value(type, 'type', 'Unsupported email OTP type');
     }
     final session = await _post('/auth/v1/verify', {
@@ -136,6 +133,7 @@ class VoidcoreAuthService {
   }
 
   Future<void> signIn({required String email, required String password}) async {
+    _requireGmail(email);
     late final Map<String, dynamic> d;
     try {
       d = await _post('/auth/v1/token?grant_type=password', {
@@ -162,16 +160,38 @@ class VoidcoreAuthService {
   }
 
   Future<void> sendPasswordReset(String email) async {
+    _requireGmail(email);
     final redirect = Uri.encodeComponent(redirectUrl);
     await _post('/auth/v1/recover?redirect_to=$redirect', {'email': email.trim()});
   }
 
+  /// Verifies a Supabase recovery OTP and updates the password using the resulting session.
+  Future<void> resetPasswordWithCode({required String email, required String code, required String newPassword}) async {
+    _requireGmail(email);
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(code.trim())) {
+      throw Exception('Enter the 6-digit recovery code from your email.');
+    }
+    if (newPassword.length < 8) throw Exception('Password must be at least 8 characters.');
+    final session = await _post('/auth/v1/verify', {
+      'email': email.trim(),
+      'token': code.trim(),
+      'type': 'recovery',
+    });
+    if (session['access_token'] is! String) {
+      throw Exception('Recovery code verified, but no session was returned. Request a new code.');
+    }
+    await _save(session);
+    await updatePassword(newPassword);
+  }
+
   Future<void> resendVerification(String email) async {
+    _requireGmail(email);
     final redirect = Uri.encodeComponent(redirectUrl);
     await _post('/auth/v1/resend?redirect_to=$redirect', {'type': 'signup', 'email': email.trim()});
   }
 
   Future<Map<String, dynamic>> updateUser(Map<String, dynamic> changes, {String? redirectTo}) async {
+    if (changes['email'] is String) _requireGmail(changes['email'] as String);
     final token = await _getAccessToken();
     if (token == null) throw Exception('Sign in to edit your account.');
     final uri = Uri.parse('$_base/auth/v1/user').replace(queryParameters: redirectTo == null ? null : {'redirect_to': redirectTo});
@@ -180,7 +200,7 @@ class VoidcoreAuthService {
       body: jsonEncode(changes));
     final d = _map(r.body);
     if (r.statusCode < 200 || r.statusCode >= 300) {
-      throw Exception((d['msg'] ?? d['message'] ?? d['error_description'] ?? d['error'] ?? 'Could not update account').toString());
+      throw Exception(_friendlyAuthError(d));
     }
     return d;
   }
@@ -190,6 +210,7 @@ class VoidcoreAuthService {
   }
 
   Future<void> updateEmail(String email) async {
+    _requireGmail(email);
     await updateUser({'email': email.trim()}, redirectTo: redirectUrl);
   }
 
@@ -244,6 +265,23 @@ class VoidcoreAuthService {
     return data;
   }
 
+  /// Reads the public app policy without requiring a signed-in user.
+  Future<bool?> publicForceUpdateEnabled() async {
+    if (!isConfigured) return null;
+    try {
+      final response = await http.post(
+        Uri.parse('$_base/rest/v1/rpc/get_voidcore_app_config'),
+        headers: {'apikey': _key, 'Authorization': 'Bearer $_key', 'Content-Type': 'application/json'},
+        body: '{}',
+      ).timeout(const Duration(seconds: 7));
+      if (response.statusCode != 200) return null;
+      final data = _map(response.body);
+      return data['force_update_enabled'] is bool ? data['force_update_enabled'] as bool : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Fetches the centrally managed VPN policy for an authenticated app session.
   /// The Edge Function verifies the access token and returns only public service status.
   Future<Map<String, dynamic>> vpnServiceStatusRequest() {
@@ -280,9 +318,65 @@ class VoidcoreAuthService {
       headers: {'apikey': _key, 'Content-Type': 'application/json'}, body: jsonEncode(body));
     final d = _map(r.body);
     if (r.statusCode < 200 || r.statusCode >= 300) {
-      throw Exception((d['msg'] ?? d['message'] ?? d['error_description'] ?? d['error'] ?? 'Supabase error').toString());
+      throw Exception(_friendlyAuthError(d));
     }
     return d;
+  }
+
+
+  static void _requireGmail(String email) {
+    final error = validateGmailAddress(email);
+    if (error != null) throw Exception(error);
+  }
+
+
+  Future<void> _ensureUsernameAvailable(String username) async {
+    final response = await http.post(
+      Uri.parse('$_base/rest/v1/rpc/is_voidcore_username_available'),
+      headers: {
+        'apikey': _key,
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'p_username': username.trim()}),
+    ).timeout(const Duration(seconds: 8));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Could not verify username availability. Please try again.');
+    }
+    final available = jsonDecode(response.body);
+    if (available != true) {
+      throw Exception('This username is already taken. Choose another username.');
+    }
+  }
+
+  static String _friendlyAuthError(Map<String, dynamic> data) {
+    final raw = [
+      data['msg'], data['message'], data['error_description'],
+      data['error'], data['code'], data['details'],
+    ].whereType<Object>().join(' ').trim();
+    final message = raw.toLowerCase();
+    if (message.contains('profiles_username_lower_unique') ||
+        message.contains('duplicate key') ||
+        (message.contains('username') && (message.contains('already') || message.contains('unique')))) {
+      return 'This username is already taken. Choose another username.';
+    }
+    if (message.contains('already registered') || message.contains('user already exists') || message.contains('email_exists')) {
+      return 'An account with this email already exists. Sign in instead.';
+    }
+    if (message.contains('invalid email') || message.contains('email_address_invalid')) {
+      return 'Email not valid. Enter a valid @gmail.com address.';
+    }
+    if (message.contains('password') && (message.contains('weak') || message.contains('short'))) {
+      return 'Password is too weak. Use at least 8 characters.';
+    }
+    if (message.contains('invalid login credentials')) return 'Email or password is incorrect.';
+    if (message.contains('email not confirmed')) return 'Email is not verified. Verify your address, then sign in again.';
+    if (message.contains('expired') || message.contains('invalid token') || message.contains('otp')) {
+      return 'Verification code is invalid or expired. Request a new code.';
+    }
+    if (message.contains('rate limit') || message.contains('too many requests')) {
+      return 'Too many attempts. Please wait a moment and try again.';
+    }
+    return raw.isEmpty ? 'Something went wrong. Please try again.' : raw;
   }
 
   /// Returns a usable access token and transparently rotates expired/near-expiry sessions.
