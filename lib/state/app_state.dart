@@ -1946,6 +1946,11 @@ class AppState extends ChangeNotifier {
       }
     }
     await _saveAccounts(cfAccounts.where((a) => a.id != account.id).toList());
+    // The credential belongs to the VOIDCORE account, so removing it here clears
+    // the cross-device credential as well.
+    try {
+      await VoidcoreAuthService().cloudflareCredentialRequest({'action': 'delete'});
+    } catch (_) {}
   }
 
   // endregion
