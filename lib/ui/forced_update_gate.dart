@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/updates.dart';
+import '../services/voidcore_auth.dart';
 import '../services/vpn_channel.dart';
 
 /// Prevents access to the app until the installed build meets the latest
