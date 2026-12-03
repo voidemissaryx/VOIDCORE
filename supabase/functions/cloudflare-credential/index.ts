@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
   const { data: { user }, error: authError } = await userClient.auth.getUser();
   if (authError || !user) return respond({ error: "Invalid session" }, 401);
 
-  let body: { action?: string; token?: string };
+  let body: { action?: string; token?: string; cloudflareAccountId?: string; cloudflareAccountName?: string; email?: string };
   try {
     body = await req.json();
   } catch {
@@ -106,9 +106,9 @@ Deno.serve(async (req: Request) => {
 
       const sealed = await encrypt(JSON.stringify({
         token,
-        cloudflareAccountId: typeof body["cloudflareAccountId"] === "string"
+        cloudflareAccountId: typeof body.cloudflareAccountId === "string"
           ? body["cloudflareAccountId"].slice(0, 128) : "",
-        cloudflareAccountName: typeof body["cloudflareAccountName"] === "string"
+        cloudflareAccountName: typeof body.cloudflareAccountName === "string"
           ? body["cloudflareAccountName"].slice(0, 128) : "",
         email: typeof body["email"] === "string" ? body["email"].slice(0, 254) : "",
       }));
