@@ -291,7 +291,6 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
   bool _busy = false;
   bool _sent = false;
   bool _signIn = false;
-  bool _loginOtpPending = false;
   bool _verified = false;
   bool _hidePassword = true;
   String? _message;
@@ -402,11 +401,10 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
         return;
       }
       if (_sent) {
-        final isLogin = _loginOtpPending;
         await _auth.verifyEmailCode(
           email: _email.text.trim(),
           code: _code.text.trim(),
-          type: isLogin ? 'email' : 'signup',
+          type: 'signup',
         );
         final user = await _auth.currentUser();
         if (user == null || user['email_confirmed_at'] == null) {
@@ -415,9 +413,7 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
         if (mounted) setState(() {
           _verified = true;
           _sent = false;
-          _message = isLogin
-              ? 'Signed in successfully. Continue to Cloudflare verification.'
-              : 'Email verified successfully. Continue to Cloudflare verification.';
+          _message = 'Email verified successfully. Continue to Cloudflare verification.';
         });
         return;
       }
@@ -442,7 +438,6 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
       );
       if (mounted) setState(() {
         _sent = true;
-        _loginOtpPending = false;
         _message = 'A 6-digit verification code has been sent to your email.';
       });
     });
@@ -739,7 +734,10 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
                 TextButton(
                   onPressed: _busy ? null : () => setState(() {
                     _sent = false;
+                    _resetCodeSent = false;
                     _code.clear();
+                    _newPassword.clear();
+                    _confirmPassword.clear();
                     _message = null;
                   }),
                   child: const Text('Back'),
