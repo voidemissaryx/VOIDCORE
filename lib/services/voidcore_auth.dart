@@ -265,6 +265,29 @@ class VoidcoreAuthService {
     return data;
   }
 
+  /// Stores or retrieves the signed-in user's encrypted Cloudflare credential.
+  /// The Edge Function encrypts at rest and returns the token only to this same user.
+  Future<Map<String, dynamic>> cloudflareCredentialRequest(
+    Map<String, dynamic> body,
+  ) async {
+    final token = await _getAccessToken();
+    if (token == null) throw Exception('Sign in to continue.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/cloudflare-credential'),
+      headers: {
+        'apikey': _key,
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    ).timeout(const Duration(seconds: 12));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Cloudflare credential request failed').toString());
+    }
+    return data;
+  }
+
   /// Reads the public app policy without requiring a signed-in user.
   Future<bool?> publicForceUpdateEnabled() async {
     if (!isConfigured) return null;
