@@ -659,7 +659,34 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
                           ),
                           decoration: _decoration('6-digit verification code', Symbols.mark_email_read_rounded)
                               .copyWith(counterText: '', hintText: '••••••'),
-                          validator: (value) => RegExp(r'^\d{6}
+                          validator: (value) => RegExp(r'^\d{6}$').hasMatch((value ?? '').trim())
+                              ? null
+                              : 'Enter the 6-digit code from your email.',
+                        ),
+                        if (_forgotPassword) ...[
+                          const SizedBox(height: 13),
+                          TextFormField(
+                            controller: _newPassword,
+                            obscureText: _hidePassword,
+                            style: const TextStyle(color: Colors.white),
+                            decoration: _decoration('New password', Symbols.lock_reset_rounded),
+                            validator: (value) => (value ?? '').length >= 8
+                                ? null
+                                : 'Use at least 8 characters.',
+                          ),
+                          const SizedBox(height: 13),
+                          TextFormField(
+                            controller: _confirmPassword,
+                            obscureText: _hidePassword,
+                            style: const TextStyle(color: Colors.white),
+                            decoration: _decoration('Confirm new password', Symbols.lock_outline_rounded),
+                            validator: (value) => value == _newPassword.text
+                                ? null
+                                : 'Passwords do not match.',
+                          ),
+                        ],
+                      ],
+                    ],
                   ),
                 ),
               if (_message != null) ...[
