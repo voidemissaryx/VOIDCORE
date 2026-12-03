@@ -155,3 +155,4 @@ void main() {
     expect(validateVoidcoreUsername('this-username'), isNotNull);
     expect(validateVoidcoreUsername(''), isNotNull);
   });
+}
