@@ -1,4 +1,5 @@
 import 'package:bpb/ui/prefs.dart';
+import 'package:bpb/services/auth_validators.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -137,3 +138,21 @@ void main() {
     expect(validateLocalDns('dns.google'), isNotNull);
   });
 }
+
+  test('VOIDCORE accounts accept only syntactically valid Gmail addresses', () {
+    expect(validateGmailAddress('ratin@gmail.com'), isNull);
+    expect(validateGmailAddress('Ratin.Shahram+test@gmail.com'), isNull);
+    expect(validateGmailAddress('test@gmai'), contains('Email not valid'));
+    expect(validateGmailAddress('test@gmail'), contains('Email not valid'));
+    expect(validateGmailAddress('ratin@yahoo.com'), contains('provider not allowed'));
+    expect(validateGmailAddress('ratin@outlook.com'), contains('provider not allowed'));
+    expect(validateGmailAddress(''), isNotNull);
+    expect(validateGmailAddress('ratin..test@gmail.com'), contains('Email not valid'));
+  });
+
+  test('VOIDCORE usernames follow the supported format', () {
+    expect(validateVoidcoreUsername('ratin_1391'), isNull);
+    expect(validateVoidcoreUsername('ab'), isNotNull);
+    expect(validateVoidcoreUsername('this-username'), isNotNull);
+    expect(validateVoidcoreUsername(''), isNotNull);
+  });
