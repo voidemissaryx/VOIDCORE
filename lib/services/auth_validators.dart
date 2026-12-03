@@ -9,7 +9,8 @@ String? validateGmailAddress(String? value) {
     caseSensitive: false,
   );
   if (!pattern.hasMatch(email)) {
-    return email.toLowerCase().endsWith('@gmail.com')
+    final domain = email.contains('@') ? email.substring(email.lastIndexOf('@') + 1) : '';
+    return domain.isEmpty || !domain.contains('.')
         ? 'Email not valid. Enter a valid Gmail address.'
         : 'Email provider not allowed. Use a @gmail.com address only.';
   }
