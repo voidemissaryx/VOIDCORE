@@ -647,7 +647,7 @@ class SettingsPage extends StatelessWidget {
           ),
 
           const SectionHeader('Appearance'),
-          const SettingsCard(children: [_LanguageTile(), _ThemeModeTile(), _ThemeColorTile()]),
+          const SettingsCard(children: [_ThemeModeTile(), _ThemeColorTile()]),
 
           const SectionHeader('About'),
           SettingsCard(
@@ -685,40 +685,6 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// App language selector. Persian uses right-to-left layout.
-class _LanguageTile extends StatelessWidget {
-  const _LanguageTile();
-
-  @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    return ValueListenableBuilder<String>(
-      valueListenable: state.language,
-      builder: (context, language, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const ListTile(
-            leading: Icon(Symbols.language_rounded),
-            title: Text('Language'),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: 'en', label: Text('English')),
-                ButtonSegment(value: 'fa', label: Text('فارسی')),
-              ],
-              selected: {language},
-              onSelectionChanged: (values) => state.setLanguage(values.first),
-            ),
           ),
         ],
       ),
