@@ -83,6 +83,22 @@ class VoidcoreAuthService {
     });
   }
 
+  /// Sends a one-time email code for passwordless sign-in without creating a new user.
+  Future<void> sendSignInCode(String email) async {
+    _requireGmail(email);
+    await _post('/auth/v1/otp', {'email': email.trim(), 'create_user': false});
+  }
+
+  /// Confirms a six-digit email sign-in code and stores the returned session.
+  Future<void> verifySignInCode({required String email, required String code}) async {
+    await verifyEmailCode(email: email, code: code, type: 'email');
+    final user = await currentUser();
+    if (user == null || user['email_confirmed_at'] == null) {
+      await _clear();
+      throw Exception('Email is not verified. Complete email verification before signing in.');
+    }
+  }
+
   /// Confirms the six-digit email code for signup or passwordless sign-in.
   Future<void> verifyEmailCode({
     required String email,
