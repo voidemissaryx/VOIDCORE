@@ -30,6 +30,10 @@ class BpbApp extends StatelessWidget {
         listenable: Listenable.merge([state.themeColor, state.themeMode]),
         builder: (context, _) => MaterialApp(
           title: 'VOIDCORE',
+          // Keep the app's default interface in English and left-to-right,
+          // regardless of the device language.
+          locale: const Locale('en'),
+          supportedLocales: const [Locale('en')],
           debugShowCheckedModeBanner: false,
           theme: buildTheme(Brightness.light, state.themeColor.value),
           darkTheme: buildTheme(Brightness.dark, state.themeColor.value),
