@@ -31,7 +31,7 @@ void main() {
     expect(find.text('Password'), findsOneWidget);
   });
 
-  testWidgets('sign-in mode uses email and password and offers password recovery', (tester) async {
+  testWidgets('sign-in mode uses email verification code and offers password recovery', (tester) async {
     await pumpWizard(tester);
 
     await tester.tap(find.text('Sign in').first);
