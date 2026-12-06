@@ -94,7 +94,23 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
 
   Future<void> _verifySignInCode() async {
     final code = _verificationCode.text.trim();
-    if (!RegExp(r'^[0-9]{6}
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+      setState(() => _message = 'Enter the 6-digit sign-in code from your email.');
+      return;
+    }
+    await _run(() async {
+      await _auth.verifySignInCode(email: _email.text.trim(), code: code);
+      final user = await _auth.currentUser();
+      if (mounted) setState(() {
+        _user = user;
+        _signInCodeSent = false;
+        _verificationCode.clear();
+      });
+      return 'You are now signed in to VOIDCORE.';
+    });
+  }
+
+  Future<void> _verifyCode() async {
     final code = _verificationCode.text.trim();
     if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
       setState(() => _message = 'Enter the 6-digit code from your email.');
@@ -110,6 +126,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
       if (mounted) setState(() {
         _user = user;
         _awaitingVerification = false;
+        _verificationCode.clear();
       });
       return 'Email verified. Your VOIDCORE account is ready.';
     });
