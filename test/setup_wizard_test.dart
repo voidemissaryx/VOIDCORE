@@ -40,7 +40,8 @@ void main() {
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Username'), findsNothing);
     expect(find.text('Email address'), findsOneWidget);
-    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Password'), findsNothing);
+    expect(find.text('Send sign-in code'), findsOneWidget);
     expect(find.text('Forgot password?'), findsOneWidget);
     expect(find.text('Sign in'), findsWidgets);
 
