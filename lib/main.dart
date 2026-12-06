@@ -27,21 +27,13 @@ class BpbApp extends StatelessWidget {
       state: state,
       // Rebuilds only when the theme colour or mode changes (picked in Settings).
       child: ListenableBuilder(
-        listenable: Listenable.merge([state.themeColor, state.themeMode, state.language]),
+        listenable: Listenable.merge([state.themeColor, state.themeMode]),
         builder: (context, _) => MaterialApp(
           title: 'VOIDCORE',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(Brightness.light, state.themeColor.value),
           darkTheme: buildTheme(Brightness.dark, state.themeColor.value),
           themeMode: state.themeMode.value,
-          locale: Locale(state.language.value),
-          supportedLocales: const [Locale('en'), Locale('fa')],
-          builder: (context, child) => Directionality(
-            textDirection: state.language.value == 'fa'
-                ? TextDirection.rtl
-                : TextDirection.ltr,
-            child: child ?? const SizedBox.shrink(),
-          ),
           home: const _Root(),
         ),
       ),
