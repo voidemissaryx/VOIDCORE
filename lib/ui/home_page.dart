@@ -10,6 +10,7 @@ import 'connection_history_page.dart';
 import 'format.dart';
 import 'log_page.dart';
 import 'settings_page.dart';
+import 'ip_changer_page.dart';
 import 'smart_connection_card.dart';
 import 'theme.dart';
 import 'status_card.dart';
@@ -88,6 +89,17 @@ class _HomePageState extends State<HomePage> {
                 icon: Symbols.hub_rounded,
                 selected: _section == _AppSection.v2rayNg,
                 onTap: () { setState(() => _section = _AppSection.v2rayNg); Navigator.pop(context); },
+              ),
+              ListTile(
+                leading: const Icon(Symbols.swap_horiz_rounded),
+                title: const Text('IP Changer'),
+                subtitle: const Text('View and refresh your public IP'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const IpChangerPage()),
+                  );
+                },
               ),
               const Spacer(),
               const Divider(height: 1),
