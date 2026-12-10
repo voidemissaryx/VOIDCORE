@@ -401,7 +401,7 @@ class _PowerButtonState extends State<_PowerButton> {
                 color: Theme.of(dialogContext).colorScheme.primary,
               ),
               title: Text(state.appearanceText('home', 'loginRequiredTitle', 'LOGIN REQUIRED')),
-              content: const Text(
+              content: Text(
                 state.appearanceText('home', 'loginRequiredBody', 'Your VOIDCORE gateway is locked. Sign in to your VOIDCORE ID before starting a secure connection.'),
                 textAlign: TextAlign.center,
               ),
