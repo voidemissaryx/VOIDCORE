@@ -23,7 +23,17 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
   final _componentText = TextEditingController();
   String _textKey = 'connectedUsersTitle';
   static const _textFields = <String, Map<String, String>>{
-    'home': {'connectedUsersTitle':'Connected Users title','connectedUsersSubtitle':'Connected Users description','smartTitle':'Smart Connect title','smartDescription':'Smart Connect description','smartButton':'Smart Connect button','smartFootnote':'Smart Connect footnote'},
+    'home': {
+      'connectedUsersTitle':'Connected Users title','connectedUsersSubtitle':'Connected Users description',
+      'connectedUsersLoading':'Connected Users loading text','connectedUsersSignedOut':'Connected Users signed-out text',
+      'smartTitle':'Smart Connect title','smartDescription':'Smart Connect description','smartButton':'Smart Connect button','smartFootnote':'Smart Connect footnote',
+      'connectedTitle':'Connected status title','connectedSubtitle':'Connected status subtitle',
+      'connectingTitle':'Connecting status title','connectingSubtitle':'Connecting status subtitle',
+      'disconnectingTitle':'Disconnecting status title','disconnectingSubtitle':'Disconnecting status subtitle',
+      'failedTitle':'Failed status title','disconnectedTitle':'Disconnected status title','disconnectedSubtitle':'Disconnected status subtitle',
+      'pingLabel':'Ping label','myIpLabel':'My IP label','myIpCloudflareLabel':'My IP Cloudflare label','lanIpLabel':'LAN IP label',
+      'pingTesting':'Ping testing text','pingTest':'Ping test button','pingTimeout':'Ping timeout text',
+    },
     'connection': {'modeLabel':'Mode row label','exitNodeLabel':'Exit Node row label','regionLabel':'Region row label'},
     'account': {'accountHint':'Account page description'}, 'settings': {'settingsHint':'Settings page description'}, 'navigation': {'workspaceLabel':'Workspace section label'},
   };
@@ -68,8 +78,14 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
   String _hex(Color color) => '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
   String _defaultText(String key) => const {
     'connectedUsersTitle':'Connected Users','connectedUsersSubtitle':'Currently using VOIDCORE VPN',
+    'connectedUsersLoading':'Checking live status…','connectedUsersSignedOut':'Sign in to view live count',
     'smartTitle':'VOIDCORE Smart Connect','smartDescription':'Test the available VOIDCORE connection methods, compare their real tunnel performance, and reconnect using the best result.',
     'smartButton':'Smart Connect','smartFootnote':'VOIDCORE tests each available connection method using a real tunnel, then selects the best measured result.',
+    'connectedTitle':'CONNECTED','connectedSubtitle':'Tap to disconnect','connectingTitle':'CONNECTING','connectingSubtitle':'Starting the tunnel…',
+    'disconnectingTitle':'DISCONNECTING','disconnectingSubtitle':'Stopping the tunnel…','failedTitle':'CONNECTION FAILED',
+    'disconnectedTitle':'DISCONNECTED','disconnectedSubtitle':'Tap to connect',
+    'pingLabel':'Ping','myIpLabel':'My IP','myIpCloudflareLabel':'My IP Cloudflare','lanIpLabel':'LAN IP',
+    'pingTesting':'Testing','pingTest':'Test','pingTimeout':'Timeout',
     'modeLabel':'Mode','exitNodeLabel':'Exit Node','regionLabel':'Region','accountHint':'Manage your VOIDCORE ID','settingsHint':'Configure your experience','workspaceLabel':'WORKSPACES'
   }[key] ?? key;
 
