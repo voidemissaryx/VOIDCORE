@@ -65,7 +65,11 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text((texts['connectedUsersTitle'] ?? 'Connected Users').toString(), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                Text(_count == null ? (_loading ? 'Checking live status…' : 'Sign in to view live count') : (texts['connectedUsersSubtitle'] ?? 'Currently using VOIDCORE VPN').toString(),
+                Text(_count == null
+                    ? (_loading
+                        ? (texts['connectedUsersLoading'] ?? 'Checking live status…').toString()
+                        : (texts['connectedUsersSignedOut'] ?? 'Sign in to view live count').toString())
+                    : (texts['connectedUsersSubtitle'] ?? 'Currently using VOIDCORE VPN').toString(),
                   style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
               ],
             )),
