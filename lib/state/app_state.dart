@@ -209,6 +209,7 @@ class AppState extends ChangeNotifier {
   Timer? _trafficTimer;
   Timer? _lanTimer;
   Timer? _servicePolicyTimer;
+  Timer? _presenceTimer;
   final _auth = VoidcoreAuthService();
   bool _checkingServicePolicy = false;
 
@@ -594,6 +595,7 @@ class AppState extends ChangeNotifier {
     _trafficTimer?.cancel();
     _lanTimer?.cancel();
     _servicePolicyTimer?.cancel();
+    _presenceTimer?.cancel();
     super.dispose();
   }
 
@@ -980,7 +982,26 @@ class AppState extends ChangeNotifier {
         needsReconnect = false;
       }
     }
+    _syncVpnPresence();
     notifyListeners();
+  }
+
+  void _syncVpnPresence() {
+    final vpnTunnelActive = isConnected &&
+        (activeV2rayId != null ? v2rayAppMode == AppMode.vpn : !proxyMode);
+    if (vpnTunnelActive) {
+      if (_presenceTimer == null) {
+        unawaited(_auth.updateVpnPresence(true));
+        _presenceTimer = Timer.periodic(
+          const Duration(seconds: 30),
+          (_) => unawaited(_auth.updateVpnPresence(true)),
+        );
+      }
+    } else {
+      _presenceTimer?.cancel();
+      _presenceTimer = null;
+      unawaited(_auth.updateVpnPresence(false));
+    }
   }
 
   void _startTrafficTimer() {
