@@ -308,13 +308,14 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final appState = AppScope.of(context);
     final metadata = _user?['user_metadata'];
     final username = metadata is Map ? (metadata['username'] ?? 'VOIDCORE User').toString() : 'VOIDCORE User';
     final email = (_user?['email'] ?? '').toString();
     final verified = _user?['email_confirmed_at'] != null;
 
     return Scaffold(
-      appBar: AppBar(title: Text(_user == null ? 'VOIDCORE Account' : 'Account Settings')),
+      appBar: AppBar(title: Text(appState.appearanceText('account', 'accountTitle', _user == null ? 'VOIDCORE Account' : 'Account Settings'))),
       body: SafeArea(child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: _loading
@@ -337,29 +338,29 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                 ]))),
                 const SizedBox(height: 16),
                 Card(child: Column(children: [
-                  ListTile(leading: const Icon(Symbols.alternate_email_rounded), title: const Text('Username'),
+                  ListTile(leading: const Icon(Symbols.alternate_email_rounded), title: Text(appState.appearanceText('account', 'usernameLabel', 'Username')),
                     subtitle: Text(username), trailing: const Icon(Symbols.edit_rounded),
                     onTap: _busy ? null : () => _editUsername(username)),
                   const Divider(height: 1),
-                  ListTile(leading: const Icon(Symbols.mail_outline_rounded), title: const Text('Email address'),
+                  ListTile(leading: const Icon(Symbols.mail_outline_rounded), title: Text(appState.appearanceText('account', 'emailLabel', 'Email address')),
                     subtitle: Text(email), trailing: const Icon(Symbols.edit_rounded),
                     onTap: _busy ? null : () => _editEmail(email)),
                   const Divider(height: 1),
-                  ListTile(leading: const Icon(Symbols.lock_reset_rounded), title: const Text('Password'),
-                    subtitle: const Text('Change your account password'), trailing: const Icon(Symbols.chevron_right_rounded),
+                  ListTile(leading: const Icon(Symbols.lock_reset_rounded), title: Text(appState.appearanceText('account', 'passwordLabel', 'Password')),
+                    subtitle: Text(appState.appearanceText('account', 'changePassword', 'Change your account password')), trailing: const Icon(Symbols.chevron_right_rounded),
                     onTap: _busy ? null : _editPassword),
                   if (!verified) ...[
                     const Divider(height: 1),
-                    ListTile(leading: const Icon(Symbols.mark_email_unread_rounded), title: const Text('Resend verification email'),
+                    ListTile(leading: const Icon(Symbols.mark_email_unread_rounded), title: Text(appState.appearanceText('account', 'resendVerification', 'Resend verification email')),
                       onTap: _busy ? null : _resend),
                   ],
                   const Divider(height: 1),
-                  ListTile(leading: const Icon(Symbols.cloud_done_rounded), title: const Text('Cloudflare Verification'),
+                  ListTile(leading: const Icon(Symbols.cloud_done_rounded), title: Text(appState.appearanceText('account', 'cloudflareVerification', 'Cloudflare Verification')),
                     subtitle: const Text('Verify one API token for VOIDCORE'), trailing: const Icon(Symbols.chevron_right_rounded),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CfAccountsPage()))),
                   const Divider(height: 1),
                   ListTile(leading: Icon(Symbols.logout_rounded, color: scheme.error),
-                    title: Text('Sign Out', style: TextStyle(color: scheme.error)), onTap: _busy ? null : _signOut),
+                    title: Text(appState.appearanceText('account', 'signOut', 'Sign Out'), style: TextStyle(color: scheme.error)), onTap: _busy ? null : _signOut),
                 ])),
               ] else ...[
                 const SizedBox(height: 12),
