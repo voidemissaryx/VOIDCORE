@@ -257,6 +257,38 @@ class VoidcoreAuthService {
         decoded.first is Map && decoded.first['role'] == 'admin';
   }
 
+  /// Sends the current authenticated account's real VPN tunnel state.
+  /// Stale heartbeats expire server-side, so a force-closed app becomes offline.
+  Future<void> updateVpnPresence(bool online) async {
+    final token = await _getAccessToken();
+    if (token == null || !isConfigured) return;
+    try {
+      await http.post(
+        Uri.parse('$_base/functions/v1/admin-users'),
+        headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+        body: jsonEncode({'action': 'presence', 'online': online}),
+      ).timeout(const Duration(seconds: 7));
+    } catch (_) {
+      // Presence is best-effort and must never interrupt a VPN session.
+    }
+  }
+
+  /// Returns only the aggregate count of accounts with a fresh VPN heartbeat.
+  Future<int?> getOnlineUserCount() async {
+    final token = await _getAccessToken();
+    if (token == null || !isConfigured) return null;
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/admin-users'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode({'action': 'online-count'}),
+    ).timeout(const Duration(seconds: 7));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Could not load connected users').toString());
+    }
+    return (data['count'] as num?)?.toInt() ?? 0;
+  }
+
   Future<Map<String, dynamic>> adminRequest(Map<String, dynamic> body) async {
     final token = await _getAccessToken();
     if (token == null) throw Exception('Sign in to continue.');
