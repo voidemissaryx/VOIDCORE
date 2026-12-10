@@ -209,10 +209,10 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
           validator: validate,
         )),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(AppScope.read(context).appearanceText('account', 'cancelButton', 'Cancel'))),
           FilledButton(onPressed: () {
             if (form.currentState!.validate()) Navigator.pop(dialogContext, controller.text.trim());
-          }, child: const Text('Save')),
+          }, child: Text(AppScope.read(context).appearanceText('account', 'saveButton', 'Save')),
         ],
       ),
     );
@@ -256,7 +256,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
         ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-          FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(dialogContext, password.text); }, child: const Text('Update')),
+          FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(dialogContext, password.text); }, child: Text(AppScope.read(context).appearanceText('account', 'saveButton', 'Update'))),
         ],
       ),
     );
@@ -381,10 +381,10 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                       const Text('VOIDCORE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.8, fontSize: 17)),
                     ]),
                     const SizedBox(height: 28),
-                    Text(_awaitingVerification || _signInCodeSent ? 'Verify your email' : _forgotPassword ? 'Reset your password' : _creating ? 'Create account' : 'Welcome back',
+                    Text(_awaitingVerification || _signInCodeSent ? AppScope.read(context).appearanceText('account', 'emailVerificationTitle', 'Verify your email') : _forgotPassword ? AppScope.read(context).appearanceText('account', 'resetPassword', 'Reset your password') : _creating ? AppScope.read(context).appearanceText('account', 'createAccount', 'Create account') : AppScope.read(context).appearanceText('account', 'welcomeBack', 'Welcome back'),
                       style: theme.textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 7),
-                    Text(_awaitingVerification || _signInCodeSent ? 'Enter the 6-digit security code sent to your email.' :
+                    Text(_awaitingVerification || _signInCodeSent ? AppScope.read(context).appearanceText('account', 'verificationCodeHint', 'Enter the 6-digit security code sent to your email.') :
                       _forgotPassword ? (_resetCodeSent ? 'Enter the recovery code and choose a new password.' : 'We will send a 6-digit recovery code to your email.') :
                       _creating ? 'Create your VOIDCORE ID to get started.' : 'Enter your email and we will send you a one-time sign-in code.',
                       style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70, height: 1.45)),
@@ -402,9 +402,9 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF51465F)))),
                       ),
                       const SizedBox(height: 16),
-                      _primaryAuthButton(label: _signInCodeSent ? 'Verify and sign in' : 'Verify email', busy: _busy, onPressed: _signInCodeSent ? _verifySignInCode : _verifyCode),
-                      TextButton(onPressed: _busy ? null : _resend, child: const Text('Resend code')),
-                      TextButton(onPressed: _busy ? null : () => setState(() { _awaitingVerification = false; _signInCodeSent = false; _verificationCode.clear(); _message = null; }), child: const Text('Back')),
+                      _primaryAuthButton(label: _signInCodeSent ? AppScope.read(context).appearanceText('account', 'verifyEmail', 'Verify and sign in') : AppScope.read(context).appearanceText('account', 'verifyEmail', 'Verify email'), busy: _busy, onPressed: _signInCodeSent ? _verifySignInCode : _verifyCode),
+                      TextButton(onPressed: _busy ? null : _resend, child: Text(AppScope.read(context).appearanceText('account', 'resendCode', 'Resend code'))),
+                      TextButton(onPressed: _busy ? null : () => setState(() { _awaitingVerification = false; _signInCodeSent = false; _verificationCode.clear(); _message = null; }), child: Text(AppScope.read(context).appearanceText('account', 'backButton', 'Back'))),
                     ] else ...[
                       if (!_forgotPassword) ...[
                         Row(children: [
@@ -416,14 +416,14 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                       ] else
                         Align(alignment: Alignment.centerLeft, child: TextButton.icon(
                           onPressed: _busy ? null : () => setState(() { _forgotPassword = false; _resetCodeSent = false; _message = null; }),
-                          icon: const Icon(Icons.arrow_back), label: const Text('Back to sign in'))),
+                          icon: const Icon(Icons.arrow_back), label: Text(AppScope.read(context).appearanceText('account', 'backButton', 'Back to sign in')))),
                       Form(key: _form, child: Column(children: [
                         if (_creating && !_forgotPassword) ...[
-                          _authTextField(controller: _username, label: 'Username', icon: Symbols.person_outline_rounded,
+                          _authTextField(controller: _username, label: AppScope.read(context).appearanceText('account', 'usernameLabel', 'Username'), icon: Symbols.person_outline_rounded,
                             validator: validateVoidcoreUsername),
                           const SizedBox(height: 13),
                         ],
-                        _authTextField(controller: _email, label: 'Email address', icon: Symbols.mail_outline_rounded,
+                        _authTextField(controller: _email, label: AppScope.read(context).appearanceText('account', 'emailLabel', 'Email address'), icon: Symbols.mail_outline_rounded,
                           keyboardType: TextInputType.emailAddress,
                           validator: validateGmailAddress),
                         if (_creating && !_forgotPassword) ...[
@@ -471,12 +471,12 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                       if (!_creating && !_forgotPassword && !_signInCodeSent)
                         Align(alignment: Alignment.centerRight,
                           child: TextButton(onPressed: _busy ? null : () => setState(() { _forgotPassword = true; _resetCodeSent = false; _verificationCode.clear(); _password.clear(); _confirm.clear(); _message = null; }),
-                            child: const Text('Forgot password?'))),
+                            child: Text(AppScope.read(context).appearanceText('account', 'forgotPassword', 'Forgot password?')))),
                     ],
                     const SizedBox(height: 18),
                     const Divider(color: Color(0xFF393047), height: 1),
                     const SizedBox(height: 14),
-                    const Text('SECURE ACCESS · VOIDCORE ID', textAlign: TextAlign.center,
+                    Text(AppScope.read(context).appearanceText('account', 'secureAccess', 'SECURE ACCESS · VOIDCORE ID'), textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFF8D829B), fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w700)),
                   ]),
                 ),
