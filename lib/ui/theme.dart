@@ -61,7 +61,7 @@ ThemeData buildTheme(Brightness brightness, ThemeColor color, {double fontSizeFa
   // theme's text styles, which already carry the colors and font; to turn it off, return
   // `theme` instead.
   // return theme.copyWith(textTheme: _withoutLetterSpacing(theme.textTheme));
-  return theme.copyWith(textTheme: theme.textTheme.apply(fontSizeFactor: fontSizeFactor.clamp(0.8, 1.2)));
+  return theme.copyWith(textTheme: theme.textTheme.apply(fontSizeFactor: fontSizeFactor.clamp(0.8, 1.2).toDouble()));
 }
 
 ThemeData _buildTheme(ColorScheme scheme) {
