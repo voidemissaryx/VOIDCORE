@@ -315,7 +315,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     final verified = _user?['email_confirmed_at'] != null;
 
     return Scaffold(
-      appBar: AppBar(title: Text(appState.appearanceText('account', 'accountTitle', _user == null ? 'VOIDCORE Account' : 'Account Settings'))),
+      appBar: AppBar(title: Text((appState.appearanceFor('account')['title'] ?? (_user == null ? 'VOIDCORE Account' : 'Account Settings')).toString())),
       body: SafeArea(child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: _loading
