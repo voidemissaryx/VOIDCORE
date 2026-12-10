@@ -55,7 +55,6 @@ class _StatusCardState extends State<StatusCard> {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final texts = state.appearanceFor('home')['texts'] as Map? ?? const {};
     final v2rayOwnsTunnel = state.activeV2rayId != null || state.v2rayConnecting || state.v2rayDisconnecting || state.v2raySmartConnecting;
     final homeStatus = v2rayOwnsTunnel ? VpnStatus.disconnected : state.status;
     final homeConnected = homeStatus == VpnStatus.connected;
@@ -63,16 +62,16 @@ class _StatusCardState extends State<StatusCard> {
     final (title, subtitle) = switch (homeStatus) {
       // Psiphon / Tor say what they're doing: progress while connecting, or reconnecting.
       VpnStatus.connected => (
-        (texts['connectedTitle'] ?? 'CONNECTED').toString(),
-        state.exitDetail ?? (texts['connectedSubtitle'] ?? 'Tap to disconnect').toString(),
+        'CONNECTED',
+        state.exitDetail ?? 'Tap to disconnect',
       ),
       VpnStatus.connecting => (
         state.connectedAt == null ? 'CONNECTING' : 'RECONNECTING',
-        state.exitDetail ?? (texts['connectingSubtitle'] ?? 'Starting the tunnel…').toString(),
+        state.exitDetail ?? 'Starting the tunnel…',
       ),
-      VpnStatus.disconnecting => ((texts['disconnectingTitle'] ?? 'DISCONNECTING').toString(), (texts['disconnectingSubtitle'] ?? 'Stopping the tunnel…').toString()),
-      VpnStatus.disconnected when failed => ((texts['failedTitle'] ?? 'CONNECTION FAILED').toString(), state.error!),
-      VpnStatus.disconnected => ((texts['disconnectedTitle'] ?? 'DISCONNECTED').toString(), (texts['disconnectedSubtitle'] ?? 'Tap to connect').toString()),
+      VpnStatus.disconnecting => ('DISCONNECTING', 'Stopping the tunnel…'),
+      VpnStatus.disconnected when failed => ('CONNECTION FAILED', state.error!),
+      VpnStatus.disconnected => ('DISCONNECTED', 'Tap to connect'),
     };
     final titleColor = homeConnected
         ? _green
@@ -198,33 +197,33 @@ class _Metrics extends StatelessWidget {
     final metrics = <Widget>[
       _Metric(
         icon: Symbols.speed_rounded,
-        label: (texts['pingLabel'] ?? 'Ping').toString(),
+        label: 'Ping',
         value: voidCoreConnected ? const _PingButton() : const Text('—'),
       ),
       _Metric(
         icon: Symbols.location_on_rounded,
-        label: (texts['myIpLabel'] ?? 'My IP').toString(),
+        label: 'My IP',
         value: ip(ips?.other ?? ips?.cloudflare),
         onTap: refreshIps,
       ),
       if (twoIps && voidCoreConnected)
         _Metric(
           icon: Symbols.location_on_rounded,
-          label: (texts['myIpCloudflareLabel'] ?? 'My IP Cloudflare').toString(),
+          label: 'My IP Cloudflare',
           value: ip(ips?.cloudflare),
           onTap: refreshIps,
         ),
       _Metric(
         icon: Symbols.network_node_rounded,
-        label: (texts['lanIpLabel'] ?? 'LAN IP').toString(),
+        label: 'LAN IP',
         value: Text(lanIp ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis),
-        tooltip: (texts['lanIpCopyTooltip'] ?? 'Tap to copy').toString(),
+        tooltip: 'Tap to copy',
         onTap: lanIp == null
             ? null
             : () {
                 Clipboard.setData(ClipboardData(text: lanIp));
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text('${texts['lanIpCopied'] ?? 'Copied'} $lanIp')));
+                    .showSnackBar(SnackBar(content: Text('Copied $lanIp')));
               },
       ),
     ];
@@ -355,10 +354,10 @@ class _PingButton extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 state.pinging
-                    ? (texts['pingTesting'] ?? 'Testing').toString()
+                    ? 'Testing'
                     : ping == null
-                    ? (texts['pingTest'] ?? 'Test').toString()
-                    : (ping < 0 ? (texts['pingTimeout'] ?? 'Timeout').toString() : '$ping ms'),
+                    ? 'Test'
+                    : (ping < 0 ? 'Timeout' : '$ping ms'),
                 style: TextStyle(
                   color: ping != null && ping < 0
                       ? theme.colorScheme.error
