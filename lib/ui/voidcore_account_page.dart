@@ -212,7 +212,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(AppScope.read(context).appearanceText('account', 'cancelButton', 'Cancel'))),
           FilledButton(onPressed: () {
             if (form.currentState!.validate()) Navigator.pop(dialogContext, controller.text.trim());
-          }, child: Text(AppScope.read(context).appearanceText('account', 'saveButton', 'Save')),
+          }, child: Text(AppScope.read(context).appearanceText('account', 'saveButton', 'Save'))),
         ],
       ),
     );
