@@ -62,13 +62,13 @@ class _HomePageState extends State<HomePage> {
                 child: Row(children: [
                   Image.asset('assets/icons/ic_stat_vpn.png', width: 30, height: 30, fit: BoxFit.contain),
                   const SizedBox(width: 10),
-                  Text('VOIDCORE VPN', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  Text(state.appearanceText('navigation', 'title', 'VOIDCORE VPN'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                 ]),
               ),
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-                child: Text('WORKSPACES', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 1.1)),
+                child: Text(state.appearanceText('navigation', 'workspaceLabel', 'WORKSPACES'), style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 1.1)),
               ),
               _WorkspaceButton(
                 title: 'VOIDCORE',
@@ -173,7 +173,7 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: theme.colorScheme.surface,
         surfaceTintColor: Colors.transparent,
         leading: Builder(builder: (context) => IconButton(
-          tooltip: 'Open navigation menu',
+          tooltip: state.appearanceText('navigation', 'openMenu', 'Open navigation menu'),
           icon: const Icon(Symbols.menu_rounded),
           onPressed: () => Scaffold.of(context).openDrawer(),
         )),
@@ -184,18 +184,18 @@ class _HomePageState extends State<HomePage> {
         actions: _section == _AppSection.voidCore ? [
           ChipMenu(values: AppMode.values, selected: state.device.appMode, label: (v) => v == AppMode.proxy ? 'Proxy mode' : 'VPN mode', onSelected: state.setAppMode, enabled: !state.isBusy),
           const SizedBox(width: 4),
-          IconButton(tooltip: 'Connection history', icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
-          IconButton(tooltip: 'Logs', icon: const Icon(Symbols.bug_report_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LogPage()))),
-          IconButton(tooltip: 'View config', icon: const Icon(Symbols.data_object_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConfigViewPage()))),
+          IconButton(tooltip: state.appearanceText('navigation', 'connectionHistory', 'Connection history'), icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
+          IconButton(tooltip: state.appearanceText('navigation', 'logs', 'Logs'), icon: const Icon(Symbols.bug_report_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LogPage()))),
+          IconButton(tooltip: state.appearanceText('navigation', 'viewConfig', 'View config'), icon: const Icon(Symbols.data_object_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConfigViewPage()))),
           FutureBuilder<bool>(future: _adminStatus, builder: (context, snapshot) {
             if (snapshot.data != true) return const SizedBox.shrink();
             return IconButton(
-              tooltip: 'Admin Dashboard',
+              tooltip: state.appearanceText('navigation', 'adminDashboard', 'Admin Dashboard'),
               icon: const Icon(Symbols.admin_panel_settings_rounded),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminDashboardPage())),
             );
           }),
-          IconButton(tooltip: 'Settings', icon: const Icon(Symbols.settings_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()))),
+          IconButton(tooltip: state.appearanceText('navigation', 'settingsLabel', 'Settings'), icon: const Icon(Symbols.settings_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()))),
         ] : [
           IconButton(tooltip: 'Connection history', icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
         ],
