@@ -23,12 +23,12 @@ class SmartConnectionCard extends StatelessWidget {
           Row(children: [
             Icon(Symbols.bolt_rounded, color: scheme.primary),
             const SizedBox(width: 8),
-            Expanded(child: Text('VOIDCORE Smart Connect', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+            Expanded(child: Text(state.appearanceText('home', 'smartTitle', 'VOIDCORE Smart Connect'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
             if (state.smartConnecting || state.v2raySmartConnecting) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
           ]),
           const SizedBox(height: 6),
           Text(
-            'Test the available VOIDCORE connection methods, compare their real tunnel performance, and reconnect using the best result.',
+            state.appearanceText('home', 'smartDescription', 'Test the available VOIDCORE connection methods, compare their real tunnel performance, and reconnect using the best result.'),
             style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
           if (state.smartConnectionStatus != null) ...[
@@ -46,7 +46,7 @@ class SmartConnectionCard extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: state.smartConnecting || state.v2raySmartConnecting || state.isBusy || state.availableModes.isEmpty ? null : () => state.smartConnect(),
                 icon: const Icon(Symbols.speed_rounded),
-                label: Text('Smart Connect'),
+                label: Text(state.appearanceText('home', 'smartButton', 'Smart Connect')),
               ),
             ),
             if (state.smartConnecting) ...[
@@ -54,13 +54,13 @@ class SmartConnectionCard extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: state.cancelSmartConnect,
                 icon: const Icon(Symbols.close_rounded),
-                label: const Text('Cancel'),
+                label: Text(state.appearanceText('home', 'cancelButton', 'Cancel')),
               ),
             ],
           ]),
           const SizedBox(height: 8),
           Text(
-            'VOIDCORE tests each available connection method using a real tunnel, then selects the best measured result.',
+            state.appearanceText('home', 'smartFootnote', 'VOIDCORE tests each available connection method using a real tunnel, then selects the best measured result.'),
             style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ]),
