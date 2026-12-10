@@ -92,7 +92,7 @@ class ConnectionCard extends StatelessWidget {
               curve: Curves.easeInOut,
               alignment: Alignment.topCenter,
               child: state.hasModeOption
-                  ? const _Row(
+                  ? _Row(
                       icon: Symbols.tune_rounded,
                       label: state.appearanceText('connection', 'modeLabel', 'Mode'),
                       selector: _ModeSelector(),
