@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/voidcore_auth.dart';
+import '../state/app_state.dart';
 
 class ConnectedUsersCard extends StatefulWidget {
   const ConnectedUsersCard({super.key});
@@ -43,6 +44,7 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final texts = AppScope.of(context).appearanceFor('home')['texts'] as Map? ?? const {};
     final scheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -62,8 +64,8 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard> {
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Connected Users', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                Text(_count == null ? (_loading ? 'Checking live status…' : 'Sign in to view live count') : 'Currently using VOIDCORE VPN',
+                Text((texts['connectedUsersTitle'] ?? 'Connected Users').toString(), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text(_count == null ? (_loading ? 'Checking live status…' : 'Sign in to view live count') : (texts['connectedUsersSubtitle'] ?? 'Currently using VOIDCORE VPN').toString(),
                   style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
               ],
             )),
