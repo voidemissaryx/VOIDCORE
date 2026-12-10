@@ -48,16 +48,16 @@ class SettingsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: Text(state.appearanceText('settings', 'settingsHint', 'Settings')),
         actions: [
           IconButton(
-            tooltip: 'Reset settings',
+            tooltip: state.appearanceText('settings', 'resetSettings', 'Reset settings'),
             icon: const Icon(Symbols.settings_backup_restore_rounded),
             onPressed: () async {
               final ok = await showDialog<bool>(
                 context: context,
                 builder: (context) => AlertDialog(
-                  title: const Text('Reset settings?'),
+                  title: Text(state.appearanceText('settings', 'resetSettingsConfirmTitle', 'Reset settings?')),
                   content: const Text(
                     'Proxy settings return to their defaults. VLESS Clean IPs, WARP and MASQUE '
                     'endpoints and Tor custom bridges are preserved.',
@@ -65,11 +65,11 @@ class SettingsPage extends StatelessWidget {
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('Cancel'),
+                      child: Text(state.appearanceText('settings', 'cancelButton', 'Cancel')),
                     ),
                     FilledButton(
                       onPressed: () => Navigator.of(context).pop(true),
-                      child: const Text('Reset'),
+                      child: Text(state.appearanceText('settings', 'resetButton', 'Reset')),
                     ),
                   ],
                 ),
