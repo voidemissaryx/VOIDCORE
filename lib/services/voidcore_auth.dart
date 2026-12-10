@@ -366,6 +366,7 @@ class VoidcoreAuthService {
   }
 
   Future<void> signOut() async {
+    await updateVpnPresence(false);
     final token = await _getAccessToken();
     try {
       if (token != null && isConfigured) {
