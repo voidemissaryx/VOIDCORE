@@ -71,7 +71,17 @@ Deno.serve(async (req: Request) => {
         !Number.isInteger(scale) || scale < 80 || scale > 120 || !/^#[0-9A-Fa-f]{6}$/.test(accent)) {
       return reply({ error: `Invalid settings for ${key}` }, 400);
     }
-    clean[key] = { title, subtitle, fontSize, scale, accent: accent.toUpperCase() };
+    const rawTexts = value.texts && typeof value.texts === "object" ? value.texts as Record<string, unknown> : {};
+    const texts: Record<string, string> = {};
+    const allowedTextKeys: Record<string, string[]> = {
+      home: ["connectedUsersTitle","connectedUsersSubtitle","smartTitle","smartDescription","smartButton","smartFootnote"],
+      connection: ["modeLabel","exitNodeLabel","regionLabel"], account: ["accountHint"], settings: ["settingsHint"], navigation: ["workspaceLabel"],
+    };
+    for (const textKey of allowedTextKeys[key] ?? []) {
+      const textValue = rawTexts[textKey];
+      if (typeof textValue === "string" && textValue.length <= 200) texts[textKey] = textValue.trim();
+    }
+    clean[key] = { title, subtitle, fontSize, scale, accent: accent.toUpperCase(), texts };
   }
   const { data, error } = await admin.from("voidcore_appearance_config").upsert({
     id: 1, config: clean, updated_at: new Date().toISOString(), updated_by: user.id,
