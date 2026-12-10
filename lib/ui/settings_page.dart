@@ -48,7 +48,7 @@ class SettingsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(state.appearanceText('settings', 'settingsHint', 'Settings')),
+        title: Text((state.appearanceFor('settings')['title'] ?? 'Settings').toString()),
         actions: [
           IconButton(
             tooltip: state.appearanceText('settings', 'resetSettings', 'Reset settings'),
