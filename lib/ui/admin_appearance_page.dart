@@ -20,6 +20,13 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
   final _auth = VoidcoreAuthService();
   final _title = TextEditingController();
   final _subtitle = TextEditingController();
+  final _componentText = TextEditingController();
+  String _textKey = 'connectedUsersTitle';
+  static const _textFields = <String, Map<String, String>>{
+    'home': {'connectedUsersTitle':'Connected Users title','connectedUsersSubtitle':'Connected Users description','smartTitle':'Smart Connect title','smartDescription':'Smart Connect description','smartButton':'Smart Connect button','smartFootnote':'Smart Connect footnote'},
+    'connection': {'modeLabel':'Mode row label','exitNodeLabel':'Exit Node row label','regionLabel':'Region row label'},
+    'account': {'accountHint':'Account page description'}, 'settings': {'settingsHint':'Settings page description'}, 'navigation': {'workspaceLabel':'Workspace section label'},
+  };
   Map<String, dynamic> _config = {};
   String _section = 'home';
   int _fontSize = 18, _scale = 100;
@@ -31,7 +38,7 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
   @override
   void initState() { super.initState(); _load(); }
   @override
-  void dispose() { _title.dispose(); _subtitle.dispose(); super.dispose(); }
+  void dispose() { _title.dispose(); _subtitle.dispose(); _componentText.dispose(); super.dispose(); }
 
   Map<String, dynamic> _sectionConfig(String key) =>
       Map<String, dynamic>.from(_config[key] as Map? ?? _defaults[key] as Map);
@@ -45,6 +52,10 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
       _fontSize = (value['fontSize'] as num?)?.round() ?? 18;
       _scale = (value['scale'] as num?)?.round() ?? 100;
       _accent = _parseColor(value['accent']);
+      final keys = _textFields[key]!.keys.toList();
+      _textKey = keys.first;
+      final texts = value['texts'] is Map ? Map<String, dynamic>.from(value['texts'] as Map) : <String, dynamic>{};
+      _componentText.text = (texts[_textKey] ?? _defaultText(_textKey)).toString();
     });
   }
 
@@ -55,6 +66,12 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
   }
 
   String _hex(Color color) => '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
+  String _defaultText(String key) => const {
+    'connectedUsersTitle':'Connected Users','connectedUsersSubtitle':'Currently using VOIDCORE VPN',
+    'smartTitle':'VOIDCORE Smart Connect','smartDescription':'Test the available VOIDCORE connection methods, compare their real tunnel performance, and reconnect using the best result.',
+    'smartButton':'Smart Connect','smartFootnote':'VOIDCORE tests each available connection method using a real tunnel, then selects the best measured result.',
+    'modeLabel':'Mode','exitNodeLabel':'Exit Node','regionLabel':'Region','accountHint':'Manage your VOIDCORE ID','settingsHint':'Configure your experience','workspaceLabel':'WORKSPACES'
+  }[key] ?? key;
 
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
@@ -80,6 +97,7 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
       'fontSize': _fontSize,
       'scale': _scale,
       'accent': _hex(_accent),
+      'texts': {...(_config[_section] is Map && (_config[_section] as Map)['texts'] is Map ? Map<String, dynamic>.from((_config[_section] as Map)['texts'] as Map) : <String, dynamic>{}), _textKey: _componentText.text.trim()},
     };
   }
 
@@ -166,6 +184,23 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
         TextField(controller: _title, enabled: !_saving, decoration: const InputDecoration(labelText: 'Title', prefixIcon: Icon(Symbols.title_rounded))),
         const SizedBox(height: 12),
         TextField(controller: _subtitle, enabled: !_saving, maxLines: 2, decoration: const InputDecoration(labelText: 'Subtitle / Description', prefixIcon: Icon(Symbols.notes_rounded))),
+        const SizedBox(height: 18),
+        Text('SCREEN COMPONENT TEXT', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: _textKey,
+          decoration: const InputDecoration(labelText: 'Choose a visible element', border: OutlineInputBorder()),
+          items: [for (final entry in _textFields[_section]!.entries) DropdownMenuItem(value: entry.key, child: Text(entry.value))],
+          onChanged: _saving ? null : (value) {
+            if (value == null) return;
+            final old = _config[_section] is Map && (_config[_section] as Map)['texts'] is Map
+                ? Map<String, dynamic>.from((_config[_section] as Map)['texts'] as Map) : <String, dynamic>{};
+            setState(() { _textKey = value; _componentText.text = (old[value] ?? _defaultText(value)).toString(); });
+          },
+        ),
+        const SizedBox(height: 10),
+        TextField(controller: _componentText, enabled: !_saving, maxLines: 3,
+          decoration: const InputDecoration(labelText: 'Actual text shown in the app', border: OutlineInputBorder())),
         const SizedBox(height: 18),
         Text('Font size · $_fontSize px'),
         Slider(value: _fontSize.toDouble(), min: 12, max: 30, divisions: 18, onChanged: _saving ? null : (v) => setState(() => _fontSize = v.round())),
