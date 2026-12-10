@@ -170,7 +170,6 @@ class _Metrics extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final texts = state.appearanceFor('home')['texts'] as Map? ?? const {};
     final voidCoreConnected = state.isConnected &&
         state.activeV2rayId == null &&
         !state.v2rayConnecting &&
