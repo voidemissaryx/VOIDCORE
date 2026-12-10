@@ -71,15 +71,16 @@ Deno.serve(async (req: Request) => {
         !Number.isInteger(scale) || scale < 80 || scale > 120 || !/^#[0-9A-Fa-f]{6}$/.test(accent)) {
       return reply({ error: `Invalid settings for ${key}` }, 400);
     }
-    const rawTexts = value.texts && typeof value.texts === "object" ? value.texts as Record<string, unknown> : {};
+    const rawTexts = value.texts && typeof value.texts === "object" && !Array.isArray(value.texts) ? value.texts as Record<string, unknown> : {};
     const texts: Record<string, string> = {};
     const allowedTextKeys: Record<string, string[]> = {
-      home: ["connectedUsersTitle","connectedUsersSubtitle","smartTitle","smartDescription","smartButton","smartFootnote"],
+      home: ["connectedUsersTitle","connectedUsersSubtitle","connectedUsersLoading","connectedUsersSignedOut","smartTitle","smartDescription","smartButton","smartFootnote","connectedTitle","connectedSubtitle","connectingTitle","connectingSubtitle","disconnectingTitle","disconnectingSubtitle","failedTitle","disconnectedTitle","disconnectedSubtitle","pingLabel","myIpLabel","myIpCloudflareLabel","lanIpLabel","pingTesting","pingTest","pingTimeout"],
       connection: ["modeLabel","exitNodeLabel","regionLabel"], account: ["accountHint"], settings: ["settingsHint"], navigation: ["workspaceLabel"],
     };
     for (const textKey of allowedTextKeys[key] ?? []) {
       const textValue = rawTexts[textKey];
-      if (typeof textValue === "string" && textValue.length <= 200) texts[textKey] = textValue.trim();
+      if (typeof textValue === "string" && textValue.length <= 240) texts[textKey] = textValue.trim();
+      else if (textValue !== undefined) return reply({ error: `Invalid text setting for ${key}: ${textKey}` }, 400);
     }
     clean[key] = { title, subtitle, fontSize, scale, accent: accent.toUpperCase(), texts };
   }
