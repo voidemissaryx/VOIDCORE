@@ -27,7 +27,7 @@ class BpbApp extends StatelessWidget {
       state: state,
       // Rebuilds only when the theme colour or mode changes (picked in Settings).
       child: ListenableBuilder(
-        listenable: Listenable.merge([state.themeColor, state.themeMode, state.appearanceRevision]),
+        listenable: Listenable.merge([state.themeColor, state.themeMode]),
         builder: (context, _) => MaterialApp(
           title: 'VOIDCORE',
           // Keep the app's default interface in English and left-to-right,
@@ -35,7 +35,7 @@ class BpbApp extends StatelessWidget {
           locale: const Locale('en'),
           supportedLocales: const [Locale('en')],
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(Brightness.light, state.themeColor.value, fontSizeFactor: state.globalAppearanceScale),
+          theme: buildTheme(Brightness.light, state.themeColor.value, fontSizeFactor: 1.0),
           darkTheme: buildTheme(Brightness.dark, state.themeColor.value, fontSizeFactor: state.globalAppearanceScale),
           themeMode: state.themeMode.value,
           home: const _Root(),
