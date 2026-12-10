@@ -59,7 +59,7 @@ class _StatusCardState extends State<StatusCard> {
     final homeStatus = v2rayOwnsTunnel ? VpnStatus.disconnected : state.status;
     final homeConnected = homeStatus == VpnStatus.connected;
     final failed = homeStatus == VpnStatus.disconnected && !v2rayOwnsTunnel && state.error != null;
-    final (title, subtitle) = switch (homeStatus) {
+    final (rawTitle, rawSubtitle) = switch (homeStatus) {
       // Psiphon / Tor say what they're doing: progress while connecting, or reconnecting.
       VpnStatus.connected => (
         'CONNECTED',
@@ -73,6 +73,9 @@ class _StatusCardState extends State<StatusCard> {
       VpnStatus.disconnected when failed => ('CONNECTION FAILED', state.error!),
       VpnStatus.disconnected => ('DISCONNECTED', 'Tap to connect'),
     };
+    final title = state.appearanceText('home', homeConnected ? 'connectedTitle' : failed ? 'failedTitle' : homeStatus == VpnStatus.connecting ? 'connectingTitle' : homeStatus == VpnStatus.disconnecting ? 'disconnectingTitle' : 'disconnectedTitle', rawTitle);
+    final subtitleKey = homeConnected ? 'connectedSubtitle' : homeStatus == VpnStatus.connecting ? 'connectingSubtitle' : homeStatus == VpnStatus.disconnecting ? 'disconnectingSubtitle' : homeStatus == VpnStatus.disconnected && !failed ? 'disconnectedSubtitle' : '';
+    final subtitle = subtitleKey.isEmpty ? rawSubtitle : state.appearanceText('home', subtitleKey, rawSubtitle);
     final titleColor = homeConnected
         ? _green
         : (failed ? scheme.error : scheme.onSurface);
@@ -196,33 +199,33 @@ class _Metrics extends StatelessWidget {
     final metrics = <Widget>[
       _Metric(
         icon: Symbols.speed_rounded,
-        label: 'Ping',
+        label: state.appearanceText('home', 'pingLabel', 'Ping'),
         value: voidCoreConnected ? const _PingButton() : const Text('—'),
       ),
       _Metric(
         icon: Symbols.location_on_rounded,
-        label: 'My IP',
+        label: state.appearanceText('home', 'myIpLabel', 'My IP'),
         value: ip(ips?.other ?? ips?.cloudflare),
         onTap: refreshIps,
       ),
       if (twoIps && voidCoreConnected)
         _Metric(
           icon: Symbols.location_on_rounded,
-          label: 'My IP Cloudflare',
+          label: state.appearanceText('home', 'myIpCloudflareLabel', 'My IP Cloudflare'),
           value: ip(ips?.cloudflare),
           onTap: refreshIps,
         ),
       _Metric(
         icon: Symbols.network_node_rounded,
-        label: 'LAN IP',
+        label: state.appearanceText('home', 'lanIpLabel', 'LAN IP'),
         value: Text(lanIp ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis),
-        tooltip: 'Tap to copy',
+        tooltip: state.appearanceText('home', 'lanIpCopyTooltip', 'Tap to copy'),
         onTap: lanIp == null
             ? null
             : () {
                 Clipboard.setData(ClipboardData(text: lanIp));
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text('Copied $lanIp')));
+                    .showSnackBar(SnackBar(content: Text('${state.appearanceText('home', 'lanIpCopied', 'Copied')} $lanIp')));
               },
       ),
     ];
@@ -325,7 +328,7 @@ class _PingButton extends StatelessWidget {
     final ping = state.pingMs;
     final color = theme.colorScheme.primary;
     return Tooltip(
-      message: 'Test ping',
+      message: state.appearanceText('home', 'pingTest', 'Test ping'),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: state.pinging ? null : state.testPing,
@@ -353,10 +356,10 @@ class _PingButton extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 state.pinging
-                    ? 'Testing'
+                    ? state.appearanceText('home', 'pingTesting', 'Testing')
                     : ping == null
-                    ? 'Test'
-                    : (ping < 0 ? 'Timeout' : '$ping ms'),
+                    ? state.appearanceText('home', 'pingTest', 'Test')
+                    : (ping < 0 ? state.appearanceText('home', 'pingTimeout', 'Timeout') : '$ping ms'),
                 style: TextStyle(
                   color: ping != null && ping < 0
                       ? theme.colorScheme.error
