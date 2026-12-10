@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../services/voidcore_auth.dart';
@@ -14,19 +15,32 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   List<Map<String, dynamic>> _users = [];
   bool _loading = true;
   String? _error;
+  Timer? _presenceRefresh;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+    _presenceRefresh = Timer.periodic(const Duration(seconds: 30), (_) => _load(silent: true));
+  }
 
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+  @override
+  void dispose() {
+    _presenceRefresh?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) setState(() { _loading = true; _error = null; });
     try {
       final data = await _auth.adminRequest({'action': 'list'});
       final items = (data['users'] as List? ?? [])
           .whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList();
-      if (mounted) setState(() { _users = items; _loading = false; });
+      if (mounted) setState(() { _users = items; _loading = false; _error = null; });
     } catch (e) {
-      if (mounted) setState(() { _error = e.toString().replaceFirst('Exception: ', ''); _loading = false; });
+      if (mounted && (!silent || _users.isEmpty)) {
+        setState(() { _error = e.toString().replaceFirst('Exception: ', ''); _loading = false; });
+      }
     }
   }
 
@@ -117,7 +131,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
               children: [
                 Text('USER DIRECTORY', style: theme.textTheme.labelLarge?.copyWith(letterSpacing: 1.2)),
                 const SizedBox(height: 6),
-                Text('${_users.length} accounts', style: theme.textTheme.bodySmall),
+                Text('${_users.length} accounts · ${_users.where((u) => u['online'] == true).length} online', style: theme.textTheme.bodySmall),
                 const SizedBox(height: 14),
                 for (final user in _users) _userCard(user, theme),
                 if (_users.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Text('No accounts found.', textAlign: TextAlign.center)),
@@ -132,6 +146,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     final username = (user['username'] ?? 'Unknown').toString();
     final email = (user['email'] ?? 'No email').toString();
     final verified = user['email_confirmed_at'] != null;
+    final online = user['online'] == true;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(padding: const EdgeInsets.all(16), child: Column(
@@ -149,6 +164,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
           ]),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 6, children: [
+            _status(online ? '● ONLINE' : '● OFFLINE', online ? Colors.green : Colors.grey),
             _status(verified ? 'EMAIL VERIFIED' : 'UNVERIFIED', verified ? Colors.green : Colors.orange),
             if (isAdmin) _status('PROTECTED ADMIN', theme.colorScheme.primary),
           ]),
