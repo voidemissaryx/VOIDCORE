@@ -713,7 +713,7 @@ class _ThemeModeTile extends StatelessWidget {
             child: Center(
               child: SegmentedButton<ThemeMode>(
                 showSelectedIcon: false,
-                segments: const [
+                segments: [
                   ButtonSegment(value: ThemeMode.system, label: Text(state.appearanceText('settings', 'systemTheme', 'System'))),
                   ButtonSegment(value: ThemeMode.light, label: Text(state.appearanceText('settings', 'lightTheme', 'Light'))),
                   ButtonSegment(value: ThemeMode.dark, label: Text(state.appearanceText('settings', 'darkTheme', 'Dark'))),
