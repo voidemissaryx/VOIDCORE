@@ -365,37 +365,6 @@ class VoidcoreAuthService {
     return data;
   }
 
-  /// Public read for shared appearance; works even before a user signs in.
-  Future<Map<String, dynamic>> publicAppearanceRequest() async {
-    if (!isConfigured) throw Exception('Appearance service is not configured.');
-    final response = await http.post(
-      Uri.parse('$_base/functions/v1/admin-appearance'),
-      headers: {'apikey': _key, 'Authorization': 'Bearer $_key', 'Content-Type': 'application/json'},
-      body: jsonEncode({'action': 'get'}),
-    ).timeout(const Duration(seconds: 8));
-    final data = _map(response.body);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception((data['error'] ?? 'Could not load shared appearance').toString());
-    }
-    return data;
-  }
-
-  /// Reads or updates the centrally managed appearance shared by every VOIDCORE user.
-  Future<Map<String, dynamic>> adminAppearanceRequest(Map<String, dynamic> body) async {
-    final token = await _getAccessToken();
-    if (token == null || !isConfigured) throw Exception('Sign in to continue.');
-    final response = await http.post(
-      Uri.parse('$_base/functions/v1/admin-appearance'),
-      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
-      body: jsonEncode(body),
-    ).timeout(const Duration(seconds: 10));
-    final data = _map(response.body);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception((data['error'] ?? 'Appearance settings request failed').toString());
-    }
-    return data;
-  }
-
   Future<void> signOut() async {
     await updateVpnPresence(false);
     final token = await _getAccessToken();
