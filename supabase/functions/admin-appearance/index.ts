@@ -17,9 +17,6 @@ const DEFAULTS = {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
-  const authorization = req.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) return reply({ error: "Authentication required" }, 401);
-
   let serviceKey: string | undefined;
   const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
   if (raw) {
@@ -29,18 +26,21 @@ Deno.serve(async (req: Request) => {
   serviceKey ??= Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!serviceKey) return reply({ error: "Admin service is not configured" }, 500);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey, { auth: { persistSession: false } });
-  const { data: { user }, error: authError } = await admin.auth.getUser(authorization.slice(7));
-  if (authError || !user) return reply({ error: "Invalid session" }, 401);
-
   let body: { action?: string; config?: Record<string, unknown> };
   try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
 
+  // Appearance is public app configuration, so even signed-out users can read it.
   if (body.action === "get") {
     const { data, error } = await admin.from("voidcore_appearance_config")
       .select("config,updated_at").eq("id", 1).maybeSingle();
     if (error) return reply({ error: error.message }, 500);
     return reply({ config: data?.config ?? DEFAULTS, updated_at: data?.updated_at ?? null });
   }
+
+  const authorization = req.headers.get("Authorization");
+  if (!authorization?.startsWith("Bearer ")) return reply({ error: "Authentication required" }, 401);
+  const { data: { user }, error: authError } = await admin.auth.getUser(authorization.slice(7));
+  if (authError || !user) return reply({ error: "Invalid session" }, 401);
 
   const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
   if (user.id !== OWNER_USER_ID && profile?.role !== "admin") {
