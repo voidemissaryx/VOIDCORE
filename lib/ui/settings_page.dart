@@ -48,7 +48,7 @@ class SettingsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: _appearanceTitle(state.appearanceFor('settings'), Theme.of(context)),
         actions: [
           IconButton(
             tooltip: 'Reset settings',
@@ -1581,4 +1581,14 @@ class _ImportSettingsTile extends StatelessWidget {
     subtitle: const Text('Load settings from a file'),
     onTap: () => _import(context),
   );
+}
+
+Widget _appearanceTitle(Map<String, dynamic> appearance, ThemeData theme) {
+  final title = (appearance['title'] ?? 'Settings').toString();
+  final subtitle = (appearance['subtitle'] ?? '').toString();
+  final size = (appearance['fontSize'] as num?)?.toDouble() ?? 20;
+  return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(title, style: theme.textTheme.titleLarge?.copyWith(fontSize: size, fontWeight: FontWeight.w700)),
+    if (subtitle.isNotEmpty) Text(subtitle, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+  ]);
 }
