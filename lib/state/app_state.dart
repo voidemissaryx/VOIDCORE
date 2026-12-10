@@ -165,6 +165,12 @@ class AppState extends ChangeNotifier {
     return fallback;
   }
 
+  Color get globalAppearanceAccent {
+    final raw = (appearanceFor('home')['accent'] ?? '#9B72F2').toString().replaceFirst('#', '');
+    final parsed = int.tryParse(raw, radix: 16);
+    return Color(parsed == null ? 0xFF9B72F2 : (raw.length == 6 ? 0xFF000000 | parsed : parsed));
+  }
+
   double get globalAppearanceScale {
     final value = appearanceFor('home')['scale'];
     return ((value is num ? value.toDouble() : 100.0) / 100).clamp(0.8, 1.2).toDouble();
