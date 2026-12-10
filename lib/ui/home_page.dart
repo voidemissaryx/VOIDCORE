@@ -51,6 +51,7 @@ class _HomePageState extends State<HomePage> {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final navigationTexts = state.appearanceFor('navigation')['texts'] as Map? ?? const {};
     return Scaffold(
       drawer: Drawer(
         child: SafeArea(
@@ -69,7 +70,7 @@ class _HomePageState extends State<HomePage> {
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-                child: Text('WORKSPACES', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 1.1)),
+                child: Text((navigationTexts['workspaceLabel'] ?? 'WORKSPACES').toString(), style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 1.1)),
               ),
               _WorkspaceButton(
                 title: 'VOIDCORE',
