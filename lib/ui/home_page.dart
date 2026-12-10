@@ -51,7 +51,6 @@ class _HomePageState extends State<HomePage> {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final navigationTexts = state.appearanceFor('navigation')['texts'] as Map? ?? const {};
     return Scaffold(
       drawer: Drawer(
         child: SafeArea(
@@ -63,14 +62,13 @@ class _HomePageState extends State<HomePage> {
                 child: Row(children: [
                   Image.asset('assets/icons/ic_stat_vpn.png', width: 30, height: 30, fit: BoxFit.contain),
                   const SizedBox(width: 10),
-                  Text((state.appearanceFor('navigation')['title'] ?? 'VOIDCORE VPN').toString(),
-                    style: theme.textTheme.titleLarge?.copyWith(fontSize: (state.appearanceFor('navigation')['fontSize'] as num?)?.toDouble() ?? 20, fontWeight: FontWeight.w700)),
+                  Text('VOIDCORE VPN', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                 ]),
               ),
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-                child: Text((navigationTexts['workspaceLabel'] ?? 'WORKSPACES').toString(), style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 1.1)),
+                child: Text('WORKSPACES', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 1.1)),
               ),
               _WorkspaceButton(
                 title: 'VOIDCORE',
@@ -181,7 +179,7 @@ class _HomePageState extends State<HomePage> {
         )),
         centerTitle: _section == _AppSection.v2rayNg,
         title: _section == _AppSection.voidCore
-          ? _appearanceTitle(state.appearanceFor('home'), theme)
+          ? const Text('VOIDCORE', maxLines: 1, overflow: TextOverflow.ellipsis)
           : const Text('V2RayNG', maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: _section == _AppSection.voidCore ? [
           ChipMenu(values: AppMode.values, selected: state.device.appMode, label: (v) => v == AppMode.proxy ? 'Proxy mode' : 'VPN mode', onSelected: state.setAppMode, enabled: !state.isBusy),
@@ -244,18 +242,6 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
-}
-
-Widget _appearanceTitle(Map<String, dynamic> appearance, ThemeData theme) {
-  final title = (appearance['title'] ?? 'VOIDCORE').toString();
-  final subtitle = (appearance['subtitle'] ?? '').toString();
-  final size = (appearance['fontSize'] as num?)?.toDouble() ?? 20;
-  return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.titleLarge?.copyWith(fontSize: size, fontWeight: FontWeight.w700)),
-    if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-  ]);
 }
 
 class _WorkspaceButton extends StatelessWidget {
