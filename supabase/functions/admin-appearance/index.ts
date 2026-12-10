@@ -74,7 +74,7 @@ Deno.serve(async (req: Request) => {
     const rawTexts = value.texts && typeof value.texts === "object" && !Array.isArray(value.texts) ? value.texts as Record<string, unknown> : {};
     const texts: Record<string, string> = {};
     const allowedTextKeys: Record<string, string[]> = {
-      home: ["connectedUsersTitle","connectedUsersSubtitle","connectedUsersLoading","connectedUsersSignedOut","smartTitle","smartDescription","smartButton","smartFootnote","connectedTitle","connectedSubtitle","connectingTitle","connectingSubtitle","disconnectingTitle","disconnectingSubtitle","failedTitle","disconnectedTitle","disconnectedSubtitle","pingLabel","myIpLabel","myIpCloudflareLabel","lanIpLabel","pingTesting","pingTest","pingTimeout"],
+      home: ["connectedUsersTitle","connectedUsersSubtitle","connectedUsersLoading","connectedUsersSignedOut","smartTitle","smartDescription","smartButton","smartFootnote","connectedTitle","connectedSubtitle","connectingTitle","connectingSubtitle","disconnectingTitle","disconnectingSubtitle","failedTitle","disconnectedTitle","disconnectedSubtitle","pingLabel","myIpLabel","myIpCloudflareLabel","lanIpLabel","lanIpCopyTooltip","lanIpCopied","pingTesting","pingTest","pingTimeout"],
       connection: ["modeLabel","exitNodeLabel","regionLabel"], account: ["accountHint"], settings: ["settingsHint"], navigation: ["workspaceLabel"],
     };
     for (const textKey of allowedTextKeys[key] ?? []) {
