@@ -30,18 +30,36 @@ Deno.serve(async (req: Request) => {
   // Never authorize by username or editable user_metadata.
   const OWNER_USER_ID = "94b075d7-2d97-40d0-86d8-22a1b075d473";
   const isOwner = user.id === OWNER_USER_ID;
+  let body: { action?: string; userId?: string; username?: string; email?: string; password?: string; online?: boolean };
+  try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
+
+  // Any authenticated account may update only its own VPN presence.
+  if (body.action === "presence") {
+    const { error } = await admin.from("profiles")
+      .update({ vpn_last_seen_at: body.online === true ? new Date().toISOString() : null })
+      .eq("id", user.id);
+    if (error) return reply({ error: error.message }, 400);
+    return reply({ success: true });
+  }
+
+  // Return an aggregate count only; no account details are exposed.
+  if (body.action === "online-count") {
+    const cutoff = new Date(Date.now() - 90_000).toISOString();
+    const { data, error } = await admin.from("profiles").select("id").gt("vpn_last_seen_at", cutoff);
+    if (error) return reply({ error: error.message }, 400);
+    return reply({ count: data?.length ?? 0 });
+  }
+
   const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
   if (!isOwner && profile?.role !== "admin") {
     return reply({ error: "Administrator access required" }, 403);
   }
-  let body: { action?: string; userId?: string; username?: string; email?: string; password?: string };
-  try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
   if (body.action === "list") {
     const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 500 });
     if (error) return reply({ error: error.message }, 400);
     const ids = data.users.map((u) => u.id);
     const { data: profiles, error: profileError } = await admin.from("profiles")
-      .select("id,username,role,disabled_at,created_at").in("id", ids);
+      .select("id,username,role,disabled_at,created_at,vpn_last_seen_at").in("id", ids);
     if (profileError) return reply({ error: profileError.message }, 400);
     const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
     return reply({ users: data.users.map((u) => ({
@@ -49,6 +67,8 @@ Deno.serve(async (req: Request) => {
       role: u.id === "94b075d7-2d97-40d0-86d8-22a1b075d473" ? "admin" : (byId.get(u.id)?.role ?? "user"), created_at: u.created_at,
       email_confirmed_at: u.email_confirmed_at,
       disabled: Boolean(byId.get(u.id)?.disabled_at) || Boolean(u.banned_until && new Date(u.banned_until) > new Date()),
+      online: Boolean(byId.get(u.id)?.vpn_last_seen_at &&
+        Date.parse(byId.get(u.id)!.vpn_last_seen_at) > Date.now() - 90_000),
     })) });
   }
   if (!body.userId || body.userId === user.id) return reply({ error: "Choose another account" }, 400);
