@@ -132,7 +132,7 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null && _config.isEmpty) return Center(child: Padding(
       padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Symbols.palette_outlined, size: 42), const SizedBox(height: 12),
+        const Icon(Icons.palette_outlined, size: 42), const SizedBox(height: 12),
         Text(_error!, textAlign: TextAlign.center), const SizedBox(height: 12),
         FilledButton.icon(onPressed: _load, icon: const Icon(Symbols.refresh_rounded), label: const Text('Try again')),
       ]),
