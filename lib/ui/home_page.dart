@@ -19,6 +19,7 @@ import 'v2rayng_page.dart';
 import 'voidcore_account_page.dart';
 import 'cf_accounts_page.dart';
 import 'admin_dashboard_page.dart';
+import 'connected_users_card.dart';
 import '../services/voidcore_auth.dart';
 
 enum _AppSection { voidCore, v2rayNg }
@@ -221,6 +222,7 @@ class _HomePageState extends State<HomePage> {
                   padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom + 16),
                   child: Column(children: [
                     const UpdateBanner(),
+                    const ConnectedUsersCard(),
                     if (state.needsReconnect) const _ReconnectBanner(),
                     const SizedBox(height: 16),
                     const ConnectionCard(),
