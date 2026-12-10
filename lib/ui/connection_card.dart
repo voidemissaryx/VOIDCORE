@@ -81,10 +81,10 @@ class ConnectionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _Row(
+            _Row(
               icon: Symbols.category_rounded,
-              label: 'Connection',
-              selector: _TypeSelector(),
+              label: (state.appearanceFor('connection')['title'] ?? 'Connection').toString(),
+              selector: const _TypeSelector(),
             ),
             // The variant (Worker, WARP, MASQUE), Serverless's mode or Tor's bridges.
             AnimatedSize(
