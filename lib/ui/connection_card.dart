@@ -111,9 +111,9 @@ class ConnectionCard extends StatelessWidget {
                         values: nodes,
                         selected: exit == ExitNode.chain ? ExitNode.worker : exit,
                         label: (n) => switch (n) {
-                          ExitNode.worker => 'Default',
+                          ExitNode.worker => state.appearanceText('connection', 'exitNodeDefault', 'Default'),
                           ExitNode.chain => 'Chain proxy',
-                          ExitNode.psiphon => 'Psiphon',
+                          ExitNode.psiphon => state.appearanceText('connection', 'exitNodePsiphon', 'Psiphon'),
                           ExitNode.tor => state.appearanceText('connection', 'exitNodeTor', 'Tor'),
                         },
                         badges: (n) => _transports(n, state.mode, chain: null),
@@ -135,7 +135,7 @@ class ConnectionCard extends StatelessWidget {
                       selector: ChipMenu(
                         values: ['', ...exitRegions.keys],
                         selected: state.device.exitRegion,
-                        label: _regionLabel,
+                        label: (code) => code.isEmpty ? state.appearanceText('connection', 'regionFastest', 'Fastest') : _regionLabel(code),
                         onSelected: state.setExitRegion,
                         enabled: !state.isBusy,
                       ),
@@ -201,7 +201,14 @@ class _TypeSelector extends StatelessWidget {
       // Only what's installed (see AppState.availableModes).
       values: state.availableModes,
       selected: state.mode,
-      label: (m) => m.label,
+      label: (m) => switch (m) {
+        ConnectionMode.worker => 'VLESS',
+        ConnectionMode.warp => 'Wireguard',
+        ConnectionMode.masque => state.appearanceText('connection', 'connectionHttps', 'HTTPS'),
+        ConnectionMode.serverless => 'Direct',
+        ConnectionMode.psiphon => 'SSH',
+        ConnectionMode.tor => 'Onion',
+      },
       badges: (m) => [_protocol(m)],
       onSelected: state.setMode,
       enabled: !state.isBusy,
