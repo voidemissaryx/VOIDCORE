@@ -166,7 +166,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> refreshSharedAppearance() async {
     try {
-      final result = await _auth.adminAppearanceRequest({'action': 'get'});
+      final result = await _auth.publicAppearanceRequest();
       final config = result['config'];
       if (config is Map) {
         sharedAppearance = Map<String, dynamic>.from(config);
