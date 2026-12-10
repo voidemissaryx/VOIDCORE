@@ -171,6 +171,7 @@ class _Metrics extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final texts = state.appearanceFor('home')['texts'] as Map? ?? const {};
     final voidCoreConnected = state.isConnected &&
         state.activeV2rayId == null &&
         !state.v2rayConnecting &&
@@ -197,33 +198,33 @@ class _Metrics extends StatelessWidget {
     final metrics = <Widget>[
       _Metric(
         icon: Symbols.speed_rounded,
-        label: 'Ping',
+        label: (texts['pingLabel'] ?? 'Ping').toString(),
         value: voidCoreConnected ? const _PingButton() : const Text('—'),
       ),
       _Metric(
         icon: Symbols.location_on_rounded,
-        label: 'My IP',
+        label: (texts['myIpLabel'] ?? 'My IP').toString(),
         value: ip(ips?.other ?? ips?.cloudflare),
         onTap: refreshIps,
       ),
       if (twoIps && voidCoreConnected)
         _Metric(
           icon: Symbols.location_on_rounded,
-          label: 'My IP Cloudflare',
+          label: (texts['myIpCloudflareLabel'] ?? 'My IP Cloudflare').toString(),
           value: ip(ips?.cloudflare),
           onTap: refreshIps,
         ),
       _Metric(
         icon: Symbols.network_node_rounded,
-        label: 'LAN IP',
+        label: (texts['lanIpLabel'] ?? 'LAN IP').toString(),
         value: Text(lanIp ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis),
-        tooltip: 'Tap to copy',
+        tooltip: (texts['lanIpCopyTooltip'] ?? 'Tap to copy').toString(),
         onTap: lanIp == null
             ? null
             : () {
                 Clipboard.setData(ClipboardData(text: lanIp));
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text('Copied $lanIp')));
+                    .showSnackBar(SnackBar(content: Text('${texts['lanIpCopied'] ?? 'Copied'} $lanIp')));
               },
       ),
     ];
@@ -322,6 +323,7 @@ class _PingButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
+    final texts = state.appearanceFor('home')['texts'] as Map? ?? const {};
     final ping = state.pingMs;
     final color = theme.colorScheme.primary;
     return Tooltip(
@@ -353,10 +355,10 @@ class _PingButton extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 state.pinging
-                    ? 'Testing'
+                    ? (texts['pingTesting'] ?? 'Testing').toString()
                     : ping == null
-                    ? 'Test'
-                    : (ping < 0 ? 'Timeout' : '$ping ms'),
+                    ? (texts['pingTest'] ?? 'Test').toString()
+                    : (ping < 0 ? (texts['pingTimeout'] ?? 'Timeout').toString() : '$ping ms'),
                 style: TextStyle(
                   color: ping != null && ping < 0
                       ? theme.colorScheme.error
