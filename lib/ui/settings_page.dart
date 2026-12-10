@@ -177,7 +177,7 @@ class SettingsPage extends StatelessWidget {
               ),
               ListTile(
                 leading: const Icon(Symbols.apps_rounded),
-                title: const Text('Per-app proxy'),
+                title: Text(state.appearanceText('settings', 'perAppProxy', 'Per-app proxy')),
                 subtitle: Text(switch (d.perAppMode) {
                   PerAppMode.include =>
                     'Proxy selected apps (${d.perAppApps.length})',
@@ -266,7 +266,7 @@ class SettingsPage extends StatelessWidget {
                 ),
               ListTile(
                 leading: const Icon(Symbols.view_week_rounded),
-                title: const Text('TCP Fragments'),
+                title: Text(state.appearanceText('settings', 'tcpFragments', 'TCP Fragments')),
                 subtitle: Text(_fragmentSummary(p.fragments)),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
@@ -336,8 +336,8 @@ class SettingsPage extends StatelessWidget {
               ),
               ListTile(
                 leading: const Icon(Symbols.manage_search_rounded),
-                title: const Text('Scan clean IPs'),
-                subtitle: const Text('Find fast IPs for VLESS'),
+                title: Text(state.appearanceText('settings', 'scanCleanIps', 'Scan clean IPs')),
+                subtitle: Text(state.appearanceText('settings', 'scanCleanIpsDescription', 'Find fast IPs for VLESS')),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
@@ -381,7 +381,7 @@ class SettingsPage extends StatelessWidget {
                 ),
               ListTile(
                 leading: const Icon(Symbols.view_week_rounded),
-                title: const Text('H2 TCP Fragments'),
+                title: Text(state.appearanceText('settings', 'h2TcpFragments', 'H2 TCP Fragments')),
                 subtitle: Text(_fragmentSummary(p.masque.fragments)),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
@@ -392,7 +392,7 @@ class SettingsPage extends StatelessWidget {
               ),
               ListTile(
                 leading: const Icon(Symbols.graphic_eq_rounded),
-                title: const Text('H3 UDP Obfuscation'),
+                title: Text(state.appearanceText('settings', 'h3UdpObfuscation', 'H3 UDP Obfuscation')),
                 subtitle: Text(
                   '${p.masque.udpNoises.length} noise${p.masque.udpNoises.length == 1 ? '' : 's'}',
                 ),
@@ -428,8 +428,8 @@ class SettingsPage extends StatelessWidget {
               ),
               ListTile(
                 leading: const Icon(Symbols.manage_search_rounded),
-                title: const Text('Scan endpoints'),
-                subtitle: const Text('Find fast IPs for MASQUE'),
+                title: Text(state.appearanceText('settings', 'scanEndpoints', 'Scan endpoints')),
+                subtitle: Text(state.appearanceText('settings', 'scanEndpointsMasque', 'Find fast IPs for MASQUE')),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
@@ -465,7 +465,7 @@ class SettingsPage extends StatelessWidget {
               ),
               ListTile(
                 leading: const Icon(Symbols.graphic_eq_rounded),
-                title: const Text('UDP Obfuscation'),
+                title: Text(state.appearanceText('settings', 'udpObfuscation', 'UDP Obfuscation')),
                 subtitle: Text(
                   '${p.udpNoises.length} noise${p.udpNoises.length == 1 ? '' : 's'}',
                 ),
@@ -529,8 +529,8 @@ class SettingsPage extends StatelessWidget {
             children: [
               ListTile(
                 leading: const Icon(Symbols.download_rounded),
-                title: const Text('Get bridges'),
-                subtitle: const Text('Fresh bridges from Tor'),
+                title: Text(state.appearanceText('settings', 'getBridges', 'Get bridges')),
+                subtitle: Text(state.appearanceText('settings', 'freshBridges', 'Fresh bridges from Tor')),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const TorBridgesPage()),
@@ -555,8 +555,8 @@ class SettingsPage extends StatelessWidget {
             children: [
               ListTile(
                 leading: const Icon(Symbols.dns_rounded),
-                title: const Text('DNS servers'),
-                subtitle: Text('DNS mode'),
+                title: Text(state.appearanceText('settings', 'dnsServers', 'DNS servers')),
+                subtitle: Text(state.appearanceText('settings', 'dnsMode', 'DNS mode')),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const DnsPage())),
@@ -575,7 +575,7 @@ class SettingsPage extends StatelessWidget {
               ListTile(
                 leading: const Icon(Symbols.view_week_rounded),
                 title: const Text('TCP Fragments'),
-                subtitle: Text('Packet mode'),
+                subtitle: Text(state.appearanceText('settings', 'packetMode', 'Packet mode')),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
@@ -656,7 +656,7 @@ class SettingsPage extends StatelessWidget {
               const _UpdateTile(),
               ListTile(
                 leading: const Icon(Symbols.code_rounded),
-                title: const Text('Source code'),
+                title: Text(state.appearanceText('settings', 'sourceCode', 'Source code')),
                 subtitle: const Text(
                   sourceCodeUrl,
                   maxLines: 1,
@@ -677,7 +677,7 @@ class SettingsPage extends StatelessWidget {
               ),
               ListTile(
                 leading: const Icon(Symbols.copyright_rounded),
-                title: const Text('Open Source License'),
+                title: Text(state.appearanceText('settings', 'openSourceLicense', 'Open Source License')),
                 subtitle: const Text('GNU GPL v3.0'),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
@@ -706,7 +706,7 @@ class _ThemeModeTile extends StatelessWidget {
         children: [
           const ListTile(
             leading: Icon(Symbols.contrast_rounded),
-            title: Text('Theme mode'),
+            title: Text(state.appearanceText('settings', 'themeMode', 'Theme mode')),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -714,9 +714,9 @@ class _ThemeModeTile extends StatelessWidget {
               child: SegmentedButton<ThemeMode>(
                 showSelectedIcon: false,
                 segments: const [
-                  ButtonSegment(value: ThemeMode.system, label: Text('System')),
-                  ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                  ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                  ButtonSegment(value: ThemeMode.system, label: Text(state.appearanceText('settings', 'systemTheme', 'System'))),
+                  ButtonSegment(value: ThemeMode.light, label: Text(state.appearanceText('settings', 'lightTheme', 'Light'))),
+                  ButtonSegment(value: ThemeMode.dark, label: Text(state.appearanceText('settings', 'darkTheme', 'Dark'))),
                 ],
                 selected: {mode},
                 onSelectionChanged: (v) => state.setThemeMode(v.first),
@@ -744,7 +744,7 @@ class _ThemeColorTile extends StatelessWidget {
         children: [
           const ListTile(
             leading: Icon(Symbols.palette_rounded),
-            title: Text('Theme color'),
+            title: Text(state.appearanceText('settings', 'themeColor', 'Theme color')),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -904,7 +904,7 @@ class _CustomDomainTileState extends State<_CustomDomainTile> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete custom domain?'),
+        title: Text(state.appearanceText('settings', 'deleteCustomDomain', 'Delete custom domain?')),
         content: Text(
           '$domain will be detached from the worker in Cloudflare. '
           'Configs fall back to the workers.dev address.',
@@ -930,7 +930,7 @@ class _CustomDomainTileState extends State<_CustomDomainTile> {
     final domain = AppScope.of(context).worker?.customDomain ?? '';
     return ListTile(
       leading: const Icon(Symbols.host_rounded),
-      title: const Text('Custom domain'),
+      title: Text(state.appearanceText('settings', 'customDomain', 'Custom domain')),
       subtitle: Text(domain.isEmpty ? 'Not set' : domain),
       onTap: _busy || domain.isNotEmpty ? null : _add,
       trailing: _busy
@@ -973,7 +973,7 @@ class _MitmCaTileState extends State<_MitmCaTile> {
       context: context,
       builder: (context) => AlertDialog(
         icon: const Icon(Symbols.verified_user_rounded, size: 36, weight: 600),
-        title: const Text('Install voidcore-cert'),
+        title: Text(state.appearanceText('settings', 'installCertificate', 'Install voidcore-cert')),
         content: const Text(
           'Certificate will be saved to Downloads folder. Install it in Settings → '
           'Security → Encryption & credentials → Install a certificate → CA certificate.\n\n'
@@ -1050,7 +1050,7 @@ class _WarpAccountTile extends StatelessWidget {
     final registered = state.profile.warp.account != null;
     return ListTile(
       leading: const Icon(Symbols.vpn_key_rounded),
-      title: const Text('WARP account'),
+      title: Text(state.appearanceText('settings', 'warpAccount', 'WARP account')),
       subtitle: Text(registered ? 'Registered' : 'Not registered'),
       trailing: state.renewingWarp
           ? const SizedBox(
@@ -1067,7 +1067,7 @@ class _WarpAccountTile extends StatelessWidget {
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (context) => AlertDialog(
-                      title: const Text('Renew WARP account'),
+                      title: Text(state.appearanceText('settings', 'renewWarpAccount', 'Renew WARP account')),
                       content: const Text(
                         'Are you sure? A new account replaces the current one.',
                       ),
@@ -1109,7 +1109,7 @@ class _MasqueAccountTile extends StatelessWidget {
     final registered = state.profile.masque.account != null;
     return ListTile(
       leading: const Icon(Symbols.vpn_key_rounded),
-      title: const Text('MASQUE account'),
+      title: Text(state.appearanceText('settings', 'masqueAccount', 'MASQUE account')),
       subtitle: Text(registered ? 'Registered' : 'Not registered'),
       trailing: state.renewingMasque
           ? const SizedBox(
@@ -1126,7 +1126,7 @@ class _MasqueAccountTile extends StatelessWidget {
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (context) => AlertDialog(
-                      title: const Text('Renew MASQUE account'),
+                      title: Text(state.appearanceText('settings', 'renewMasqueAccount', 'Renew MASQUE account')),
                       content: const Text(
                         'Are you sure? A new account replaces the current one.',
                       ),
@@ -1267,7 +1267,7 @@ class _VersionTile extends StatelessWidget {
       future: VpnChannel.appInfo().then((i) => i.version).catchError((_) => ''),
       builder: (context, snapshot) => ListTile(
         leading: const Icon(Symbols.info_rounded),
-        title: const Text('Version'),
+        title: Text(state.appearanceText('settings', 'versionLabel', 'Version')),
         subtitle: Text(snapshot.data ?? '…'),
         trailing: const Icon(Symbols.chevron_right_rounded),
         onTap: () =>
@@ -1318,17 +1318,17 @@ class _VersionsPage extends StatelessWidget {
                 children: [
                   ListTile(
                     leading: const Icon(Symbols.widgets_rounded),
-                    title: const Text('Xray core · Mod'),
+                    title: Text(state.appearanceText('settings', 'xrayCore', 'Xray core · Mod')),
                     subtitle: Text(shown((s) => s, v?.xray)),
                   ),
                   ListTile(
                     leading: const Icon(Symbols.widgets_rounded),
-                    title: const Text('Psiphon tunnel core · Mod'),
+                    title: Text(state.appearanceText('settings', 'psiphonCore', 'Psiphon tunnel core · Mod')),
                     subtitle: Text(shown(_psiphon, v?.psiphon)),
                   ),
                   ListTile(
                     leading: const Icon(Symbols.widgets_rounded),
-                    title: const Text('Tor Expert Bundle'),
+                    title: Text(state.appearanceText('settings', 'torBundle', 'Tor Expert Bundle')),
                     subtitle: Text(shown(_tor, v?.tor)),
                   ),
                 ],
@@ -1410,7 +1410,7 @@ class _UpdateTileState extends State<_UpdateTile> {
   Widget build(BuildContext context) {
     return ListTile(
       leading: const Icon(Symbols.update_rounded),
-      title: const Text('Check for updates'),
+      title: Text(state.appearanceText('settings', 'checkUpdates', 'Check for updates')),
       subtitle: const Text('Latest release on GitHub'),
       trailing: _checking
           ? const SizedBox(
@@ -1461,7 +1461,7 @@ class _GeoAssetsTileState extends State<_GeoAssetsTile> {
   Widget build(BuildContext context) {
     return ListTile(
       leading: const Icon(Symbols.update_rounded),
-      title: const Text('Update Geo assets'),
+      title: Text(state.appearanceText('settings', 'updateGeoAssets', 'Update Geo assets')),
       subtitle: const Text('Latest Chocolate4U assets'),
       trailing: _updating
           ? const SizedBox(
@@ -1546,7 +1546,7 @@ class _ImportSettingsTile extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Import settings?'),
+        title: Text(state.appearanceText('settings', 'importSettingsConfirm', 'Import settings?')),
         content: const Text(
           'Your settings are replaced with the ones in this file. '
           'Your WARP account, worker and this device\'s setup (per-app list, LAN sharing, theme…) stay as they are.',
@@ -1577,8 +1577,8 @@ class _ImportSettingsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     leading: const Icon(Symbols.upload_rounded),
-    title: const Text('Import settings'),
-    subtitle: const Text('Load settings from a file'),
+    title: Text(state.appearanceText('settings', 'importSettings', 'Import settings')),
+    subtitle: Text(state.appearanceText('settings', 'loadSettingsFromFile', 'Load settings from a file')),
     onTap: () => _import(context),
   );
 }
