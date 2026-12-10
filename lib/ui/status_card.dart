@@ -400,16 +400,16 @@ class _PowerButtonState extends State<_PowerButton> {
                 size: 42,
                 color: Theme.of(dialogContext).colorScheme.primary,
               ),
-              title: const Text('LOGIN REQUIRED'),
+              title: Text(state.appearanceText('home', 'loginRequiredTitle', 'LOGIN REQUIRED')),
               content: const Text(
-                'Your VOIDCORE gateway is locked. Sign in to your VOIDCORE ID before starting a secure connection.',
+                state.appearanceText('home', 'loginRequiredBody', 'Your VOIDCORE gateway is locked. Sign in to your VOIDCORE ID before starting a secure connection.'),
                 textAlign: TextAlign.center,
               ),
               actionsAlignment: MainAxisAlignment.center,
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('NOT NOW'),
+                  child: Text(state.appearanceText('home', 'notNowButton', 'NOT NOW')),
                 ),
                 FilledButton.icon(
                   onPressed: () {
@@ -421,7 +421,7 @@ class _PowerButtonState extends State<_PowerButton> {
                     );
                   },
                   icon: const Icon(Symbols.login_rounded),
-                  label: const Text('SIGN IN'),
+                  label: Text(state.appearanceText('home', 'signInButton', 'SIGN IN')),
                 ),
               ],
             ),
@@ -474,7 +474,7 @@ class _PowerButtonState extends State<_PowerButton> {
 
     return Semantics(
       button: true,
-      label: v2rayOwnsTunnel ? 'VOIDCORE is disconnected' : homeStatus == VpnStatus.disconnected ? 'Connect' : 'Disconnect',
+      label: v2rayOwnsTunnel ? 'VOIDCORE is disconnected' : homeStatus == VpnStatus.disconnected ? state.appearanceText('home', 'connectButton', 'Connect') : state.appearanceText('home', 'disconnectButton', 'Disconnect'),
       child: Stack(
         alignment: Alignment.center,
         children: [
