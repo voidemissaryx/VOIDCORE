@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../services/voidcore_auth.dart';
+import '../state/app_state.dart';
 
 const _defaults = <String, dynamic>{
   'home': {'title': 'VOIDCORE', 'subtitle': 'Your connection, your freedom.', 'fontSize': 18, 'scale': 100, 'accent': '#9B72F2'},
@@ -31,7 +32,7 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
       'connectingTitle':'Connecting status title','connectingSubtitle':'Connecting status subtitle',
       'disconnectingTitle':'Disconnecting status title','disconnectingSubtitle':'Disconnecting status subtitle',
       'failedTitle':'Failed status title','disconnectedTitle':'Disconnected status title','disconnectedSubtitle':'Disconnected status subtitle',
-      'pingLabel':'Ping label','myIpLabel':'My IP label','myIpCloudflareLabel':'My IP Cloudflare label','lanIpLabel':'LAN IP label',
+      'pingLabel':'Ping label','myIpLabel':'My IP label','myIpCloudflareLabel':'My IP Cloudflare label','lanIpLabel':'LAN IP label','lanIpCopyTooltip':'LAN IP copy tooltip','lanIpCopied':'LAN IP copied message',
       'pingTesting':'Ping testing text','pingTest':'Ping test button','pingTimeout':'Ping timeout text',
     },
     'connection': {'modeLabel':'Mode row label','exitNodeLabel':'Exit Node row label','regionLabel':'Region row label'},
@@ -84,7 +85,7 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
     'connectedTitle':'CONNECTED','connectedSubtitle':'Tap to disconnect','connectingTitle':'CONNECTING','connectingSubtitle':'Starting the tunnel…',
     'disconnectingTitle':'DISCONNECTING','disconnectingSubtitle':'Stopping the tunnel…','failedTitle':'CONNECTION FAILED',
     'disconnectedTitle':'DISCONNECTED','disconnectedSubtitle':'Tap to connect',
-    'pingLabel':'Ping','myIpLabel':'My IP','myIpCloudflareLabel':'My IP Cloudflare','lanIpLabel':'LAN IP',
+    'pingLabel':'Ping','myIpLabel':'My IP','myIpCloudflareLabel':'My IP Cloudflare','lanIpLabel':'LAN IP','lanIpCopyTooltip':'Tap to copy','lanIpCopied':'Copied',
     'pingTesting':'Testing','pingTest':'Test','pingTimeout':'Timeout',
     'modeLabel':'Mode','exitNodeLabel':'Exit Node','regionLabel':'Region','accountHint':'Manage your VOIDCORE ID','settingsHint':'Configure your experience','workspaceLabel':'WORKSPACES'
   }[key] ?? key;
@@ -127,7 +128,9 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
         _saving = false;
         _updatedAt = DateTime.tryParse((result['updated_at'] ?? '').toString())?.toLocal();
       });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Global appearance settings saved.')));
+      await AppScope.read(context).refreshSharedAppearance();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Global appearance settings saved and applied.')));
     } catch (e) {
       if (mounted) setState(() { _saving = false; _error = e.toString().replaceFirst('Exception: ', ''); });
     }
@@ -154,6 +157,8 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
         _updatedAt = DateTime.tryParse((result['updated_at'] ?? '').toString())?.toLocal();
       });
       _selectSection(_section);
+      await AppScope.read(context).refreshSharedAppearance();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Appearance restored to defaults for all users.')));
     } catch (e) {
       if (mounted) setState(() { _saving = false; _error = e.toString().replaceFirst('Exception: ', ''); });
