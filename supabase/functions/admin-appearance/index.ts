@@ -6,6 +6,8 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const OWNER_USER_ID = "94b075d7-2d97-40d0-86d8-22a1b075d473";
+const TEXT_KEYS: Record<string, string[]> = {"home":["connectedUsersTitle","connectedUsersSubtitle","connectedUsersLoading","connectedUsersSignedOut","smartTitle","smartDescription","smartButton","smartFootnote","connectedTitle","connectedSubtitle","connectingTitle","connectingSubtitle","disconnectingTitle","disconnectingSubtitle","failedTitle","disconnectedTitle","disconnectedSubtitle","pingLabel","myIpLabel","myIpCloudflareLabel","lanIpLabel","lanIpCopyTooltip","lanIpCopied","pingTesting","pingTest","pingTimeout","connectButton","disconnectButton","cancelButton","loginRequiredTitle","loginRequiredBody","signInButton","notNowButton"],"connection":["connectionLabel","modeLabel","exitNodeLabel","regionLabel","connectionMasque","connectionHttps","modeNormal","exitNodeTor","transportTcp","regionFastest","modeProxy","modeVpn"],"account":["accountHint","accountTitle","usernameLabel","emailLabel","passwordLabel","changePassword","resendVerification","cloudflareVerification","signOut","signIn","createAccount","verifyEmail","forgotPassword","sendCode","saveButton","cancelButton"],"settings":["settingsHint","resetSettings","resetSettingsConfirmTitle","resetSettingsConfirmBody","cancelButton","resetButton","sourceCode","openSourceLicense","themeMode","themeColor","systemTheme","lightTheme","darkTheme","saveButton"],"navigation":["workspaceLabel","homeLabel","settingsLabel","accountLabel","adminDashboard","connectionHistory","logs","viewConfig","openMenu"]};
+
 const DEFAULTS = {
   home: { title: "VOIDCORE", subtitle: "Your connection, your freedom.", fontSize: 18, scale: 100, accent: "#9B72F2" },
   connection: { title: "Connection", subtitle: "Secure connection status", fontSize: 18, scale: 100, accent: "#9B72F2" },
@@ -73,11 +75,7 @@ Deno.serve(async (req: Request) => {
     }
     const rawTexts = value.texts && typeof value.texts === "object" && !Array.isArray(value.texts) ? value.texts as Record<string, unknown> : {};
     const texts: Record<string, string> = {};
-    const allowedTextKeys: Record<string, string[]> = {
-      home: ["connectedUsersTitle","connectedUsersSubtitle","connectedUsersLoading","connectedUsersSignedOut","smartTitle","smartDescription","smartButton","smartFootnote","connectedTitle","connectedSubtitle","connectingTitle","connectingSubtitle","disconnectingTitle","disconnectingSubtitle","failedTitle","disconnectedTitle","disconnectedSubtitle","pingLabel","myIpLabel","myIpCloudflareLabel","lanIpLabel","pingTesting","pingTest","pingTimeout"],
-      connection: ["modeLabel","exitNodeLabel","regionLabel"], account: ["accountHint"], settings: ["settingsHint"], navigation: ["workspaceLabel"],
-    };
-    for (const textKey of allowedTextKeys[key] ?? []) {
+    for (const textKey of TEXT_KEYS[key] ?? []) {
       const textValue = rawTexts[textKey];
       if (typeof textValue === "string" && textValue.length <= 240) texts[textKey] = textValue.trim();
       else if (textValue !== undefined) return reply({ error: `Invalid text setting for ${key}: ${textKey}` }, 400);
