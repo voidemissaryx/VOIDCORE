@@ -51,7 +51,7 @@ const kRangeDashGap = 12.0;
 // endregion
 
 /// The app theme for [brightness], with the palette seeded from [color] (picked in Settings).
-ThemeData buildTheme(Brightness brightness, ThemeColor color) {
+ThemeData buildTheme(Brightness brightness, ThemeColor color, {double fontSizeFactor = 1}) {
   final scheme = ColorScheme.fromSeed(
     seedColor: color.seed,
     brightness: brightness,
@@ -61,7 +61,7 @@ ThemeData buildTheme(Brightness brightness, ThemeColor color) {
   // theme's text styles, which already carry the colors and font; to turn it off, return
   // `theme` instead.
   // return theme.copyWith(textTheme: _withoutLetterSpacing(theme.textTheme));
-  return theme;
+  return theme.copyWith(textTheme: theme.textTheme.apply(fontSizeFactor: fontSizeFactor.clamp(0.8, 1.2)));
 }
 
 ThemeData _buildTheme(ColorScheme scheme) {
