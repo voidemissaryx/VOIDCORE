@@ -178,7 +178,9 @@ class _HomePageState extends State<HomePage> {
           onPressed: () => Scaffold.of(context).openDrawer(),
         )),
         centerTitle: _section == _AppSection.v2rayNg,
-        title: Text(_section == _AppSection.voidCore ? 'VOIDCORE' : 'V2RayNG', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+        title: _section == _AppSection.voidCore
+          ? _appearanceTitle(state.appearanceFor('home'), theme)
+          : const Text('V2RayNG', maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: _section == _AppSection.voidCore ? [
           ChipMenu(values: AppMode.values, selected: state.device.appMode, label: (v) => v == AppMode.proxy ? 'Proxy mode' : 'VPN mode', onSelected: state.setAppMode, enabled: !state.isBusy),
           const SizedBox(width: 4),
@@ -240,6 +242,18 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+}
+
+Widget _appearanceTitle(Map<String, dynamic> appearance, ThemeData theme) {
+  final title = (appearance['title'] ?? 'VOIDCORE').toString();
+  final subtitle = (appearance['subtitle'] ?? '').toString();
+  final size = (appearance['fontSize'] as num?)?.toDouble() ?? 20;
+  return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.titleLarge?.copyWith(fontSize: size, fontWeight: FontWeight.w700)),
+    if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+  ]);
 }
 
 class _WorkspaceButton extends StatelessWidget {
