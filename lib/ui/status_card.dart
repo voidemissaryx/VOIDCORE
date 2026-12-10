@@ -55,6 +55,7 @@ class _StatusCardState extends State<StatusCard> {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final texts = state.appearanceFor('home')['texts'] as Map? ?? const {};
     final v2rayOwnsTunnel = state.activeV2rayId != null || state.v2rayConnecting || state.v2rayDisconnecting || state.v2raySmartConnecting;
     final homeStatus = v2rayOwnsTunnel ? VpnStatus.disconnected : state.status;
     final homeConnected = homeStatus == VpnStatus.connected;
@@ -62,16 +63,16 @@ class _StatusCardState extends State<StatusCard> {
     final (title, subtitle) = switch (homeStatus) {
       // Psiphon / Tor say what they're doing: progress while connecting, or reconnecting.
       VpnStatus.connected => (
-        'CONNECTED',
-        state.exitDetail ?? 'Tap to disconnect',
+        (texts['connectedTitle'] ?? 'CONNECTED').toString(),
+        state.exitDetail ?? (texts['connectedSubtitle'] ?? 'Tap to disconnect').toString(),
       ),
       VpnStatus.connecting => (
         state.connectedAt == null ? 'CONNECTING' : 'RECONNECTING',
-        state.exitDetail ?? 'Starting the tunnel…',
+        state.exitDetail ?? (texts['connectingSubtitle'] ?? 'Starting the tunnel…').toString(),
       ),
-      VpnStatus.disconnecting => ('DISCONNECTING', 'Stopping the tunnel…'),
-      VpnStatus.disconnected when failed => ('CONNECTION FAILED', state.error!),
-      VpnStatus.disconnected => ('DISCONNECTED', 'Tap to connect'),
+      VpnStatus.disconnecting => ((texts['disconnectingTitle'] ?? 'DISCONNECTING').toString(), (texts['disconnectingSubtitle'] ?? 'Stopping the tunnel…').toString()),
+      VpnStatus.disconnected when failed => ((texts['failedTitle'] ?? 'CONNECTION FAILED').toString(), state.error!),
+      VpnStatus.disconnected => ((texts['disconnectedTitle'] ?? 'DISCONNECTED').toString(), (texts['disconnectedSubtitle'] ?? 'Tap to connect').toString()),
     };
     final titleColor = homeConnected
         ? _green
