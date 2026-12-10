@@ -25,18 +25,32 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
   String _textKey = 'connectedUsersTitle';
   static const _textFields = <String, Map<String, String>>{
     'home': {
-      'connectedUsersTitle':'Connected Users title','connectedUsersSubtitle':'Connected Users description',
-      'connectedUsersLoading':'Connected Users loading text','connectedUsersSignedOut':'Connected Users signed-out text',
+      'connectedUsersTitle':'Connected Users title','connectedUsersSubtitle':'Connected Users description','connectedUsersLoading':'Connected Users loading','connectedUsersSignedOut':'Connected Users signed-out',
       'smartTitle':'Smart Connect title','smartDescription':'Smart Connect description','smartButton':'Smart Connect button','smartFootnote':'Smart Connect footnote',
-      'connectedTitle':'Connected status title','connectedSubtitle':'Connected status subtitle',
-      'connectingTitle':'Connecting status title','connectingSubtitle':'Connecting status subtitle',
-      'disconnectingTitle':'Disconnecting status title','disconnectingSubtitle':'Disconnecting status subtitle',
-      'failedTitle':'Failed status title','disconnectedTitle':'Disconnected status title','disconnectedSubtitle':'Disconnected status subtitle',
+      'connectedTitle':'Connected status title','connectedSubtitle':'Connected status subtitle','connectingTitle':'Connecting status title','connectingSubtitle':'Connecting status subtitle',
+      'disconnectingTitle':'Disconnecting status title','disconnectingSubtitle':'Disconnecting status subtitle','failedTitle':'Failed status title','disconnectedTitle':'Disconnected status title','disconnectedSubtitle':'Disconnected status subtitle',
       'pingLabel':'Ping label','myIpLabel':'My IP label','myIpCloudflareLabel':'My IP Cloudflare label','lanIpLabel':'LAN IP label','lanIpCopyTooltip':'LAN IP copy tooltip','lanIpCopied':'LAN IP copied message',
-      'pingTesting':'Ping testing text','pingTest':'Ping test button','pingTimeout':'Ping timeout text',
+      'pingTesting':'Ping testing text','pingTest':'Ping test button','pingTimeout':'Ping timeout text','connectButton':'Connect button','disconnectButton':'Disconnect button','cancelButton':'Cancel button',
+      'loginRequiredTitle':'Login required title','loginRequiredBody':'Login required message','signInButton':'Sign in button','notNowButton':'Not now button',
     },
-    'connection': {'modeLabel':'Mode row label','exitNodeLabel':'Exit Node row label','regionLabel':'Region row label'},
-    'account': {'accountHint':'Account page description'}, 'settings': {'settingsHint':'Settings page description'}, 'navigation': {'workspaceLabel':'Workspace section label'},
+    'connection': {
+      'connectionLabel':'Connection row label','modeLabel':'Mode row label','exitNodeLabel':'Exit Node row label','regionLabel':'Region row label',
+      'connectionMasque':'MASQUE option','connectionHttps':'HTTPS option','modeNormal':'Normal mode','exitNodeTor':'Tor exit node','transportTcp':'TCP transport','regionFastest':'Fastest region','modeProxy':'Proxy mode','modeVpn':'VPN mode',
+    },
+    'account': {
+      'accountHint':'Account page description','accountTitle':'Account page title','usernameLabel':'Username label','emailLabel':'Email label','passwordLabel':'Password label',
+      'changePassword':'Change password button','resendVerification':'Resend verification button','cloudflareVerification':'Cloudflare verification button','signOut':'Sign out button',
+      'signIn':'Sign in button','createAccount':'Create account button','verifyEmail':'Verify email button','forgotPassword':'Forgot password link','sendCode':'Send code button','saveButton':'Save button','cancelButton':'Cancel button',
+    },
+    'settings': {
+      'settingsHint':'Settings page description','resetSettings':'Reset settings tooltip','resetSettingsConfirmTitle':'Reset confirmation title','resetSettingsConfirmBody':'Reset confirmation message',
+      'cancelButton':'Cancel button','resetButton':'Reset button','sourceCode':'Source code item','openSourceLicense':'Open source license item','themeMode':'Theme mode title','themeColor':'Theme color title',
+      'systemTheme':'System theme option','lightTheme':'Light theme option','darkTheme':'Dark theme option','saveButton':'Save button',
+    },
+    'navigation': {
+      'workspaceLabel':'Workspace section label','homeLabel':'Home menu item','settingsLabel':'Settings menu item','accountLabel':'Account menu item','adminDashboard':'Admin dashboard tooltip',
+      'connectionHistory':'Connection history tooltip','logs':'Logs tooltip','viewConfig':'View config tooltip','openMenu':'Open navigation menu tooltip',
+    },
   };
   Map<String, dynamic> _config = {};
   String _section = 'home';
@@ -78,16 +92,14 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
 
   String _hex(Color color) => '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
   String _defaultText(String key) => const {
-    'connectedUsersTitle':'Connected Users','connectedUsersSubtitle':'Currently using VOIDCORE VPN',
-    'connectedUsersLoading':'Checking live status…','connectedUsersSignedOut':'Sign in to view live count',
-    'smartTitle':'VOIDCORE Smart Connect','smartDescription':'Test the available VOIDCORE connection methods, compare their real tunnel performance, and reconnect using the best result.',
-    'smartButton':'Smart Connect','smartFootnote':'VOIDCORE tests each available connection method using a real tunnel, then selects the best measured result.',
-    'connectedTitle':'CONNECTED','connectedSubtitle':'Tap to disconnect','connectingTitle':'CONNECTING','connectingSubtitle':'Starting the tunnel…',
-    'disconnectingTitle':'DISCONNECTING','disconnectingSubtitle':'Stopping the tunnel…','failedTitle':'CONNECTION FAILED',
-    'disconnectedTitle':'DISCONNECTED','disconnectedSubtitle':'Tap to connect',
-    'pingLabel':'Ping','myIpLabel':'My IP','myIpCloudflareLabel':'My IP Cloudflare','lanIpLabel':'LAN IP','lanIpCopyTooltip':'Tap to copy','lanIpCopied':'Copied',
-    'pingTesting':'Testing','pingTest':'Test','pingTimeout':'Timeout',
-    'modeLabel':'Mode','exitNodeLabel':'Exit Node','regionLabel':'Region','accountHint':'Manage your VOIDCORE ID','settingsHint':'Configure your experience','workspaceLabel':'WORKSPACES'
+    'connectedUsersTitle':'Connected Users','connectedUsersSubtitle':'Currently using VOIDCORE VPN','connectedUsersLoading':'Checking live status…','connectedUsersSignedOut':'Sign in to view live count',
+    'smartTitle':'VOIDCORE Smart Connect','smartDescription':'Test the available VOIDCORE connection methods, compare their real tunnel performance, and reconnect using the best result.','smartButton':'Smart Connect','smartFootnote':'VOIDCORE tests each available connection method using a real tunnel, then selects the best measured result.',
+    'connectedTitle':'CONNECTED','connectedSubtitle':'Tap to disconnect','connectingTitle':'CONNECTING','connectingSubtitle':'Starting the tunnel…','disconnectingTitle':'DISCONNECTING','disconnectingSubtitle':'Stopping the tunnel…','failedTitle':'CONNECTION FAILED','disconnectedTitle':'DISCONNECTED','disconnectedSubtitle':'Tap to connect',
+    'pingLabel':'Ping','myIpLabel':'My IP','myIpCloudflareLabel':'My IP Cloudflare','lanIpLabel':'LAN IP','lanIpCopyTooltip':'Tap to copy','lanIpCopied':'Copied','pingTesting':'Testing','pingTest':'Test','pingTimeout':'Timeout','connectButton':'Connect','disconnectButton':'Disconnect','cancelButton':'Cancel','loginRequiredTitle':'LOGIN REQUIRED','loginRequiredBody':'Sign in to continue using your VOIDCORE account.','signInButton':'SIGN IN','notNowButton':'NOT NOW',
+    'connectionLabel':'Connection','modeLabel':'Mode','exitNodeLabel':'Exit Node','regionLabel':'Region','connectionMasque':'MASQUE','connectionHttps':'HTTPS','modeNormal':'Normal','exitNodeTor':'Tor','transportTcp':'TCP','regionFastest':'Fastest','modeProxy':'Proxy mode','modeVpn':'VPN mode',
+    'accountHint':'Manage your VOIDCORE ID','accountTitle':'Account Settings','usernameLabel':'Username','emailLabel':'Email address','passwordLabel':'Password','changePassword':'Change password','resendVerification':'Resend verification email','cloudflareVerification':'Cloudflare Verification','signOut':'Sign Out','signIn':'Sign in','createAccount':'Create account','verifyEmail':'Verify email','forgotPassword':'Forgot password?','sendCode':'Send sign-in code','saveButton':'Save','cancelButton':'Cancel',
+    'settingsHint':'Configure your experience','resetSettings':'Reset settings','resetSettingsConfirmTitle':'Reset settings?','resetSettingsConfirmBody':'Restore all settings to their defaults?','resetButton':'Reset','sourceCode':'Source code','openSourceLicense':'Open Source License','themeMode':'Theme mode','themeColor':'Theme color','systemTheme':'System','lightTheme':'Light','darkTheme':'Dark',
+    'workspaceLabel':'WORKSPACES','homeLabel':'Home','settingsLabel':'Settings','accountLabel':'Account','adminDashboard':'Admin Dashboard','connectionHistory':'Connection history','logs':'Logs','viewConfig':'View config','openMenu':'Open navigation menu'
   }[key] ?? key;
 
   Future<void> _load() async {
