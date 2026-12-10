@@ -704,8 +704,8 @@ class _ThemeModeTile extends StatelessWidget {
       builder: (context, mode, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const ListTile(
-            leading: Icon(Symbols.contrast_rounded),
+          ListTile(
+            leading: const Icon(Symbols.contrast_rounded),
             title: Text(state.appearanceText('settings', 'themeMode', 'Theme mode')),
           ),
           Padding(
@@ -742,8 +742,8 @@ class _ThemeColorTile extends StatelessWidget {
       builder: (context, selected, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const ListTile(
-            leading: Icon(Symbols.palette_rounded),
+          ListTile(
+            leading: const Icon(Symbols.palette_rounded),
             title: Text(state.appearanceText('settings', 'themeColor', 'Theme color')),
           ),
           Padding(
@@ -1301,6 +1301,7 @@ class _VersionsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Version')),
       body: FutureBuilder(
