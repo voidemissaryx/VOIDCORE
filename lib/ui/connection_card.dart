@@ -83,7 +83,7 @@ class ConnectionCard extends StatelessWidget {
           children: [
             _Row(
               icon: Symbols.category_rounded,
-              label: 'Connection',
+              label: state.appearanceText('connection', 'connectionLabel', 'Connection'),
               selector: const _TypeSelector(),
             ),
             // The variant (Worker, WARP, MASQUE), Serverless's mode or Tor's bridges.
@@ -94,7 +94,7 @@ class ConnectionCard extends StatelessWidget {
               child: state.hasModeOption
                   ? const _Row(
                       icon: Symbols.tune_rounded,
-                      label: 'Mode',
+                      label: state.appearanceText('connection', 'modeLabel', 'Mode'),
                       selector: _ModeSelector(),
                     )
                   : const SizedBox(width: double.infinity),
@@ -106,7 +106,7 @@ class ConnectionCard extends StatelessWidget {
               child: hasExitNode
                   ? _Row(
                       icon: Symbols.exit_to_app_rounded,
-                      label: 'Exit Node',
+                      label: state.appearanceText('connection', 'exitNodeLabel', 'Exit Node'),
                       selector: ChipMenu(
                         values: nodes,
                         selected: exit == ExitNode.chain ? ExitNode.worker : exit,
@@ -114,7 +114,7 @@ class ConnectionCard extends StatelessWidget {
                           ExitNode.worker => 'Default',
                           ExitNode.chain => 'Chain proxy',
                           ExitNode.psiphon => 'Psiphon',
-                          ExitNode.tor => 'Tor',
+                          ExitNode.tor => state.appearanceText('connection', 'exitNodeTor', 'Tor'),
                         },
                         badges: (n) => _transports(n, state.mode, chain: null),
                         onSelected: state.setExitNode,
@@ -131,7 +131,7 @@ class ConnectionCard extends StatelessWidget {
                       (exit == ExitNode.psiphon || exit == ExitNode.tor)
                   ? _Row(
                       icon: Symbols.location_on_rounded,
-                      label: 'Region',
+                      label: state.appearanceText('connection', 'regionLabel', 'Region'),
                       selector: ChipMenu(
                         values: ['', ...exitRegions.keys],
                         selected: state.device.exitRegion,
