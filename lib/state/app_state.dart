@@ -161,7 +161,7 @@ class AppState extends ChangeNotifier {
 
   double get globalAppearanceScale {
     final value = appearanceFor('home')['scale'];
-    return ((value is num ? value.toDouble() : 100.0) / 100).clamp(0.8, 1.2);
+    return ((value is num ? value.toDouble() : 100.0) / 100).clamp(0.8, 1.2).toDouble();
   }
 
   Future<void> refreshSharedAppearance() async {
