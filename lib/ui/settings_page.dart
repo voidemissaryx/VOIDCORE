@@ -927,7 +927,8 @@ class _CustomDomainTileState extends State<_CustomDomainTile> {
 
   @override
   Widget build(BuildContext context) {
-    final domain = AppScope.of(context).worker?.customDomain ?? '';
+    final state = AppScope.of(context);
+    final domain = state.worker?.customDomain ?? '';
     return ListTile(
       leading: const Icon(Symbols.host_rounded),
       title: Text(state.appearanceText('settings', 'customDomain', 'Custom domain')),
@@ -1263,6 +1264,7 @@ class _VersionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
     return FutureBuilder<String>(
       future: VpnChannel.appInfo().then((i) => i.version).catchError((_) => ''),
       builder: (context, snapshot) => ListTile(
@@ -1408,6 +1410,7 @@ class _UpdateTileState extends State<_UpdateTile> {
 
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
     return ListTile(
       leading: const Icon(Symbols.update_rounded),
       title: Text(state.appearanceText('settings', 'checkUpdates', 'Check for updates')),
@@ -1459,6 +1462,7 @@ class _GeoAssetsTileState extends State<_GeoAssetsTile> {
 
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
     return ListTile(
       leading: const Icon(Symbols.update_rounded),
       title: Text(state.appearanceText('settings', 'updateGeoAssets', 'Update Geo assets')),
@@ -1575,12 +1579,15 @@ class _ImportSettingsTile extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    leading: const Icon(Symbols.upload_rounded),
-    title: Text(state.appearanceText('settings', 'importSettings', 'Import settings')),
-    subtitle: Text(state.appearanceText('settings', 'loadSettingsFromFile', 'Load settings from a file')),
-    onTap: () => _import(context),
-  );
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return ListTile(
+      leading: const Icon(Symbols.upload_rounded),
+      title: Text(state.appearanceText('settings', 'importSettings', 'Import settings')),
+      subtitle: Text(state.appearanceText('settings', 'loadSettingsFromFile', 'Load settings from a file')),
+      onTap: () => _import(context),
+    );
+  }
 }
 
 
