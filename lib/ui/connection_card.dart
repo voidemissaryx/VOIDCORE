@@ -44,7 +44,6 @@ class ConnectionCard extends StatelessWidget {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final texts = state.appearanceFor('connection')['texts'] as Map? ?? const {};
     final exit = state.exitNode;
     final isServerlessDns =
         state.mode == ConnectionMode.serverless &&
@@ -84,7 +83,7 @@ class ConnectionCard extends StatelessWidget {
           children: [
             _Row(
               icon: Symbols.category_rounded,
-              label: (state.appearanceFor('connection')['title'] ?? 'Connection').toString(),
+              label: 'Connection',
               selector: const _TypeSelector(),
             ),
             // The variant (Worker, WARP, MASQUE), Serverless's mode or Tor's bridges.
@@ -95,7 +94,7 @@ class ConnectionCard extends StatelessWidget {
               child: state.hasModeOption
                   ? const _Row(
                       icon: Symbols.tune_rounded,
-                      label: (texts['modeLabel'] ?? 'Mode').toString(),
+                      label: 'Mode',
                       selector: _ModeSelector(),
                     )
                   : const SizedBox(width: double.infinity),
@@ -107,7 +106,7 @@ class ConnectionCard extends StatelessWidget {
               child: hasExitNode
                   ? _Row(
                       icon: Symbols.exit_to_app_rounded,
-                      label: (texts['exitNodeLabel'] ?? 'Exit Node').toString(),
+                      label: 'Exit Node',
                       selector: ChipMenu(
                         values: nodes,
                         selected: exit == ExitNode.chain ? ExitNode.worker : exit,
@@ -132,7 +131,7 @@ class ConnectionCard extends StatelessWidget {
                       (exit == ExitNode.psiphon || exit == ExitNode.tor)
                   ? _Row(
                       icon: Symbols.location_on_rounded,
-                      label: (texts['regionLabel'] ?? 'Region').toString(),
+                      label: 'Region',
                       selector: ChipMenu(
                         values: ['', ...exitRegions.keys],
                         selected: state.device.exitRegion,
