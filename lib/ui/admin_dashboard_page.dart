@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import 'admin_users_page.dart';
 import 'admin_services_page.dart';
+import 'admin_appearance_page.dart';
 
 class AdminDashboardPage extends StatelessWidget {
   const AdminDashboardPage({super.key});
@@ -10,7 +11,7 @@ class AdminDashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('VOIDCORE Admin'),
@@ -18,6 +19,7 @@ class AdminDashboardPage extends StatelessWidget {
             tabs: [
               Tab(icon: Icon(Symbols.settings_suggest_rounded), text: 'Services'),
               Tab(icon: Icon(Symbols.group_rounded), text: 'Accounts'),
+              Tab(icon: Icon(Symbols.palette_rounded), text: 'Appearance'),
             ],
           ),
         ),
@@ -25,6 +27,7 @@ class AdminDashboardPage extends StatelessWidget {
           children: [
             AdminServicesPage(),
             AdminUsersPage(showAppBar: false),
+            AdminAppearancePage(),
           ],
         ),
       ),
