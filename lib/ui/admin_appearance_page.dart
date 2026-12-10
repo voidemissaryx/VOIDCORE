@@ -187,7 +187,7 @@ class _AdminAppearancePageState extends State<AdminAppearancePage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_title.text.isEmpty ? 'VOIDCORE' : _title.text, style: TextStyle(fontSize: _fontSize.toDouble(), fontWeight: FontWeight.w800, color: _accent)),
             const SizedBox(height: 6),
-            Text(_subtitle.text, style: TextStyle(fontSize: (_fontSize * .78).clamp(10, 24), color: theme.colorScheme.onSurfaceVariant)),
+            Text(_subtitle.text, style: TextStyle(fontSize: (_fontSize * .78).clamp(10, 24).toDouble(), color: theme.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 12),
             FilledButton(onPressed: null, child: const Text('Preview Button')),
           ]),
