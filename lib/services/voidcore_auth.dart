@@ -304,6 +304,37 @@ class VoidcoreAuthService {
     return data;
   }
 
+  /// Reads the public shared appearance configuration for every app user.
+  Future<Map<String, dynamic>> publicAppearanceRequest() async {
+    if (!isConfigured) throw Exception('Supabase is not configured in this build.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/admin-appearance'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $_key', 'Content-Type': 'application/json'},
+      body: jsonEncode({'action': 'get'}),
+    ).timeout(const Duration(seconds: 8));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Could not load shared appearance').toString());
+    }
+    return data;
+  }
+
+  /// Reads or updates shared appearance settings; the Edge Function verifies admin role.
+  Future<Map<String, dynamic>> adminAppearanceRequest(Map<String, dynamic> body) async {
+    final token = await _getAccessToken();
+    if (token == null || !isConfigured) throw Exception('Sign in to continue.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/admin-appearance'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    ).timeout(const Duration(seconds: 10));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Appearance settings request failed').toString());
+    }
+    return data;
+  }
+
   /// Stores or retrieves the signed-in user's encrypted Cloudflare credential.
   /// The Edge Function encrypts at rest and returns the token only to this same user.
   Future<Map<String, dynamic>> cloudflareCredentialRequest(
