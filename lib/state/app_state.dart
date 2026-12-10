@@ -172,6 +172,7 @@ class AppState extends ChangeNotifier {
         sharedAppearance = Map<String, dynamic>.from(config);
         await _prefs.setString('voidcore.sharedAppearance', jsonEncode(sharedAppearance));
         appearanceRevision.value++;
+        notifyListeners();
       }
     } catch (_) {
       // Keep the last server-confirmed appearance if the network is unavailable.
