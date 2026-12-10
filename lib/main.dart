@@ -36,7 +36,7 @@ class BpbApp extends StatelessWidget {
           supportedLocales: const [Locale('en')],
           debugShowCheckedModeBanner: false,
           theme: buildTheme(Brightness.light, state.themeColor.value, fontSizeFactor: state.globalAppearanceScale, accentColor: state.globalAppearanceAccent),
-          darkTheme: buildTheme(Brightness.dark, state.themeColor.value, fontSizeFactor: state.globalAppearanceScale),
+          darkTheme: buildTheme(Brightness.dark, state.themeColor.value, fontSizeFactor: state.globalAppearanceScale, accentColor: state.globalAppearanceAccent),
           themeMode: state.themeMode.value,
           home: const _Root(),
         ),
