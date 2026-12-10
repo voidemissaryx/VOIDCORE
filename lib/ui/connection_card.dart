@@ -44,6 +44,7 @@ class ConnectionCard extends StatelessWidget {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final texts = state.appearanceFor('connection')['texts'] as Map? ?? const {};
     final exit = state.exitNode;
     final isServerlessDns =
         state.mode == ConnectionMode.serverless &&
@@ -94,7 +95,7 @@ class ConnectionCard extends StatelessWidget {
               child: state.hasModeOption
                   ? const _Row(
                       icon: Symbols.tune_rounded,
-                      label: 'Mode',
+                      label: (texts['modeLabel'] ?? 'Mode').toString(),
                       selector: _ModeSelector(),
                     )
                   : const SizedBox(width: double.infinity),
@@ -106,7 +107,7 @@ class ConnectionCard extends StatelessWidget {
               child: hasExitNode
                   ? _Row(
                       icon: Symbols.exit_to_app_rounded,
-                      label: 'Exit Node',
+                      label: (texts['exitNodeLabel'] ?? 'Exit Node').toString(),
                       selector: ChipMenu(
                         values: nodes,
                         selected: exit == ExitNode.chain ? ExitNode.worker : exit,
@@ -131,7 +132,7 @@ class ConnectionCard extends StatelessWidget {
                       (exit == ExitNode.psiphon || exit == ExitNode.tor)
                   ? _Row(
                       icon: Symbols.location_on_rounded,
-                      label: 'Region',
+                      label: (texts['regionLabel'] ?? 'Region').toString(),
                       selector: ChipMenu(
                         values: ['', ...exitRegions.keys],
                         selected: state.device.exitRegion,
