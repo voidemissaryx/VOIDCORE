@@ -1,0 +1,96 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const OWNER_USER_ID = "94b075d7-2d97-40d0-86d8-22a1b075d473";
+const DEFAULTS = {
+  home: { title: "VOIDCORE", subtitle: "Your connection, your freedom.", fontSize: 18, scale: 100, accent: "#9B72F2" },
+  connection: { title: "Connection", subtitle: "Secure connection status", fontSize: 18, scale: 100, accent: "#9B72F2" },
+  account: { title: "Account", subtitle: "Manage your VOIDCORE ID", fontSize: 18, scale: 100, accent: "#9B72F2" },
+  settings: { title: "Settings", subtitle: "Configure your experience", fontSize: 18, scale: 100, accent: "#9B72F2" },
+  navigation: { title: "VOIDCORE VPN", subtitle: "Navigation menu", fontSize: 18, scale: 100, accent: "#9B72F2" },
+};
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+  let serviceKey: string | undefined;
+  const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (raw) {
+    try { serviceKey = (JSON.parse(raw) as Record<string, string>).default; }
+    catch { return reply({ error: "Admin service secret configuration is invalid" }, 500); }
+  }
+  serviceKey ??= Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!serviceKey) return reply({ error: "Admin service is not configured" }, 500);
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey, { auth: { persistSession: false } });
+  let body: { action?: string; config?: Record<string, unknown> };
+  try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
+
+  // Appearance is public app configuration, so even signed-out users can read it.
+  if (body.action === "get") {
+    const { data, error } = await admin.from("voidcore_appearance_config")
+      .select("config,updated_at").eq("id", 1).maybeSingle();
+    if (error) return reply({ error: error.message }, 500);
+    return reply({ config: data?.config ?? DEFAULTS, updated_at: data?.updated_at ?? null });
+  }
+
+  const authorization = req.headers.get("Authorization");
+  if (!authorization?.startsWith("Bearer ")) return reply({ error: "Authentication required" }, 401);
+  const { data: { user }, error: authError } = await admin.auth.getUser(authorization.slice(7));
+  if (authError || !user) return reply({ error: "Invalid session" }, 401);
+
+  const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (user.id !== OWNER_USER_ID && profile?.role !== "admin") {
+    return reply({ error: "Administrator access required" }, 403);
+  }
+
+  if (body.action === "reset") {
+    const { data, error } = await admin.from("voidcore_appearance_config").upsert({
+      id: 1, config: DEFAULTS, updated_at: new Date().toISOString(), updated_by: user.id,
+    }).select("config,updated_at").single();
+    if (error) return reply({ error: error.message }, 500);
+    return reply({ success: true, config: data.config, updated_at: data.updated_at });
+  }
+
+  if (body.action !== "update" || !body.config || typeof body.config !== "object") {
+    return reply({ error: "Invalid appearance settings" }, 400);
+  }
+  const clean: Record<string, unknown> = {};
+  for (const key of Object.keys(DEFAULTS)) {
+    const value = body.config[key] as Record<string, unknown> | undefined;
+    if (!value || typeof value !== "object") return reply({ error: `Missing ${key} settings` }, 400);
+    const title = String(value.title ?? "").trim();
+    const subtitle = String(value.subtitle ?? "").trim();
+    const fontSize = Number(value.fontSize);
+    const scale = Number(value.scale);
+    const accent = String(value.accent ?? "");
+    if (title.length > 60 || subtitle.length > 160 || !Number.isInteger(fontSize) || fontSize < 12 || fontSize > 30 ||
+        !Number.isInteger(scale) || scale < 80 || scale > 120 || !/^#[0-9A-Fa-f]{6}$/.test(accent)) {
+      return reply({ error: `Invalid settings for ${key}` }, 400);
+    }
+    const rawTexts = value.texts && typeof value.texts === "object" && !Array.isArray(value.texts) ? value.texts as Record<string, unknown> : {};
+    const texts: Record<string, string> = {};
+    const allowedTextKeys: Record<string, string[]> = {
+      home: ["connectedUsersTitle","connectedUsersSubtitle","connectedUsersLoading","connectedUsersSignedOut","smartTitle","smartDescription","smartButton","smartFootnote","connectedTitle","connectedSubtitle","connectingTitle","connectingSubtitle","disconnectingTitle","disconnectingSubtitle","failedTitle","disconnectedTitle","disconnectedSubtitle","pingLabel","myIpLabel","myIpCloudflareLabel","lanIpLabel","pingTesting","pingTest","pingTimeout"],
+      connection: ["modeLabel","exitNodeLabel","regionLabel"], account: ["accountHint"], settings: ["settingsHint"], navigation: ["workspaceLabel"],
+    };
+    for (const textKey of allowedTextKeys[key] ?? []) {
+      const textValue = rawTexts[textKey];
+      if (typeof textValue === "string" && textValue.length <= 240) texts[textKey] = textValue.trim();
+      else if (textValue !== undefined) return reply({ error: `Invalid text setting for ${key}: ${textKey}` }, 400);
+    }
+    clean[key] = { title, subtitle, fontSize, scale, accent: accent.toUpperCase(), texts };
+  }
+  const { data, error } = await admin.from("voidcore_appearance_config").upsert({
+    id: 1, config: clean, updated_at: new Date().toISOString(), updated_by: user.id,
+  }).select("config,updated_at").single();
+  if (error) return reply({ error: error.message }, 500);
+  return reply({ success: true, config: data.config, updated_at: data.updated_at });
+});
+
+function reply(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
+}
