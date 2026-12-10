@@ -307,7 +307,6 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final appearance = AppScope.of(context).appearanceFor('account');
     final scheme = theme.colorScheme;
     final metadata = _user?['user_metadata'];
     final username = metadata is Map ? (metadata['username'] ?? 'VOIDCORE User').toString() : 'VOIDCORE User';
@@ -315,12 +314,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     final verified = _user?['email_confirmed_at'] != null;
 
     return Scaffold(
-      appBar: AppBar(title: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text((appearance['title'] ?? (_user == null ? 'VOIDCORE Account' : 'Account Settings')).toString(),
-          style: theme.textTheme.titleLarge?.copyWith(fontSize: (appearance['fontSize'] as num?)?.toDouble() ?? 20, fontWeight: FontWeight.w700)),
-        if ((appearance['subtitle'] ?? '').toString().isNotEmpty)
-          Text(appearance['subtitle'].toString(), style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-      ])),
+      appBar: AppBar(title: Text(_user == null ? 'VOIDCORE Account' : 'Account Settings')),
       body: SafeArea(child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: _loading
