@@ -43,6 +43,7 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard> {
 
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Padding(
@@ -63,12 +64,12 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard> {
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Connected Users', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text(state.appearanceText('home', 'connectedUsersTitle', 'Connected Users'), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                 Text(_count == null
                     ? (_loading
-                        ? 'Checking live status…'
-                        : 'Sign in to view live count')
-                    : 'Currently using VOIDCORE VPN',
+                        ? state.appearanceText('home', 'connectedUsersLoading', 'Checking live status…')
+                        : state.appearanceText('home', 'connectedUsersSignedOut', 'Sign in to view live count'))
+                    : state.appearanceText('home', 'connectedUsersSubtitle', 'Currently using VOIDCORE VPN'),
                   style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
               ],
             )),
