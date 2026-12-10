@@ -12,7 +12,6 @@ class SmartConnectionCard extends StatelessWidget {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final texts = state.appearanceFor('home')['texts'] as Map? ?? const {};
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12),
       color: scheme.surfaceContainer,
@@ -24,12 +23,12 @@ class SmartConnectionCard extends StatelessWidget {
           Row(children: [
             Icon(Symbols.bolt_rounded, color: scheme.primary),
             const SizedBox(width: 8),
-            Expanded(child: Text((texts['smartTitle'] ?? 'VOIDCORE Smart Connect').toString(), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+            Expanded(child: Text('VOIDCORE Smart Connect', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
             if (state.smartConnecting || state.v2raySmartConnecting) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
           ]),
           const SizedBox(height: 6),
           Text(
-            (texts['smartDescription'] ?? 'Test the available VOIDCORE connection methods, compare their real tunnel performance, and reconnect using the best result.').toString(),
+            'Test the available VOIDCORE connection methods, compare their real tunnel performance, and reconnect using the best result.',
             style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
           if (state.smartConnectionStatus != null) ...[
@@ -47,7 +46,7 @@ class SmartConnectionCard extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: state.smartConnecting || state.v2raySmartConnecting || state.isBusy || state.availableModes.isEmpty ? null : () => state.smartConnect(),
                 icon: const Icon(Symbols.speed_rounded),
-                label: Text((texts['smartButton'] ?? 'Smart Connect').toString()),
+                label: Text('Smart Connect'),
               ),
             ),
             if (state.smartConnecting) ...[
@@ -61,7 +60,7 @@ class SmartConnectionCard extends StatelessWidget {
           ]),
           const SizedBox(height: 8),
           Text(
-            (texts['smartFootnote'] ?? 'VOIDCORE tests each available connection method using a real tunnel, then selects the best measured result.').toString(),
+            'VOIDCORE tests each available connection method using a real tunnel, then selects the best measured result.',
             style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ]),
