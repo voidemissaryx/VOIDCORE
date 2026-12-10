@@ -62,7 +62,7 @@ class _HomePageState extends State<HomePage> {
                 child: Row(children: [
                   Image.asset('assets/icons/ic_stat_vpn.png', width: 30, height: 30, fit: BoxFit.contain),
                   const SizedBox(width: 10),
-                  Text(state.appearanceText('navigation', 'title', 'VOIDCORE VPN'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  Text((state.appearanceFor('navigation')['title'] ?? 'VOIDCORE VPN').toString(), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                 ]),
               ),
               const Divider(height: 1),
