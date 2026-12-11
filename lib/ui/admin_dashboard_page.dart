@@ -16,6 +16,7 @@ class AdminDashboardPage extends StatefulWidget {
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   bool _loading = true;
   String? _error;
+  int _selectedIndex = 0;
   Map<String, dynamic> _permissions = {};
 
   @override
@@ -32,6 +33,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       setState(() {
         _permissions = value is Map ? Map<String, dynamic>.from(value) : {};
         _loading = false;
+        _selectedIndex = 0;
       });
     } catch (error) {
       if (mounted) setState(() {
@@ -74,43 +76,70 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       );
     }
 
-    final tabs = <_AdminTab>[];
+    // Keep a predictable order and use a fixed bottom navigation bar so
+    // the three destinations never squeeze into or overlap each other.
+    final sections = <_AdminSection>[];
     if (_can('manage_services')) {
-      tabs.add(_AdminTab('Services', const Icon(Symbols.settings_suggest_rounded), const AdminServicesPage()));
+      sections.add(_AdminSection(
+        'Services',
+        Symbols.settings_suggest_rounded,
+        const AdminServicesPage(),
+      ));
     }
     if (_can('manage_dns')) {
-      tabs.add(_AdminTab('DNS', const Icon(Symbols.dns_rounded), const AdminDnsPage()));
+      sections.add(_AdminSection(
+        'DNS',
+        Symbols.dns_rounded,
+        const AdminDnsPage(),
+      ));
     }
     if (_can('manage_accounts')) {
-      tabs.add(_AdminTab('Accounts', const Icon(Symbols.group_rounded), const AdminUsersPage(showAppBar: false)));
+      sections.add(_AdminSection(
+        'Accounts',
+        Symbols.group_rounded,
+        const AdminUsersPage(showAppBar: false),
+      ));
     }
 
-    if (tabs.isEmpty) {
+    if (sections.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: const Text('VOIDCORE Admin')),
         body: const Center(child: Text('No admin sections have been assigned to your account.')),
       );
     }
 
-    return DefaultTabController(
-      length: tabs.length,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('VOIDCORE Admin'),
-          bottom: TabBar(
-            isScrollable: true,
-            tabs: [for (final tab in tabs) Tab(icon: tab.icon, text: tab.title)],
-          ),
-        ),
-        body: TabBarView(children: [for (final tab in tabs) tab.page]),
+    final safeIndex = _selectedIndex.clamp(0, sections.length - 1);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('VOIDCORE Admin'),
+        centerTitle: false,
       ),
+      body: IndexedStack(
+        index: safeIndex,
+        children: [for (final section in sections) section.page],
+      ),
+      bottomNavigationBar: sections.length > 1
+          ? NavigationBar(
+              selectedIndex: safeIndex,
+              onDestinationSelected: (index) => setState(() => _selectedIndex = index),
+              destinations: [
+                for (final section in sections)
+                  NavigationDestination(
+                    icon: Icon(section.icon),
+                    selectedIcon: Icon(section.icon, fill: 1),
+                    label: section.title,
+                  ),
+              ],
+            )
+          : null,
     );
   }
 }
 
-class _AdminTab {
+class _AdminSection {
   final String title;
-  final Widget icon;
+  final IconData icon;
   final Widget page;
-  const _AdminTab(this.title, this.icon, this.page);
+
+  const _AdminSection(this.title, this.icon, this.page);
 }
