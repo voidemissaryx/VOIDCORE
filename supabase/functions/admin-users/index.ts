@@ -33,13 +33,25 @@ Deno.serve(async (req: Request) => {
   let body: { action?: string; userId?: string; username?: string; email?: string; password?: string; online?: boolean; appVersion?: string; tagName?: string | null; tagColor?: string | null; permissions?: Record<string, boolean> };
   try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
 
-  const getAccess = async (id: string, role?: string) => {
-    if (id === OWNER_USER_ID) return { full_access: true, show_admin_panel: true, manage_accounts: true, manage_services: true, manage_dns: true, manage_appearance: true };
-    const { data } = await admin.from("admin_account_settings").select("permissions").eq("user_id", id).maybeSingle();
-    if (data?.permissions && typeof data.permissions === "object") return data.permissions as Record<string, boolean>;
-    if (role === "admin") return { full_access: true, show_admin_panel: true, manage_accounts: true, manage_services: true, manage_dns: true, manage_appearance: true };
-    return {};
+  const getAccountSettings = async (id: string, role?: string) => {
+    if (id === OWNER_USER_ID) return {
+      tag: null,
+      permissions: { full_access: true, show_admin_panel: true, manage_accounts: true, manage_services: true, manage_dns: true, manage_appearance: true },
+    };
+    const { data } = await admin.auth.admin.getUserById(id);
+    const stored = data.user?.app_metadata?.voidcore_admin;
+    if (stored && typeof stored === "object") return {
+      tag: stored.tag && typeof stored.tag === "object" ? stored.tag : null,
+      permissions: stored.permissions && typeof stored.permissions === "object" ? stored.permissions as Record<string, boolean> : {},
+    };
+    if (role === "admin") return {
+      tag: null,
+      permissions: { full_access: true, show_admin_panel: true, manage_accounts: true, manage_services: true, manage_dns: true, manage_appearance: true },
+    };
+    return { tag: null, permissions: {} };
   };
+  const getAccess = async (id: string, role?: string) =>
+    (await getAccountSettings(id, role)).permissions;
   const requirePermission = async (permission: string) => {
     const { data: ownProfile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
     const access = await getAccess(user.id, ownProfile?.role);
@@ -48,9 +60,8 @@ Deno.serve(async (req: Request) => {
 
   if (body.action === "my-access") {
     const { data: ownProfile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
-    const permissions = await getAccess(user.id, ownProfile?.role);
-    const { data: ownSettings } = await admin.from("admin_account_settings").select("tag_name,tag_color").eq("user_id", user.id).maybeSingle();
-    return reply({ permissions, tag: ownSettings ? { name: ownSettings.tag_name, color: ownSettings.tag_color } : null });
+    const settings = await getAccountSettings(user.id, ownProfile?.role);
+    return reply({ permissions: settings.permissions, tag: settings.tag });
   }
 
   // Any authenticated account may update only its own VPN presence.
@@ -90,13 +101,11 @@ Deno.serve(async (req: Request) => {
     const { data: profiles, error: profileError } = await admin.from("profiles")
       .select("id,username,role,disabled_at,created_at,vpn_last_seen_at").in("id", ids);
     if (profileError) return reply({ error: profileError.message }, 400);
-    const { data: settings, error: settingsError } = await admin.from("admin_account_settings")
-      .select("user_id,tag_name,tag_color,permissions").in("user_id", ids);
-    if (settingsError) return reply({ error: settingsError.message }, 400);
     const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
-    const settingsById = new Map((settings ?? []).map((item) => [item.user_id, item]));
     return reply({ users: data.users.map((u) => {
-      const tag = settingsById.get(u.id);
+      const adminSettings = u.app_metadata?.voidcore_admin;
+      const tag = adminSettings?.tag;
+      const permissions = adminSettings?.permissions;
       return {
         id: u.id, email: u.email, username: byId.get(u.id)?.username ?? u.user_metadata?.username ?? "Unknown",
         role: u.id === OWNER_USER_ID ? "admin" : (byId.get(u.id)?.role ?? "user"), created_at: u.created_at,
@@ -105,7 +114,8 @@ Deno.serve(async (req: Request) => {
         disabled: Boolean(byId.get(u.id)?.disabled_at) || Boolean(u.banned_until && new Date(u.banned_until) > new Date()),
         online: Boolean(byId.get(u.id)?.vpn_last_seen_at &&
           Date.parse(byId.get(u.id)!.vpn_last_seen_at) > Date.now() - 90_000),
-        tag: tag?.tag_name && tag?.tag_color ? { name: tag.tag_name, color: tag.tag_color } : null,\n        permissions: tag?.permissions && typeof tag.permissions === "object" ? tag.permissions : {},
+        tag: tag && typeof tag === "object" ? tag : null,
+        permissions: permissions && typeof permissions === "object" ? permissions : {},
       };
     }) });
   }
@@ -134,13 +144,11 @@ Deno.serve(async (req: Request) => {
     if (Object.values(permissions).some(Boolean) && permissions.show_admin_panel !== true) {
       return reply({ error: "Show admin panel must be enabled when granting admin permissions" }, 400);
     }
-    const { error } = await admin.from("admin_account_settings").upsert({
-      user_id: body.userId,
-      tag_name: tagName || null,
-      tag_color: tagName ? tagColor : null,
-      permissions,
-      updated_at: new Date().toISOString(),
-      updated_by: user.id,
+    const existingMetadata = target.user.app_metadata && typeof target.user.app_metadata === "object"
+      ? target.user.app_metadata : {};
+    const tag = tagName ? { name: tagName, color: tagColor } : null;
+    const { error } = await admin.auth.admin.updateUserById(body.userId, {
+      app_metadata: { ...existingMetadata, voidcore_admin: { tag, permissions } },
     });
     if (error) return reply({ error: error.message }, 400);
     return reply({ success: true, tag: tagName ? { name: tagName, color: tagColor } : null, permissions });
