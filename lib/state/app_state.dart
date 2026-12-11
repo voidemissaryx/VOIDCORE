@@ -56,7 +56,6 @@ class AppState extends ChangeNotifier {
   /// Recent connection attempts; contains metadata only, never configuration payloads.
   List<Map<String, dynamic>> connectionHistory = [];
   List<ChainProxy> v2rayConfigs = [];
-  ChainProxy? gamingVpnConfig;
   List<Map<String, String>> v2raySubscriptions = [];
   AppMode v2rayAppMode = AppMode.vpn;
   PerAppMode v2rayPerAppMode = PerAppMode.off;
@@ -424,33 +423,6 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  /// Gaming VPN has its own saved profile and does not change the V2RayNG selection.
-  void saveGamingVpnConfig(ChainProxy config) {
-    gamingVpnConfig = config;
-    _prefs.setString('voidcore.gaming.config', jsonEncode(config.toJson()));
-    notifyListeners();
-  }
-
-  Future<bool> connectGamingVpn() async {
-    final config = gamingVpnConfig;
-    if (config == null) {
-      v2rayError = 'Choose a saved V2Ray profile for Gaming VPN first.';
-      notifyListeners();
-      return false;
-    }
-    final previousSelection = selectedV2rayId;
-    final connected = await connectV2ray(config);
-    // Restore V2RayNG's own selection: Gaming VPN is a separate workspace profile.
-    selectedV2rayId = previousSelection;
-    if (previousSelection == null) {
-      await _prefs.remove('voidcore.v2ray.selected');
-    } else {
-      await _prefs.setString('voidcore.v2ray.selected', previousSelection);
-    }
-    notifyListeners();
-    return connected;
-  }
-
   /// Adds V2Ray workspace entries to their own store.
   void addV2rayConfigs(List<ChainProxy> configs) {
     final existing = v2rayConfigs.map((c) => c.link).toSet();
@@ -536,10 +508,7 @@ class AppState extends ChangeNotifier {
         .updated('vless', null);
     device = DeviceSettings.fromJson(_decodeMap(_prefs.getString(_kDevice)));
     selectedV2rayId = _prefs.getString('voidcore.v2ray.selected');
-    final gamingJson = _prefs.getString('voidcore.gaming.config');
-    if (gamingJson != null) {
-      gamingVpnConfig = ChainProxy.parse(_decodeMap(gamingJson));
-    }
+    await _prefs.remove('voidcore.gaming.config');
     v2raySubscriptions = _decodeList(_prefs.getString('voidcore.v2ray.subscriptions'))
         .whereType<Map>()
         .map((item) => {
@@ -1306,10 +1275,6 @@ class AppState extends ChangeNotifier {
   Future<void> reconnect() async {
     final v2rayId = activeV2rayId;
     if (v2rayId != null) {
-      if (gamingVpnConfig?.id == v2rayId) {
-        await connectGamingVpn();
-        return;
-      }
       final saved = v2rayConfigs.where((c) => c.id == v2rayId).firstOrNull;
       if (saved != null) {
         await connectV2ray(saved);
