@@ -229,7 +229,19 @@ class _DnsProviderEditorState extends State<_DnsProviderEditor> {
       setState(() => _error = 'Enter valid Primary and Secondary IP addresses.');
       return;
     }
-    if (host.isNotEmpty && !RegExp(r'^[a-zA-Z0-9.-]+
+    if (host.isNotEmpty && !RegExp(r'^[a-zA-Z0-9.-]+$').hasMatch(host) &&
+        InternetAddress.tryParse(host) == null) {
+      setState(() => _error = 'Enter a valid DNS hostname or IP address.');
+      return;
+    }
+    if (!_udp && !_tcp && !_doh && !_doq) {
+      setState(() => _error = 'Select at least one DNS protocol.');
+      return;
+    }
+    if ((_doh || _doq) && (host.isEmpty || InternetAddress.tryParse(host) != null)) {
+      setState(() => _error = 'DoH and DoQ require a hostname, not an IP address.');
+      return;
+    }
     final id = (widget.provider?['id'] ?? name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]+'), '-'))
         .toString().replaceAll(RegExp(r'^-+|-+$'), '');
     if (id.length < 2 || id.length > 60) {
