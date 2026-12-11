@@ -350,6 +350,40 @@ class VoidcoreAuthService {
     return data;
   }
 
+  /// Reads the public DNS catalog; no user session is required.
+  Future<List<Map<String, dynamic>>> publicDnsCatalogRequest() async {
+    if (!isConfigured) throw Exception('Supabase is not configured in this build.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/dns-catalog'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $_key', 'Content-Type': 'application/json'},
+      body: jsonEncode({'action': 'public-get'}),
+    ).timeout(const Duration(seconds: 8));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Could not load DNS providers').toString());
+    }
+    return (data['providers'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  /// Admin-only DNS catalog management.
+  Future<Map<String, dynamic>> adminDnsCatalogRequest(Map<String, dynamic> body) async {
+    final token = await _getAccessToken();
+    if (token == null || !isConfigured) throw Exception('Sign in to continue.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/dns-catalog'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    ).timeout(const Duration(seconds: 10));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'DNS catalog request failed').toString());
+    }
+    return data;
+  }
+
   /// Stores or retrieves the signed-in user's encrypted Cloudflare credential.
   /// The Edge Function encrypts at rest and returns the token only to this same user.
   Future<Map<String, dynamic>> cloudflareCredentialRequest(
