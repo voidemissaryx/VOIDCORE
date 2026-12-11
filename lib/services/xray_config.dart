@@ -1156,8 +1156,11 @@ class XrayConfigBuilder {
     }
 
     final unknownHosts = [];
-    if (isServerlessDns) {
-      final dnsSettings = _serverless.dnsSettings;
+    // Selected DNS providers are shared by VOIDCORE and standalone V2Ray tunnels.
+    // DNS Changer reuses the active tunnel; it never creates a second VPN interface.
+    final dnsSettings = _serverless.dnsSettings;
+    final hasUserDnsSelection = dnsSettings.servers.isNotEmpty;
+    if (isServerlessDns || hasUserDnsSelection) {
       final selectedServers = dnsSettings.servers.isEmpty
           ? defaultPrivateDnsServers
                 .map((address) => SelectedDnsServer(addresses: [address]))
@@ -1195,7 +1198,7 @@ class XrayConfigBuilder {
       }
     }
 
-    if (!isServerlessPacket && !isServerlessDns) {
+    if (!isServerlessPacket && !isServerlessDns && !hasUserDnsSelection) {
       servers.add(
         _dnsServer(
           isWarp ? _tunnelRemoteDns : _vless.remoteDns.server,
