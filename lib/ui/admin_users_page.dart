@@ -399,66 +399,110 @@ class _FullColorPickerState extends State<_FullColorPicker> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Choose any color'),
-      content: SizedBox(
-        width: 340,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            LayoutBuilder(builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              return GestureDetector(
-                onPanDown: (details) => _pick(details.localPosition, Size(width, 210)),
-                onPanUpdate: (details) => _pick(details.localPosition, Size(width, 210)),
-                child: CustomPaint(
-                  size: Size(width, 210),
-                  painter: _SaturationValuePainter(_color.hue),
-                  child: Stack(children: [
-                    Positioned(
-                      left: (_color.saturation * (width - 18)).clamp(0, width - 18),
-                      top: ((1 - _color.value) * 192).clamp(0, 192),
-                      child: Container(
-                        width: 18, height: 18,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
-                          boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 3)],
-                        ),
+    return Dialog.fullscreen(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Choose tag color'),
+          leading: IconButton(
+            tooltip: 'Close',
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Pick any shade from the full color spectrum.',
+                  style: Theme.of(context).textTheme.bodyMedium),
+                const SizedBox(height: 14),
+                Expanded(
+                  child: LayoutBuilder(builder: (context, constraints) {
+                    final width = constraints.maxWidth;
+                    final height = constraints.maxHeight;
+                    return GestureDetector(
+                      onPanDown: (details) => _pick(details.localPosition, Size(width, height)),
+                      onPanUpdate: (details) => _pick(details.localPosition, Size(width, height)),
+                      child: CustomPaint(
+                        size: Size(width, height),
+                        painter: _SaturationValuePainter(_color.hue),
+                        child: Stack(children: [
+                          Positioned(
+                            left: (_color.saturation * (width - 20)).clamp(0.0, width - 20),
+                            top: ((1 - _color.value) * (height - 20)).clamp(0.0, height - 20),
+                            child: Container(
+                              width: 20, height: 20,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2),
+                                boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 4)],
+                              ),
+                            ),
+                          ),
+                        ]),
                       ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  height: 14,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    gradient: const LinearGradient(colors: [
+                      Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00),
+                      Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF),
+                      Color(0xFFFF0000),
+                    ]),
+                  ),
+                ),
+                Row(children: [
+                  const Text('Hue'),
+                  Expanded(
+                    child: Slider(
+                      min: 0,
+                      max: 360,
+                      value: _color.hue.clamp(0.0, 360.0),
+                      activeColor: _color.toColor(),
+                      onChanged: (value) => setState(() => _color = _color.withHue(value)),
                     ),
-                  ]),
+                  ),
+                ]),
+                Container(
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: _color.toColor(),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
-              );
-            }),
-            const SizedBox(height: 16),
-            Row(children: [
-              const Text('Hue'),
-              Expanded(
-                child: Slider(
-                  min: 0,
-                  max: 360,
-                  value: _color.hue.clamp(0, 360),
-                  activeColor: _color.toColor(),
-                  onChanged: (value) => setState(() => _color = _color.withHue(value)),
+                const SizedBox(height: 8),
+                Center(
+                  child: Text(
+                    '#${_color.toColor().toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                  ),
                 ),
-              ),
-            ]),
-            Container(
-              height: 38,
-              width: double.infinity,
-              decoration: BoxDecoration(color: _color.toColor(), borderRadius: BorderRadius.circular(9)),
+              ],
             ),
-            const SizedBox(height: 8),
-            Text('#${_color.toColor().toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
-              style: Theme.of(context).textTheme.labelLarge),
-          ],
+          ),
+        ),
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.all(16),
+          child: Row(children: [
+            Expanded(child: OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            )),
+            const SizedBox(width: 12),
+            Expanded(child: FilledButton(
+              onPressed: () => Navigator.pop(context, _color.toColor()),
+              child: const Text('Select color'),
+            )),
+          ]),
         ),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, _color.toColor()), child: const Text('Select color')),
-      ],
     );
   }
 
