@@ -48,10 +48,16 @@ Deno.serve(async (req: Request) => {
   if (user.id !== OWNER_USER_ID && profile?.role !== "admin") {
     return reply({ error: "Administrator access required" }, 403);
   }
+  const { data: existingConfigRow } = await admin.from("voidcore_appearance_config")
+    .select("config").eq("id", 1).maybeSingle();
+  const existingConfig = existingConfigRow?.config && typeof existingConfigRow.config === "object"
+    ? existingConfigRow.config as Record<string, unknown> : {};
+  const preservedDns = Array.isArray(existingConfig.dnsProviders)
+    ? { dnsProviders: existingConfig.dnsProviders } : {};
 
   if (body.action === "reset") {
     const { data, error } = await admin.from("voidcore_appearance_config").upsert({
-      id: 1, config: DEFAULTS, updated_at: new Date().toISOString(), updated_by: user.id,
+      id: 1, config: { ...DEFAULTS, ...preservedDns }, updated_at: new Date().toISOString(), updated_by: user.id,
     }).select("config,updated_at").single();
     if (error) return reply({ error: error.message }, 500);
     return reply({ success: true, config: data.config, updated_at: data.updated_at });
@@ -82,6 +88,7 @@ Deno.serve(async (req: Request) => {
     }
     clean[key] = { title, subtitle, fontSize, scale, accent: accent.toUpperCase(), texts };
   }
+  Object.assign(clean, preservedDns);
   const { data, error } = await admin.from("voidcore_appearance_config").upsert({
     id: 1, config: clean, updated_at: new Date().toISOString(), updated_by: user.id,
   }).select("config,updated_at").single();
