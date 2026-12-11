@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
   const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
   const { data: accountResult } = await admin.auth.admin.getUserById(user.id);
   const storedSettings = accountResult.user?.app_metadata?.voidcore_admin;
-  const access = user.id === OWNER_USER_ID || (!storedSettings && profile?.role === "admin")
+  const access = user.id === OWNER_USER_ID
     ? { full_access: true, manage_appearance: true }
     : (storedSettings?.permissions && typeof storedSettings.permissions === "object"
         ? storedSettings.permissions as Record<string, boolean> : {});
