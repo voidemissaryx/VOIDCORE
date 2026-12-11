@@ -100,10 +100,11 @@ class _GamingVpnPageState extends State<GamingVpnPage> {
 
   _ConnectionQuality _quality(bool connected) {
     if (!connected) return _ConnectionQuality.disconnected;
-    if (_samples.isEmpty || _ping == null || _packetLoss == null || _jitter == null) {
+    if (_samples.isEmpty) {
       return _ConnectionQuality.testing;
     }
-    final loss = _packetLoss!;
+    final loss = _packetLoss ?? 100;
+    if (_ping == null || _jitter == null) return loss >= 100 ? _ConnectionQuality.poor : _ConnectionQuality.testing;
     final ping = _ping!;
     final jitter = _jitter!;
     if (ping <= 60 && loss <= 1 && jitter <= 10) return _ConnectionQuality.excellent;
@@ -127,7 +128,7 @@ class _GamingVpnPageState extends State<GamingVpnPage> {
           IconButton(
             tooltip: 'Run Hypixel test',
             onPressed: vpnConnected && !_testing ? _sample : null,
-            icon: const Icon(Symbols.refresh_rounded),
+            icon: const Icon(Icons.refresh_rounded),
           ),
           const SizedBox(width: 4),
         ],
@@ -159,7 +160,7 @@ class _GamingVpnPageState extends State<GamingVpnPage> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(color: _purple.withValues(alpha: .18), borderRadius: BorderRadius.circular(14)),
-                        child: const Icon(Symbols.sports_esports_rounded, color: Color(0xFFC6A9FF), size: 25),
+                        child: const Icon(Icons.sports_esports_rounded, color: Color(0xFFC6A9FF), size: 25),
                       ),
                       const SizedBox(width: 12),
                       const Expanded(
@@ -172,7 +173,7 @@ class _GamingVpnPageState extends State<GamingVpnPage> {
                           ],
                         ),
                       ),
-                      Icon(Symbols.radar_rounded, color: _purple.withValues(alpha: .95), size: 25),
+                      Icon(Icons.radar_rounded, color: _purple.withValues(alpha: .95), size: 25),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -216,17 +217,17 @@ class _GamingVpnPageState extends State<GamingVpnPage> {
             const SizedBox(height: 18),
             Row(
               children: [
-                Expanded(child: _MetricCard(title: 'PING', value: _ping == null ? '—' : '$_ping ms', icon: Symbols.speed_rounded, color: _metricColor(_ping, 60, 100, 180))),
+                Expanded(child: _MetricCard(title: 'PING', value: _ping == null ? '—' : '$_ping ms', icon: Icons.speed_rounded, color: _metricColor(_ping, 60, 100, 180))),
                 const SizedBox(width: 10),
-                Expanded(child: _MetricCard(title: 'PACKET LOSS', value: _packetLoss == null ? '—' : '${_packetLoss!.toStringAsFixed(1)}%', icon: Symbols.package_2_rounded, color: _lossColor(_packetLoss))),
+                Expanded(child: _MetricCard(title: 'PACKET LOSS', value: _packetLoss == null ? '—' : '${_packetLoss!.toStringAsFixed(1)}%', icon: Icons.inventory_2_rounded, color: _lossColor(_packetLoss))),
               ],
             ),
             const SizedBox(height: 10),
             Row(
               children: [
-                Expanded(child: _MetricCard(title: 'JITTER', value: _jitter == null ? '—' : '$_jitter ms', icon: Symbols.waves_rounded, color: _metricColor(_jitter, 10, 20, 35))),
+                Expanded(child: _MetricCard(title: 'JITTER', value: _jitter == null ? '—' : '$_jitter ms', icon: Icons.waves_rounded, color: _metricColor(_jitter, 10, 20, 35))),
                 const SizedBox(width: 10),
-                Expanded(child: _MetricCard(title: 'CONNECTION', value: quality.label, icon: Symbols.network_check_rounded, color: color, compact: true)),
+                Expanded(child: _MetricCard(title: 'CONNECTION', value: quality.label, icon: Icons.network_check_rounded, color: color, compact: true)),
               ],
             ),
             const SizedBox(height: 18),
@@ -240,7 +241,7 @@ class _GamingVpnPageState extends State<GamingVpnPage> {
                   children: [
                     Row(
                       children: [
-                        Icon(Symbols.monitor_heart_rounded, color: scheme.primary),
+                        Icon(Icons.monitor_heart_rounded, color: scheme.primary),
                         const SizedBox(width: 9),
                         const Expanded(child: Text('HYPIXEL NETWORK TEST', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: .5))),
                         if (vpnConnected) const Text('LIVE', style: TextStyle(color: Color(0xFF22C55E), fontSize: 10, fontWeight: FontWeight.w800)),
@@ -259,7 +260,7 @@ class _GamingVpnPageState extends State<GamingVpnPage> {
                       width: double.infinity,
                       child: FilledButton.icon(
                         onPressed: vpnConnected && !_testing ? _sample : null,
-                        icon: const Icon(Symbols.bolt_rounded),
+                        icon: const Icon(Icons.bolt_rounded),
                         label: Text(_testing ? 'TESTING…' : 'TEST HYPIXEL ROUTE'),
                       ),
                     ),
