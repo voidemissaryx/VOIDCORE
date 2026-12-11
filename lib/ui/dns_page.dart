@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../models/settings.dart';
 import '../services/vpn_channel.dart';
+import '../services/voidcore_auth.dart';
 import '../state/app_state.dart';
 import 'dns_server_dialog.dart';
 import 'prefs.dart';
@@ -485,13 +486,13 @@ class _DnsPageState extends State<DnsPage> {
 
     if (_isLoading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('DNS Servers')),
+        appBar: widget.showAppBar ? AppBar(title: const Text('DNS Servers')) : null,
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('DNS Servers')),
+      appBar: widget.showAppBar ? AppBar(title: const Text('DNS Servers')) : null,
       floatingActionButton: FloatingActionButton(
         onPressed: _addCustomServer,
         child: const Icon(Symbols.add_rounded),
