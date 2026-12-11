@@ -115,6 +115,26 @@ Deno.serve(async (req: Request) => {
       };
     }) });
   }
+  if (body.action === "set-tag") {
+    if (!(await requirePermission("manage_accounts"))) return reply({ error: "Manage accounts permission required" }, 403);
+    if (!body.userId || body.userId === user.id) return reply({ error: "Choose another account" }, 400);
+    const { data: target, error: targetError } = await admin.auth.admin.getUserById(body.userId);
+    if (targetError || !target.user) return reply({ error: "Account not found" }, 404);
+    const { data: targetProfile } = await admin.from("profiles").select("role").eq("id", body.userId).maybeSingle();
+    if (body.userId === OWNER_USER_ID || targetProfile?.role === "admin") return reply({ error: "Administrator accounts are protected" }, 403);
+    const tagName = typeof body.tagName === "string" ? body.tagName.trim() : "";
+    const tagColor = typeof body.tagColor === "string" ? body.tagColor.toUpperCase() : "";
+    if (tagName.length > 32 || (tagName && !/^#[0-9A-F]{6}$/.test(tagColor))) return reply({ error: "Enter a tag name up to 32 characters and choose a valid color" }, 400);
+    const existingMetadata = target.user.app_metadata && typeof target.user.app_metadata === "object" ? target.user.app_metadata : {};
+    const existingSettings = existingMetadata.voidcore_admin && typeof existingMetadata.voidcore_admin === "object"
+      ? existingMetadata.voidcore_admin : {};
+    const tag = tagName ? { name: tagName, color: tagColor } : null;
+    const { error } = await admin.auth.admin.updateUserById(body.userId, {
+      app_metadata: { ...existingMetadata, voidcore_admin: { ...existingSettings, tag } },
+    });
+    if (error) return reply({ error: error.message }, 400);
+    return reply({ success: true, tag });
+  }
   if (body.action === "set-access") {
     if (!(await requirePermission("full_access"))) return reply({ error: "Full Access is required to manage administrator permissions" }, 403);
     if (!body.userId || body.userId === user.id) return reply({ error: "Choose another account" }, 400);
