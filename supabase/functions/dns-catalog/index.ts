@@ -50,7 +50,13 @@ Deno.serve(async (req: Request) => {
   const { data: { user }, error: authError } = await admin.auth.getUser(authorization.slice(7));
   if (authError || !user) return reply({ error: "Invalid session" }, 401);
   const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  if (user.id !== OWNER_USER_ID && profile?.role !== "admin") return reply({ error: "Administrator access required" }, 403);
+  const { data: accessRow } = await admin.from("admin_account_settings").select("permissions").eq("user_id", user.id).maybeSingle();
+  const access = user.id === OWNER_USER_ID || (!accessRow && profile?.role === "admin")
+    ? { full_access: true, manage_dns: true }
+    : (accessRow?.permissions && typeof accessRow.permissions === "object" ? accessRow.permissions as Record<string, boolean> : {});
+  if (access.full_access !== true && access.manage_dns !== true) {
+    return reply({ error: "manage dns permission required" }, 403);
+  }
 
   if (body.action === "admin-get") return reply({ providers });
   let next: Provider[];
