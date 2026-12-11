@@ -430,8 +430,8 @@ class _FullColorPickerState extends State<_FullColorPicker> {
                         painter: _SaturationValuePainter(_color.hue),
                         child: Stack(children: [
                           Positioned(
-                            left: (_color.saturation * (width - 20)).clamp(0.0, width - 20),
-                            top: ((1 - _color.value) * (height - 20)).clamp(0.0, height - 20),
+                            left: (_color.saturation * (width - 20)).clamp(0.0, width - 20).toDouble(),
+                            top: ((1 - _color.value) * (height - 20)).clamp(0.0, height - 20).toDouble(),
                             child: Container(
                               width: 20, height: 20,
                               decoration: BoxDecoration(
@@ -464,7 +464,7 @@ class _FullColorPickerState extends State<_FullColorPicker> {
                     child: Slider(
                       min: 0,
                       max: 360,
-                      value: _color.hue.clamp(0.0, 360.0),
+                      value: _color.hue.clamp(0.0, 360.0).toDouble(),
                       activeColor: _color.toColor(),
                       onChanged: (value) => setState(() => _color = _color.withHue(value)),
                     ),
@@ -508,8 +508,8 @@ class _FullColorPickerState extends State<_FullColorPicker> {
 
   void _pick(Offset point, Size size) {
     setState(() => _color = _color
-        .withSaturation((point.dx / size.width).clamp(0.0, 1.0))
-        .withValue((1 - point.dy / size.height).clamp(0.0, 1.0)));
+        .withSaturation((point.dx / size.width).clamp(0.0, 1.0).toDouble())
+        .withValue((1 - point.dy / size.height).clamp(0.0, 1.0).toDouble()));
   }
 }
 
