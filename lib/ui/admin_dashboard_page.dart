@@ -108,7 +108,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       );
     }
 
-    final safeIndex = _selectedIndex.clamp(0, sections.length - 1);
+    final safeIndex = _selectedIndex.clamp(0, sections.length - 1).toInt();
     return Scaffold(
       appBar: AppBar(
         title: const Text('VOIDCORE Admin'),
