@@ -45,10 +45,12 @@ Deno.serve(async (req: Request) => {
   if (authError || !user) return reply({ error: "Invalid session" }, 401);
 
   const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  const { data: accessRow } = await admin.from("admin_account_settings").select("permissions").eq("user_id", user.id).maybeSingle();
-  const access = user.id === OWNER_USER_ID || (!accessRow && profile?.role === "admin")
+  const { data: accountResult } = await admin.auth.admin.getUserById(user.id);
+  const storedSettings = accountResult.user?.app_metadata?.voidcore_admin;
+  const access = user.id === OWNER_USER_ID || (!storedSettings && profile?.role === "admin")
     ? { full_access: true, manage_appearance: true }
-    : (accessRow?.permissions && typeof accessRow.permissions === "object" ? accessRow.permissions as Record<string, boolean> : {});
+    : (storedSettings?.permissions && typeof storedSettings.permissions === "object"
+        ? storedSettings.permissions as Record<string, boolean> : {});
   if (access.full_access !== true && access.manage_appearance !== true) {
     return reply({ error: "manage appearance permission required" }, 403);
   }
