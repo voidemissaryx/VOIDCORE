@@ -16,7 +16,7 @@ Future<void> main() async {
   final state = AppState();
   await state.init();
   final packageInfo = await PackageInfo.fromPlatform();
-  await state.reportAppVersion('${packageInfo.version}+${packageInfo.buildNumber}');
+  await state.reportAppVersion(packageInfo.version);
   runApp(BpbApp(state: state));
 }
 
