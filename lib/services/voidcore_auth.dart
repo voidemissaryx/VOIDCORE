@@ -257,6 +257,21 @@ class VoidcoreAuthService {
         decoded.first is Map && decoded.first['role'] == 'admin';
   }
 
+  /// Reports this installation's app version to the signed-in account metadata.
+  Future<void> reportAppVersion(String version) async {
+    final token = await _getAccessToken();
+    if (token == null || !isConfigured) return;
+    try {
+      await http.post(
+        Uri.parse('$_base/functions/v1/admin-users'),
+        headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+        body: jsonEncode({'action': 'app-version', 'appVersion': version}),
+      ).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // Version reporting is best-effort and must not interrupt app startup.
+    }
+  }
+
   /// Sends the current authenticated account's real VPN tunnel state.
   /// Stale heartbeats expire server-side, so a force-closed app becomes offline.
   Future<void> updateVpnPresence(bool online) async {
