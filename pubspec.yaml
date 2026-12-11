@@ -13,7 +13,7 @@ dependencies:
   http: ^1.2.2
   http_parser: ^4.1.0
   material_symbols_icons: 4.2960.0
-  package_info_plus: ^9.0.0
+  package_info_plus: ^10.2.2
   mobile_scanner: ^7.4.2
   pointycastle: ^4.0.0
   qr_flutter: ^4.1.0
