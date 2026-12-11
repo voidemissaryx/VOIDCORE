@@ -11,6 +11,7 @@ import 'format.dart';
 import 'log_page.dart';
 import 'settings_page.dart';
 import 'ip_changer_page.dart';
+import 'gaming_vpn_page.dart';
 import 'smart_connection_card.dart';
 import 'theme.dart';
 import 'status_card.dart';
@@ -99,6 +100,18 @@ class _HomePageState extends State<HomePage> {
                   Navigator.pop(context);
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const IpChangerPage()),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Symbols.sports_esports_rounded),
+                title: const Text('Gaming VPN'),
+                subtitle: const Text('Hypixel ping, packet loss & jitter'),
+                trailing: const Icon(Symbols.chevron_right_rounded, size: 20),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const GamingVpnPage()),
                   );
                 },
               ),
