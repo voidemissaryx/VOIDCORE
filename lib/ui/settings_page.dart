@@ -48,7 +48,7 @@ class SettingsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text((state.appearanceFor('settings')['title'] ?? 'Settings').toString()),
+        title: const Text('Settings'),
         actions: [
           IconButton(
             tooltip: state.appearanceText('settings', 'resetSettings', 'Reset settings'),
@@ -646,7 +646,7 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
-          const SectionHeader('Appearance'),
+          const SectionHeader('Theme'),
           const SettingsCard(children: [_ThemeModeTile(), _ThemeColorTile()]),
 
           const SectionHeader('About'),
