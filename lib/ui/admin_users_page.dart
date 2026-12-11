@@ -147,6 +147,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     final email = (user['email'] ?? 'No email').toString();
     final verified = user['email_confirmed_at'] != null;
     final online = user['online'] == true;
+    final appVersion = (user['app_version'] ?? '—').toString().split('+').first.trim();
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(padding: const EdgeInsets.all(16), child: Column(
@@ -158,7 +159,6 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(username, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
-              final appVersion = (user['app_version'] ?? '—').toString().split('+').first.trim();
               Text(appVersion.isEmpty ? '—' : appVersion, style: theme.textTheme.bodySmall),
             ])),
             if (isAdmin) const Chip(label: Text('ADMIN'))
