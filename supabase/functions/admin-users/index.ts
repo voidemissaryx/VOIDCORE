@@ -121,8 +121,7 @@ Deno.serve(async (req: Request) => {
   }
   if (body.action === "set-access") {
     if (!(await requirePermission("full_access"))) return reply({ error: "Full Access is required to manage administrator permissions" }, 403);
-    if (!(await requirePermission("manage_accounts"))) return reply({ error: "Manage accounts permission required" }, 403);
-  if (!body.userId || body.userId === user.id) return reply({ error: "Choose another account" }, 400);
+    if (!body.userId || body.userId === user.id) return reply({ error: "Choose another account" }, 400);
     const { data: target, error: targetError } = await admin.auth.admin.getUserById(body.userId);
     if (targetError || !target.user) return reply({ error: "Account not found" }, 404);
     const { data: targetProfile } = await admin.from("profiles").select("role").eq("id", body.userId).maybeSingle();
