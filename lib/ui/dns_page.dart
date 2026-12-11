@@ -475,6 +475,24 @@ class _DnsPageState extends State<DnsPage> {
     _saveCustomServers();
   }
 
+  Future<void> _applyDns() async {
+    final state = AppScope.read(context);
+    _saveCustomServers();
+    if (!state.isConnected) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('DNS saved. It will be used the next time you connect VOIDCORE or V2RayNG.')));
+      return;
+    }
+    if (state.isBusy) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Applying DNS and restarting the active tunnel…')));
+    await state.reconnect();
+    if (!mounted) return;
+    if (state.isConnected) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('DNS applied to the active connection.')));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(state.error ?? state.v2rayError ?? 'Could not reapply DNS. Check the connection and try again.')));
+    }
+  }
+
   void _saveCustomServers() {
     final state = AppScope.read(context);
     final currentDnsSettings = state.profile.serverless.dnsSettings;
@@ -660,6 +678,17 @@ class _DnsPageState extends State<DnsPage> {
               ],
             ),
           ],
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: FilledButton.icon(
+              onPressed: AppScope.read(context).isBusy ? null : _applyDns,
+              icon: const Icon(Symbols.check_circle_rounded),
+              label: const Text('Apply DNS'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            ),
+          ),
+          const SizedBox(height: 24),
         ],
       ),
     );
