@@ -214,7 +214,7 @@ class _HomePageState extends State<HomePage> {
           IconButton(tooltip: state.appearanceText('navigation', 'settingsLabel', 'Settings'), icon: const Icon(Symbols.settings_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()))),
         ] : _section == _AppSection.v2rayNg ? [
           IconButton(tooltip: 'Connection history', icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
-        ],
+        ] : [],
       ),
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 320),
