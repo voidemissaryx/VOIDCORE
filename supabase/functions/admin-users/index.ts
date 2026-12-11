@@ -30,7 +30,7 @@ Deno.serve(async (req: Request) => {
   // Never authorize by username or editable user_metadata.
   const OWNER_USER_ID = "94b075d7-2d97-40d0-86d8-22a1b075d473";
   const isOwner = user.id === OWNER_USER_ID;
-  let body: { action?: string; userId?: string; username?: string; email?: string; password?: string; online?: boolean };
+  let body: { action?: string; userId?: string; username?: string; email?: string; password?: string; online?: boolean; appVersion?: string };
   try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
 
   // Any authenticated account may update only its own VPN presence.
@@ -38,6 +38,18 @@ Deno.serve(async (req: Request) => {
     const { error } = await admin.from("profiles")
       .update({ vpn_last_seen_at: body.online === true ? new Date().toISOString() : null })
       .eq("id", user.id);
+    if (error) return reply({ error: error.message }, 400);
+    return reply({ success: true });
+  }
+
+  // A signed-in user may report only their own installed app version.
+  if (body.action === "app-version") {
+    const appVersion = typeof body.appVersion === "string" ? body.appVersion.trim() : "";
+    if (!/^[0-9A-Za-z.+_-]{1,40}$/.test(appVersion)) return reply({ error: "Invalid app version" }, 400);
+    const { data: current } = await admin.auth.admin.getUserById(user.id);
+    const { error } = await admin.auth.admin.updateUserById(user.id, {
+      user_metadata: { ...(current.user?.user_metadata ?? {}), app_version: appVersion },
+    });
     if (error) return reply({ error: error.message }, 400);
     return reply({ success: true });
   }
@@ -66,6 +78,7 @@ Deno.serve(async (req: Request) => {
       id: u.id, email: u.email, username: byId.get(u.id)?.username ?? u.user_metadata?.username ?? "Unknown",
       role: u.id === "94b075d7-2d97-40d0-86d8-22a1b075d473" ? "admin" : (byId.get(u.id)?.role ?? "user"), created_at: u.created_at,
       email_confirmed_at: u.email_confirmed_at,
+      app_version: typeof u.user_metadata?.app_version === 'string' ? u.user_metadata.app_version : null,
       disabled: Boolean(byId.get(u.id)?.disabled_at) || Boolean(u.banned_until && new Date(u.banned_until) > new Date()),
       online: Boolean(byId.get(u.id)?.vpn_last_seen_at &&
         Date.parse(byId.get(u.id)!.vpn_last_seen_at) > Date.now() - 90_000),
