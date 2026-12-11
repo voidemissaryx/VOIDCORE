@@ -8,6 +8,7 @@ on:
       - "supabase/functions/admin-users/**"
       - "supabase/functions/admin-services/**"
       - "supabase/functions/admin-appearance/**"
+      - "supabase/functions/dns-catalog/**"
       - ".github/workflows/deploy-supabase.yml"
 
 permissions:
@@ -48,3 +49,8 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: supabase functions deploy admin-appearance --project-ref fbbnyljizuddnyfslerv --yes
+
+      - name: Deploy DNS catalog function
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy dns-catalog --project-ref fbbnyljizuddnyfslerv --yes
