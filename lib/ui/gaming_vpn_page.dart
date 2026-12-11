@@ -107,11 +107,12 @@ class _GamingVpnPageState extends State<GamingVpnPage> {
   }
 
   void _selectProtocol(String value, AppState state) {
+    final candidates = _profiles(state).where((c) => ChainInfo.of(c.link)?.uri.protocol == value).toList();
+    final current = state.gamingVpnConfig;
+    final selected = candidates.where((c) => c.id == current?.id).firstOrNull ?? candidates.firstOrNull;
+    if (selected != null) state.saveGamingVpnConfig(selected);
     setState(() {
       _protocol = value;
-      final candidates = _profiles(state).where((c) => ChainInfo.of(c.link)?.uri.protocol == value);
-      final current = state.gamingVpnConfig;
-      final selected = candidates.where((c) => c.id == current?.id).firstOrNull ?? candidates.firstOrNull;
       if (selected != null) _syncFields(selected);
       _error = null;
     });
