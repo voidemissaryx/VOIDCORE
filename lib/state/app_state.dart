@@ -1306,6 +1306,10 @@ class AppState extends ChangeNotifier {
   Future<void> reconnect() async {
     final v2rayId = activeV2rayId;
     if (v2rayId != null) {
+      if (gamingVpnConfig?.id == v2rayId) {
+        await connectGamingVpn();
+        return;
+      }
       final saved = v2rayConfigs.where((c) => c.id == v2rayId).firstOrNull;
       if (saved != null) {
         await connectV2ray(saved);
