@@ -493,6 +493,37 @@ class _DnsPageState extends State<DnsPage> {
     }
   }
 
+  Future<void> _clearDns() async {
+    final state = AppScope.read(context);
+    if (state.isBusy) return;
+
+    setState(() => _selectedServers.clear());
+    _saveCustomServers();
+
+    if (!state.isConnected) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Custom DNS cleared. Default DNS will be used on the next connection.')),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Clearing custom DNS and restarting the active tunnel…')),
+    );
+    await state.reconnect();
+    if (!mounted) return;
+    if (state.isConnected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Custom DNS cleared. The active tunnel is using its default DNS.')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(state.error ?? state.v2rayError ?? 'Could not restore default DNS. Check the connection and try again.')),
+      );
+    }
+  }
+
   void _saveCustomServers() {
     final state = AppScope.read(context);
     final currentDnsSettings = state.profile.serverless.dnsSettings;
@@ -681,11 +712,23 @@ class _DnsPageState extends State<DnsPage> {
           const SizedBox(height: 20),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: FilledButton.icon(
-              onPressed: AppScope.read(context).isBusy ? null : _applyDns,
-              icon: const Icon(Symbols.check_circle_rounded),
-              label: const Text('Apply DNS'),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                FilledButton.icon(
+                  onPressed: AppScope.read(context).isBusy ? null : _applyDns,
+                  icon: const Icon(Symbols.check_circle_rounded),
+                  label: const Text('Apply DNS'),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: AppScope.read(context).isBusy ? null : _clearDns,
+                  icon: const Icon(Symbols.clear_all_rounded),
+                  label: const Text('Clear DNS'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 24),
