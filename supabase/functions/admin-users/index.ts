@@ -44,10 +44,6 @@ Deno.serve(async (req: Request) => {
       tag: stored.tag && typeof stored.tag === "object" ? stored.tag : null,
       permissions: stored.permissions && typeof stored.permissions === "object" ? stored.permissions as Record<string, boolean> : {},
     };
-    if (role === "admin") return {
-      tag: null,
-      permissions: { full_access: true, show_admin_panel: true, manage_accounts: true, manage_services: true, manage_dns: true, manage_appearance: true },
-    };
     return { tag: null, permissions: {} };
   };
   const getAccess = async (id: string, role?: string) =>
