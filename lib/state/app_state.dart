@@ -152,6 +152,11 @@ class AppState extends ChangeNotifier {
   /// App theme colour and light/dark mode. Separate notifiers so only the theme rebuilds.
   final themeColor = ValueNotifier(ThemeColor.purple);
   final themeMode = ValueNotifier(ThemeMode.system);
+  /// Legacy no-op compatibility surface. Admin Appearance customization is disabled.
+  Map<String, dynamic> sharedAppearance = const {};
+
+  Map<String, dynamic> appearanceFor(String section) => const {};
+
   /// Legacy text hook retained for call-site compatibility; remote Appearance overrides are disabled.
   String appearanceText(String section, String key, String fallback) => fallback;
 
