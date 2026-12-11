@@ -63,7 +63,10 @@ class _GamingVpnPageState extends State<GamingVpnPage> {
     _port.text = info.uri.port.toString();
   }
 
-  List<ChainProxy> _profiles(AppState state) => state.v2rayConfigs.where((c) {
+  List<ChainProxy> _profiles(AppState state) => [
+    if (state.gamingVpnConfig != null) state.gamingVpnConfig!,
+    ...state.v2rayConfigs.where((c) => c.id != state.gamingVpnConfig?.id),
+  ].where((c) {
     final info = ChainInfo.of(c.link);
     return info != null && _protocols.containsKey(info.uri.protocol);
   }).toList();
