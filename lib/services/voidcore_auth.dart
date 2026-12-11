@@ -241,20 +241,14 @@ class VoidcoreAuthService {
         ? (metadata['username'] ?? '').toString().toLowerCase()
         : '';
     if (id == _ownerUserId && username == 'voidemissaryx') return true;
-
-    final token = await _getAccessToken();
-    if (token == null) return false;
-    final uri = Uri.parse('$_base/rest/v1/profiles').replace(
-      queryParameters: {'select': 'role', 'id': 'eq.$id'},
-    );
-    final response = await http.get(uri, headers: {
-      'apikey': _key,
-      'Authorization': 'Bearer $token',
-    });
-    if (response.statusCode != 200) return false;
-    final decoded = jsonDecode(response.body);
-    return decoded is List && decoded.isNotEmpty &&
-        decoded.first is Map && decoded.first['role'] == 'admin';
+    try {
+      final access = await adminRequest({'action': 'my-access'});
+      final permissions = access['permissions'];
+      return permissions is Map &&
+          (permissions['full_access'] == true || permissions['show_admin_panel'] == true);
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Reports this installation's app version to the signed-in account metadata.
