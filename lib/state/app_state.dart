@@ -527,6 +527,8 @@ class AppState extends ChangeNotifier {
 
   // region init
 
+  Future<void> reportAppVersion(String version) => _auth.reportAppVersion(version);
+
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
     sharedAppearance = _decodeMap(_prefs.getString('voidcore.sharedAppearance'));
