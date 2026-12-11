@@ -82,10 +82,6 @@ Deno.serve(async (req: Request) => {
     return reply({ count: data?.length ?? 0 });
   }
 
-  const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  if (!isOwner && profile?.role !== "admin") {
-    return reply({ error: "Administrator access required" }, 403);
-  }
   if (body.action === "list") {
     if (!(await requirePermission("manage_accounts"))) return reply({ error: "Manage accounts permission required" }, 403);
     const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 500 });
