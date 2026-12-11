@@ -153,6 +153,7 @@ Deno.serve(async (req: Request) => {
     if (error) return reply({ error: error.message }, 400);
     return reply({ success: true, tag: tagName ? { name: tagName, color: tagColor } : null, permissions });
   }
+  if (!(await requirePermission("manage_accounts"))) return reply({ error: "Manage accounts permission required" }, 403);
   if (!body.userId || body.userId === user.id) return reply({ error: "Choose another account" }, 400);
   const { data: target, error: targetError } = await admin.auth.admin.getUserById(body.userId);
   if (targetError || !target.user) return reply({ error: "Account not found" }, 404);
