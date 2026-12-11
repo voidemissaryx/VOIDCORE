@@ -41,8 +41,12 @@ Deno.serve(async (req: Request) => {
   if (body.action !== "update") return reply({ error: "Unknown action" }, 400);
 
   const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  if (user.id !== OWNER_USER_ID && profile?.role !== "admin") {
-    return reply({ error: "Administrator access required" }, 403);
+  const { data: accessRow } = await admin.from("admin_account_settings").select("permissions").eq("user_id", user.id).maybeSingle();
+  const access = user.id === OWNER_USER_ID || (!accessRow && profile?.role === "admin")
+    ? { full_access: true, manage_services: true }
+    : (accessRow?.permissions && typeof accessRow.permissions === "object" ? accessRow.permissions as Record<string, boolean> : {});
+  if (access.full_access !== true && access.manage_services !== true) {
+    return reply({ error: "manage services permission required" }, 403);
   }
   if (typeof body.enabled !== "boolean" || typeof body.maintenance !== "boolean" || typeof body.force_update_enabled !== "boolean") {
     return reply({ error: "Invalid service settings" }, 400);
