@@ -15,7 +15,8 @@ import 'theme.dart';
 
 /// DNS mode page: select and manage DNS servers by type (UDP, TCP, DoH, DoQ).
 class DnsPage extends StatefulWidget {
-  const DnsPage({super.key});
+  final bool showAppBar;
+  const DnsPage({super.key, this.showAppBar = true});
 
   @override
   State<DnsPage> createState() => _DnsPageState();
@@ -85,10 +86,27 @@ class _DnsPageState extends State<DnsPage> {
   Future<void> _loadDnsServers() async {
     try {
       final jsonString = await rootBundle.loadString('assets/dns/servers.json');
-      final data = (jsonDecode(jsonString) as List)
-          .cast<Map<String, dynamic>>();
+      var data = <Map<String, dynamic>>[];
+      try {
+        data = await VoidcoreAuthService().publicDnsCatalogRequest();
+      } catch (_) {
+        // Keep the bundled catalog available if the remote catalog is offline.
+      }
+      if (data.isEmpty) {
+        data = (jsonDecode(jsonString) as List).cast<Map<String, dynamic>>();
+      }
+      data = data.map((server) => {
+        ...server,
+        'desc': server['description'] ?? server['desc'] ?? '',
+      }).toList();
       setState(() {
         _dnsServers = data;
+        if (!_dnsServers.any((server) => server[_selectedType] == true)) {
+          _selectedType = ['udp', 'tcp', 'doh', 'doq'].firstWhere(
+            (type) => _dnsServers.any((server) => server[type] == true),
+            orElse: () => _selectedType,
+          );
+        }
         _isLoading = false;
         _restoreSavedSelections();
       });
