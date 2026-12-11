@@ -152,44 +152,8 @@ class AppState extends ChangeNotifier {
   /// App theme colour and light/dark mode. Separate notifiers so only the theme rebuilds.
   final themeColor = ValueNotifier(ThemeColor.purple);
   final themeMode = ValueNotifier(ThemeMode.system);
-  final appearanceRevision = ValueNotifier<int>(0);
-  Map<String, dynamic> sharedAppearance = {};
-  Timer? _appearanceTimer;
-
-  Map<String, dynamic> appearanceFor(String section) =>
-      Map<String, dynamic>.from(sharedAppearance[section] as Map? ?? const {});
-
-  String appearanceText(String section, String key, String fallback) {
-    final texts = appearanceFor(section)['texts'];
-    if (texts is Map && texts[key] is String && (texts[key] as String).isNotEmpty) return texts[key] as String;
-    return fallback;
-  }
-
-  Color get globalAppearanceAccent {
-    final raw = (appearanceFor('home')['accent'] ?? '#9B72F2').toString().replaceFirst('#', '');
-    final parsed = int.tryParse(raw, radix: 16);
-    return Color(parsed == null ? 0xFF9B72F2 : (raw.length == 6 ? 0xFF000000 | parsed : parsed));
-  }
-
-  double get globalAppearanceScale {
-    final value = appearanceFor('home')['scale'];
-    return ((value is num ? value.toDouble() : 100.0) / 100).clamp(0.8, 1.2).toDouble();
-  }
-
-  Future<void> refreshSharedAppearance() async {
-    try {
-      final result = await _auth.publicAppearanceRequest();
-      final config = result['config'];
-      if (config is Map) {
-        sharedAppearance = Map<String, dynamic>.from(config);
-        await _prefs.setString('voidcore.sharedAppearance', jsonEncode(sharedAppearance));
-        appearanceRevision.value++;
-        notifyListeners();
-      }
-    } catch (_) {
-      // Preserve the last server-confirmed configuration while offline.
-    }
-  }
+  /// Legacy text hook retained for call-site compatibility; remote Appearance overrides are disabled.
+  String appearanceText(String section, String key, String fallback) => fallback;
 
   VpnStatus status = VpnStatus.disconnected;
   String? error;
@@ -595,8 +559,6 @@ class AppState extends ChangeNotifier {
     unawaited(_migrateLocalCloudflareCredential());
 
     _applyDeviceSideEffects();
-    unawaited(refreshSharedAppearance());
-    _appearanceTimer = Timer.periodic(const Duration(seconds: 45), (_) => refreshSharedAppearance());
 
     _stateSub = VpnChannel.states.listen(_onVpnState);
     CloudflareClient.tunnelPort = () => isConnected ? LocalProxy.port : null;
@@ -637,8 +599,6 @@ class AppState extends ChangeNotifier {
     _lanTimer?.cancel();
     _servicePolicyTimer?.cancel();
     _presenceTimer?.cancel();
-    _appearanceTimer?.cancel();
-    appearanceRevision.dispose();
     super.dispose();
   }
 
