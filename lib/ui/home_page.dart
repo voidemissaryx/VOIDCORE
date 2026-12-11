@@ -11,6 +11,7 @@ import 'format.dart';
 import 'log_page.dart';
 import 'settings_page.dart';
 import 'ip_changer_page.dart';
+import 'dns_page.dart';
 import 'smart_connection_card.dart';
 import 'theme.dart';
 import 'status_card.dart';
@@ -22,7 +23,7 @@ import 'admin_dashboard_page.dart';
 import 'connected_users_card.dart';
 import '../services/voidcore_auth.dart';
 
-enum _AppSection { voidCore, v2rayNg }
+enum _AppSection { voidCore, v2rayNg, dnsChanger }
 enum _DrawerTool { ipChanger }
 
 class HomePage extends StatefulWidget {
@@ -92,6 +93,13 @@ class _HomePageState extends State<HomePage> {
                 icon: Symbols.hub_rounded,
                 selected: _section == _AppSection.v2rayNg,
                 onTap: () { setState(() => _section = _AppSection.v2rayNg); Navigator.pop(context); },
+              ),
+              _WorkspaceButton(
+                title: 'DNS Changer',
+                subtitle: 'Choose public or custom DNS servers',
+                icon: Symbols.dns_rounded,
+                selected: _section == _AppSection.dnsChanger,
+                onTap: () { setState(() => _section = _AppSection.dnsChanger); Navigator.pop(context); },
               ),
               ListTile(
                 selected: _selectedDrawerTool == _DrawerTool.ipChanger,
@@ -185,10 +193,10 @@ class _HomePageState extends State<HomePage> {
           icon: const Icon(Symbols.menu_rounded),
           onPressed: () => Scaffold.of(context).openDrawer(),
         )),
-        centerTitle: _section == _AppSection.v2rayNg,
+        centerTitle: _section != _AppSection.voidCore,
         title: _section == _AppSection.voidCore
           ? const Text('VOIDCORE', maxLines: 1, overflow: TextOverflow.ellipsis)
-          : const Text('V2RayNG', maxLines: 1, overflow: TextOverflow.ellipsis),
+          : Text(_section == _AppSection.v2rayNg ? 'V2RayNG' : 'DNS Changer', maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: _section == _AppSection.voidCore ? [
           ChipMenu(values: AppMode.values, selected: state.device.appMode, label: (v) => v == AppMode.proxy ? 'Proxy mode' : 'VPN mode', onSelected: state.setAppMode, enabled: !state.isBusy),
           const SizedBox(width: 4),
@@ -204,7 +212,7 @@ class _HomePageState extends State<HomePage> {
             );
           }),
           IconButton(tooltip: state.appearanceText('navigation', 'settingsLabel', 'Settings'), icon: const Icon(Symbols.settings_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()))),
-        ] : [
+        ] : _section == _AppSection.v2rayNg ? [
           IconButton(tooltip: 'Connection history', icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
         ],
       ),
@@ -225,7 +233,9 @@ class _HomePageState extends State<HomePage> {
         ),
         child: _section == _AppSection.v2rayNg
             ? const V2rayNgPage(key: ValueKey('workspace-v2ray'))
-            : SafeArea(
+            : _section == _AppSection.dnsChanger
+                ? const DnsPage(key: ValueKey('workspace-dns'), showAppBar: false)
+                : SafeArea(
                 key: const ValueKey('workspace-voidcore'),
                 bottom: false,
                 child: SingleChildScrollView(
