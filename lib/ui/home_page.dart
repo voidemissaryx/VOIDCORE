@@ -11,7 +11,6 @@ import 'format.dart';
 import 'log_page.dart';
 import 'settings_page.dart';
 import 'ip_changer_page.dart';
-import 'gaming_vpn_page.dart';
 import 'smart_connection_card.dart';
 import 'theme.dart';
 import 'status_card.dart';
@@ -24,7 +23,7 @@ import 'connected_users_card.dart';
 import '../services/voidcore_auth.dart';
 
 enum _AppSection { voidCore, v2rayNg }
-enum _DrawerTool { gamingVpn, ipChanger }
+enum _DrawerTool { ipChanger }
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -93,25 +92,6 @@ class _HomePageState extends State<HomePage> {
                 icon: Symbols.hub_rounded,
                 selected: _section == _AppSection.v2rayNg,
                 onTap: () { setState(() => _section = _AppSection.v2rayNg); Navigator.pop(context); },
-              ),
-              ListTile(
-                selected: _selectedDrawerTool == _DrawerTool.gamingVpn,
-                selectedTileColor: scheme.primary.withValues(alpha: .14),
-                selectedColor: scheme.primary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                leading: Icon(Symbols.sports_esports_rounded,
-                    color: _selectedDrawerTool == _DrawerTool.gamingVpn ? scheme.primary : null),
-                title: const Text('Gaming VPN'),
-                subtitle: const Text('Live ping, packet loss & jitter'),
-                trailing: Icon(Symbols.chevron_right_rounded, size: 20,
-                    color: _selectedDrawerTool == _DrawerTool.gamingVpn ? scheme.primary : null),
-                onTap: () {
-                  setState(() => _selectedDrawerTool = _DrawerTool.gamingVpn);
-                  Navigator.pop(context);
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const GamingVpnPage()),
-                  );
-                },
               ),
               ListTile(
                 selected: _selectedDrawerTool == _DrawerTool.ipChanger,
