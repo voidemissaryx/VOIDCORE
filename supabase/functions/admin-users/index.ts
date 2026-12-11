@@ -30,8 +30,28 @@ Deno.serve(async (req: Request) => {
   // Never authorize by username or editable user_metadata.
   const OWNER_USER_ID = "94b075d7-2d97-40d0-86d8-22a1b075d473";
   const isOwner = user.id === OWNER_USER_ID;
-  let body: { action?: string; userId?: string; username?: string; email?: string; password?: string; online?: boolean; appVersion?: string };
+  let body: { action?: string; userId?: string; username?: string; email?: string; password?: string; online?: boolean; appVersion?: string; tagName?: string | null; tagColor?: string | null; permissions?: Record<string, boolean> };
   try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
+
+  const getAccess = async (id: string, role?: string) => {
+    if (id === OWNER_USER_ID) return { full_access: true, show_admin_panel: true, manage_accounts: true, manage_services: true, manage_dns: true, manage_appearance: true };
+    const { data } = await admin.from("admin_account_settings").select("permissions").eq("user_id", id).maybeSingle();
+    if (data?.permissions && typeof data.permissions === "object") return data.permissions as Record<string, boolean>;
+    if (role === "admin") return { full_access: true, show_admin_panel: true, manage_accounts: true, manage_services: true, manage_dns: true, manage_appearance: true };
+    return {};
+  };
+  const requirePermission = async (permission: string) => {
+    const { data: ownProfile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    const access = await getAccess(user.id, ownProfile?.role);
+    return access.full_access === true || access[permission] === true;
+  };
+
+  if (body.action === "my-access") {
+    const { data: ownProfile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    const permissions = await getAccess(user.id, ownProfile?.role);
+    const { data: ownSettings } = await admin.from("admin_account_settings").select("tag_name,tag_color").eq("user_id", user.id).maybeSingle();
+    return reply({ permissions, tag: ownSettings ? { name: ownSettings.tag_name, color: ownSettings.tag_color } : null });
+  }
 
   // Any authenticated account may update only its own VPN presence.
   if (body.action === "presence") {
@@ -67,22 +87,67 @@ Deno.serve(async (req: Request) => {
     return reply({ error: "Administrator access required" }, 403);
   }
   if (body.action === "list") {
+    if (!(await requirePermission("manage_accounts"))) return reply({ error: "Manage accounts permission required" }, 403);
     const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 500 });
     if (error) return reply({ error: error.message }, 400);
     const ids = data.users.map((u) => u.id);
     const { data: profiles, error: profileError } = await admin.from("profiles")
       .select("id,username,role,disabled_at,created_at,vpn_last_seen_at").in("id", ids);
     if (profileError) return reply({ error: profileError.message }, 400);
+    const { data: settings, error: settingsError } = await admin.from("admin_account_settings")
+      .select("user_id,tag_name,tag_color").in("user_id", ids);
+    if (settingsError) return reply({ error: settingsError.message }, 400);
     const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
-    return reply({ users: data.users.map((u) => ({
-      id: u.id, email: u.email, username: byId.get(u.id)?.username ?? u.user_metadata?.username ?? "Unknown",
-      role: u.id === "94b075d7-2d97-40d0-86d8-22a1b075d473" ? "admin" : (byId.get(u.id)?.role ?? "user"), created_at: u.created_at,
-      email_confirmed_at: u.email_confirmed_at,
-      app_version: typeof u.user_metadata?.app_version === 'string' ? u.user_metadata.app_version : null,
-      disabled: Boolean(byId.get(u.id)?.disabled_at) || Boolean(u.banned_until && new Date(u.banned_until) > new Date()),
-      online: Boolean(byId.get(u.id)?.vpn_last_seen_at &&
-        Date.parse(byId.get(u.id)!.vpn_last_seen_at) > Date.now() - 90_000),
-    })) });
+    const settingsById = new Map((settings ?? []).map((item) => [item.user_id, item]));
+    return reply({ users: data.users.map((u) => {
+      const tag = settingsById.get(u.id);
+      return {
+        id: u.id, email: u.email, username: byId.get(u.id)?.username ?? u.user_metadata?.username ?? "Unknown",
+        role: u.id === OWNER_USER_ID ? "admin" : (byId.get(u.id)?.role ?? "user"), created_at: u.created_at,
+        email_confirmed_at: u.email_confirmed_at,
+        app_version: typeof u.user_metadata?.app_version === 'string' ? u.user_metadata.app_version : null,
+        disabled: Boolean(byId.get(u.id)?.disabled_at) || Boolean(u.banned_until && new Date(u.banned_until) > new Date()),
+        online: Boolean(byId.get(u.id)?.vpn_last_seen_at &&
+          Date.parse(byId.get(u.id)!.vpn_last_seen_at) > Date.now() - 90_000),
+        tag: tag?.tag_name && tag?.tag_color ? { name: tag.tag_name, color: tag.tag_color } : null,
+      };
+    }) });
+  }
+  if (body.action === "set-access") {
+    if (!(await requirePermission("full_access"))) return reply({ error: "Full Access is required to manage administrator permissions" }, 403);
+    if (!(await requirePermission("manage_accounts"))) return reply({ error: "Manage accounts permission required" }, 403);
+  if (!body.userId || body.userId === user.id) return reply({ error: "Choose another account" }, 400);
+    const { data: target, error: targetError } = await admin.auth.admin.getUserById(body.userId);
+    if (targetError || !target.user) return reply({ error: "Account not found" }, 404);
+    const { data: targetProfile } = await admin.from("profiles").select("role").eq("id", body.userId).maybeSingle();
+    if (body.userId === OWNER_USER_ID || targetProfile?.role === "admin") return reply({ error: "Administrator accounts are protected" }, 403);
+    const tagName = typeof body.tagName === "string" ? body.tagName.trim() : "";
+    const tagColor = typeof body.tagColor === "string" ? body.tagColor.toUpperCase() : "";
+    if (tagName.length > 32 || (tagName && !/^#[0-9A-F]{6}$/.test(tagColor))) return reply({ error: "Enter a tag name up to 32 characters and choose a valid color" }, 400);
+    const allowed = ["show_admin_panel", "manage_accounts", "manage_services", "manage_dns", "manage_appearance"];
+    const incoming = body.permissions && typeof body.permissions === "object" ? body.permissions : {};
+    const permissions: Record<string, boolean> = {};
+    for (const key of allowed) permissions[key] = incoming[key] === true;
+    const full = incoming.full_access === true;
+    if (full) {
+      permissions.full_access = true;
+      for (const key of allowed) permissions[key] = true;
+    } else {
+      permissions.full_access = false;
+    }
+    if (Object.values(permissions).some(Boolean) && permissions.show_admin_panel !== true) {
+      return reply({ error: "Show admin panel must be enabled when granting admin permissions" }, 400);
+    }
+    const { error } = await admin.from("admin_account_settings").upsert({
+      user_id: body.userId,
+      tag_name: tagName || null,
+      tag_color: tagName ? tagColor : null,
+      permissions,
+      updated_at: new Date().toISOString(),
+      updated_by: user.id,
+    });
+    if (error) return reply({ error: error.message }, 400);
+    return reply({ success: true, tag: tagName ? { name: tagName, color: tagColor } : null, permissions });
   }
   if (!body.userId || body.userId === user.id) return reply({ error: "Choose another account" }, 400);
   const { data: target, error: targetError } = await admin.auth.admin.getUserById(body.userId);
