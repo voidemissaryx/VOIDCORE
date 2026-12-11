@@ -158,7 +158,8 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(username, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
-              Text((user['app_version'] ?? '—').toString(), style: theme.textTheme.bodySmall),
+              final appVersion = (user['app_version'] ?? '—').toString().split('+').first.trim();
+              Text(appVersion.isEmpty ? '—' : appVersion, style: theme.textTheme.bodySmall),
             ])),
             if (isAdmin) const Chip(label: Text('ADMIN'))
             else Chip(label: Text(disabled ? 'DISABLED' : 'ACTIVE')),
