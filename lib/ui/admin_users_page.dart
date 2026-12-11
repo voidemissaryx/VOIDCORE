@@ -14,6 +14,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   final _auth = VoidcoreAuthService();
   List<Map<String, dynamic>> _users = [];
   bool _loading = true;
+  bool _canGrantPermissions = false;
   String? _error;
   Timer? _presenceRefresh;
 
@@ -33,6 +34,10 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   Future<void> _load({bool silent = false}) async {
     if (!silent) setState(() { _loading = true; _error = null; });
     try {
+      final accessResult = await _auth.adminRequest({'action': 'my-access'});
+      final ownPermissions = accessResult['permissions'];
+      _canGrantPermissions = ownPermissions is Map &&
+          (ownPermissions['full_access'] == true);
       final data = await _auth.adminRequest({'action': 'list'});
       final items = (data['users'] as List? ?? [])
           .whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList();
@@ -137,40 +142,47 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                     ),
                   ),
                   const SizedBox(height: 22),
-                  Text('ADMIN PERMISSIONS', style: Theme.of(dialogContext).textTheme.labelLarge?.copyWith(letterSpacing: 1)),
-                  const SizedBox(height: 8),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Full Access'),
-                    subtitle: const Text('Grant every available admin permission.'),
-                    value: fullAccess,
-                    onChanged: (value) => refresh(() {
-                      fullAccess = value;
-                      for (final key in permissionKeys) { permissions[key] = value; }
-                    }),
-                  ),
-                  const Divider(),
-                  for (final item in const [
-                    ('show_admin_panel', 'Show admin panel', 'Allow access to the admin dashboard.'),
-                    ('manage_accounts', 'Manage accounts', 'View and manage user accounts.'),
-                    ('manage_services', 'Manage services', 'Change VPN service settings.'),
-                    ('manage_dns', 'Manage DNS', 'Manage the shared DNS catalog.'),
-                    ('manage_appearance', 'Manage appearance', 'Change shared app appearance settings.'),
-                  ])
+                  if (_canGrantPermissions) ...[
+                    Text('ADMIN PERMISSIONS', style: Theme.of(dialogContext).textTheme.labelLarge?.copyWith(letterSpacing: 1)),
+                    const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(item.$2),
-                      subtitle: Text(item.$3),
-                      value: permissions[item.$1] ?? false,
-                      onChanged: fullAccess ? null : (value) => refresh(() {
-                        permissions[item.$1] = value;
-                        if (item.$1 == 'show_admin_panel' && !value) {
-                          for (final key in permissionKeys) { permissions[key] = false; }
-                        } else if (value && item.$1 != 'show_admin_panel') {
-                          permissions['show_admin_panel'] = true;
-                        }
+                      title: const Text('Full Access'),
+                      subtitle: const Text('Grant every available admin permission.'),
+                      value: fullAccess,
+                      onChanged: (value) => refresh(() {
+                        fullAccess = value;
+                        for (final key in permissionKeys) { permissions[key] = value; }
                       }),
                     ),
+                    const Divider(),
+                    for (final item in const [
+                      ('show_admin_panel', 'Show admin panel', 'Allow access to the admin dashboard.'),
+                      ('manage_accounts', 'Manage accounts', 'View and manage user accounts.'),
+                      ('manage_services', 'Manage services', 'Change VPN service settings.'),
+                      ('manage_dns', 'Manage DNS', 'Manage the shared DNS catalog.'),
+                      ('manage_appearance', 'Manage appearance', 'Change shared app appearance settings.'),
+                    ])
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(item.$2),
+                        subtitle: Text(item.$3),
+                        value: permissions[item.$1] ?? false,
+                        onChanged: fullAccess ? null : (value) => refresh(() {
+                          permissions[item.$1] = value;
+                          if (item.$1 == 'show_admin_panel' && !value) {
+                            for (final key in permissionKeys) { permissions[key] = false; }
+                          } else if (value && item.$1 != 'show_admin_panel') {
+                            permissions['show_admin_panel'] = true;
+                          }
+                        }),
+                      ),
+                  ] else ...[
+                    const SizedBox(height: 18),
+                    Text('ADMIN PERMISSIONS', style: Theme.of(dialogContext).textTheme.labelLarge?.copyWith(letterSpacing: 1)),
+                    const SizedBox(height: 8),
+                    const Text('Only a Full Access administrator can change permissions. You can still update this account tag.'),
+                  ],
                 ],
               ),
             ),
@@ -192,11 +204,11 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     if (result == true) {
       try {
         await _auth.adminRequest({
-          'action': 'set-access',
+          'action': _canGrantPermissions ? 'set-access' : 'set-tag',
           'userId': user['id'],
           'tagName': tagName.text.trim().isEmpty ? null : tagName.text.trim(),
           'tagColor': tagName.text.trim().isEmpty ? null : _colorHex(selectedColor),
-          'permissions': {'full_access': fullAccess, ...permissions},
+          if (_canGrantPermissions) 'permissions': {'full_access': fullAccess, ...permissions},
         });
         await _load();
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
