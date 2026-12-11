@@ -24,6 +24,7 @@ import 'connected_users_card.dart';
 import '../services/voidcore_auth.dart';
 
 enum _AppSection { voidCore, v2rayNg }
+enum _DrawerTool { gamingVpn, ipChanger }
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -35,6 +36,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   // VOIDCORE is intentionally the default section on every app launch.
   _AppSection _section = _AppSection.voidCore;
+  _DrawerTool? _selectedDrawerTool;
   late Future<bool> _adminStatus;
 
   @override
@@ -93,25 +95,38 @@ class _HomePageState extends State<HomePage> {
                 onTap: () { setState(() => _section = _AppSection.v2rayNg); Navigator.pop(context); },
               ),
               ListTile(
-                leading: const Icon(Symbols.swap_horiz_rounded),
-                title: const Text('IP Changer'),
-                subtitle: const Text('View and refresh your public IP'),
+                selected: _selectedDrawerTool == _DrawerTool.gamingVpn,
+                selectedTileColor: scheme.primary.withValues(alpha: .14),
+                selectedColor: scheme.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                leading: Icon(Symbols.sports_esports_rounded,
+                    color: _selectedDrawerTool == _DrawerTool.gamingVpn ? scheme.primary : null),
+                title: const Text('Gaming VPN'),
+                subtitle: const Text('Live ping, packet loss & jitter'),
+                trailing: Icon(Symbols.chevron_right_rounded, size: 20,
+                    color: _selectedDrawerTool == _DrawerTool.gamingVpn ? scheme.primary : null),
                 onTap: () {
+                  setState(() => _selectedDrawerTool = _DrawerTool.gamingVpn);
                   Navigator.pop(context);
                   Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const IpChangerPage()),
+                    MaterialPageRoute(builder: (_) => const GamingVpnPage()),
                   );
                 },
               ),
               ListTile(
-                leading: const Icon(Symbols.sports_esports_rounded),
-                title: const Text('Gaming VPN'),
-                subtitle: const Text('Hypixel ping, packet loss & jitter'),
-                trailing: const Icon(Symbols.chevron_right_rounded, size: 20),
+                selected: _selectedDrawerTool == _DrawerTool.ipChanger,
+                selectedTileColor: scheme.primary.withValues(alpha: .14),
+                selectedColor: scheme.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                leading: Icon(Symbols.swap_horiz_rounded,
+                    color: _selectedDrawerTool == _DrawerTool.ipChanger ? scheme.primary : null),
+                title: const Text('IP Changer'),
+                subtitle: const Text('View and refresh your public IP'),
                 onTap: () {
+                  setState(() => _selectedDrawerTool = _DrawerTool.ipChanger);
                   Navigator.pop(context);
                   Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const GamingVpnPage()),
+                    MaterialPageRoute(builder: (_) => const IpChangerPage()),
                   );
                 },
               ),
