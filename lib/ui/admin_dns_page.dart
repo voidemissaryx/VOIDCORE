@@ -184,11 +184,19 @@ class _DnsProviderEditorState extends State<_DnsProviderEditor> {
   late final TextEditingController _secondary;
   late final TextEditingController _host;
   String? _error;
+  late bool _udp;
+  late bool _tcp;
+  late bool _doh;
+  late bool _doq;
 
   @override
   void initState() {
     super.initState();
     final provider = widget.provider;
+    _udp = provider?['udp'] != false;
+    _tcp = provider?['tcp'] != false;
+    _doh = provider?['doh'] == true;
+    _doq = provider?['doq'] == true;
     final ips = (provider?['ips'] as List? ?? const []).map((e) => e.toString()).toList();
     _name = TextEditingController(text: (provider?['name'] ?? '').toString());
     _description = TextEditingController(text: (provider?['description'] ?? '').toString());
@@ -221,8 +229,74 @@ class _DnsProviderEditorState extends State<_DnsProviderEditor> {
       setState(() => _error = 'Enter valid Primary and Secondary IP addresses.');
       return;
     }
-    if (host.isNotEmpty && !RegExp(r'^[a-zA-Z0-9.-]+$').hasMatch(host)) {
+    if (host.isNotEmpty && !RegExp(r'^[a-zA-Z0-9.-]+
+    final id = (widget.provider?['id'] ?? name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]+'), '-'))
+        .toString().replaceAll(RegExp(r'^-+|-+$'), '');
+    if (id.length < 2 || id.length > 60) {
+      setState(() => _error = 'DNS name must produce a valid unique ID.');
+      return;
+    }
+    Navigator.pop(context, {
+      'id': id,
+      'name': name,
+      'description': _description.text.trim(),
+      'host': host.isEmpty ? primary : host,
+      'path': (widget.provider?['path'] ?? '/dns-query').toString(),
+      'ips': [primary, if (secondary.isNotEmpty) secondary],
+      'bootstraps': [primary, if (secondary.isNotEmpty) secondary],
+      'udp': _udp,
+      'tcp': _tcp,
+      'doh': _doh,
+      'doq': _doq,
+      'display_order': widget.provider?['display_order'] ?? 100,
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.provider == null ? 'Add DNS provider' : 'Edit DNS provider'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: _name, decoration: const InputDecoration(labelText: 'DNS name', hintText: 'e.g. Cloudflare')),
+          const SizedBox(height: 12),
+          TextField(controller: _description, decoration: const InputDecoration(labelText: 'Description')),
+          const SizedBox(height: 12),
+          TextField(controller: _primary, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Primary DNS IP', hintText: '1.1.1.1')),
+          const SizedBox(height: 12),
+          TextField(controller: _secondary, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Secondary DNS IP', hintText: '1.0.0.1')),
+          const SizedBox(height: 12),
+          TextField(controller: _host, decoration: const InputDecoration(labelText: 'Hostname (optional)', hintText: 'dns.example.com')),
+          const SizedBox(height: 8),
+          Align(alignment: Alignment.centerLeft, child: Text('Supported protocols', style: Theme.of(context).textTheme.labelLarge)),
+          SwitchListTile dense: true, contentPadding: EdgeInsets.zero, title: const Text('UDP'), value: _udp, onChanged: (value) => setState(() => _udp = value),
+          SwitchListTile dense: true, contentPadding: EdgeInsets.zero, title: const Text('TCP'), value: _tcp, onChanged: (value) => setState(() => _tcp = value),
+          SwitchListTile dense: true, contentPadding: EdgeInsets.zero, title: const Text('DNS over HTTPS (DoH)'), value: _doh, onChanged: (value) => setState(() => _doh = value),
+          SwitchListTile dense: true, contentPadding: EdgeInsets.zero, title: const Text('DNS over QUIC (DoQ)'), value: _doq, onChanged: (value) => setState(() => _doq = value),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ],
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: _submit, child: const Text('Save DNS')),
+      ],
+    );
+  }
+}
+).hasMatch(host) &&
+        InternetAddress.tryParse(host) == null) {
       setState(() => _error = 'Enter a valid DNS hostname.');
+      return;
+    }
+    if (!_udp && !_tcp && !_doh && !_doq) {
+      setState(() => _error = 'Select at least one DNS protocol.');
+      return;
+    }
+    if ((_doh || _doq) && (host.isEmpty || InternetAddress.tryParse(host) != null)) {
+      setState(() => _error = 'DoH and DoQ require a hostname, not an IP address.');
       return;
     }
     final id = (widget.provider?['id'] ?? name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]+'), '-'))
