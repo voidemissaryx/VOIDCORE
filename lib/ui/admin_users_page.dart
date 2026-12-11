@@ -100,6 +100,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                   TextField(
                     controller: tagName,
                     maxLength: 32,
+                    onChanged: (_) => refresh(() {}),
                     decoration: const InputDecoration(labelText: 'Tag name', hintText: 'e.g. VIP'),
                   ),
                   const SizedBox(height: 8),
@@ -163,7 +164,9 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                       value: permissions[item.$1] ?? false,
                       onChanged: fullAccess ? null : (value) => refresh(() {
                         permissions[item.$1] = value;
-                        if (value && item.$1 != 'show_admin_panel') {
+                        if (item.$1 == 'show_admin_panel' && !value) {
+                          for (final key in permissionKeys) { permissions[key] = false; }
+                        } else if (value && item.$1 != 'show_admin_panel') {
                           permissions['show_admin_panel'] = true;
                         }
                       }),
@@ -173,6 +176,13 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             ),
           ),
           actions: [
+            TextButton(
+              onPressed: () {
+                tagName.clear();
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Remove Tag'),
+            ),
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
             FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save changes')),
           ],
