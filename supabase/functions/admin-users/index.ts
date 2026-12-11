@@ -95,7 +95,7 @@ Deno.serve(async (req: Request) => {
       .select("id,username,role,disabled_at,created_at,vpn_last_seen_at").in("id", ids);
     if (profileError) return reply({ error: profileError.message }, 400);
     const { data: settings, error: settingsError } = await admin.from("admin_account_settings")
-      .select("user_id,tag_name,tag_color").in("user_id", ids);
+      .select("user_id,tag_name,tag_color,permissions").in("user_id", ids);
     if (settingsError) return reply({ error: settingsError.message }, 400);
     const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
     const settingsById = new Map((settings ?? []).map((item) => [item.user_id, item]));
@@ -109,7 +109,7 @@ Deno.serve(async (req: Request) => {
         disabled: Boolean(byId.get(u.id)?.disabled_at) || Boolean(u.banned_until && new Date(u.banned_until) > new Date()),
         online: Boolean(byId.get(u.id)?.vpn_last_seen_at &&
           Date.parse(byId.get(u.id)!.vpn_last_seen_at) > Date.now() - 90_000),
-        tag: tag?.tag_name && tag?.tag_color ? { name: tag.tag_name, color: tag.tag_color } : null,
+        tag: tag?.tag_name && tag?.tag_color ? { name: tag.tag_name, color: tag.tag_color } : null,\n        permissions: tag?.permissions && typeof tag.permissions === "object" ? tag.permissions : {},
       };
     }) });
   }
