@@ -216,6 +216,7 @@ class VpnChannel {
           for (final e in files.entries) e.key: {'data': e.value.data, 'sha256': e.value.sha256},
         },
       });
+  }
 
   /// The cores' versions, from their own reports: Xray (e.g. 26.10.21) and
   /// the Psiphon (its core's module version) and Tor ("Tor version …") binaries; empty if unknown.
