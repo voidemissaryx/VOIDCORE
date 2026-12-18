@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'auth_validators.dart';
@@ -11,6 +12,7 @@ class VoidcoreAuthService {
   static const _access = 'voidcore.auth.access';
   static const _refresh = 'voidcore.auth.refresh';
   static const _cachedUser = 'voidcore.auth.cached_user';
+  static const _deviceIdKey = 'voidcore.presence.device_id';
   static const _storage = FlutterSecureStorage();
   static const redirectUrl = 'voidcore://auth-callback';
   static bool get isConfigured => _url.startsWith('https://') && _key.isNotEmpty;
@@ -266,8 +268,319 @@ class VoidcoreAuthService {
     }
   }
 
-  /// Sends the current authenticated account's real VPN tunnel state.
-  /// Stale heartbeats expire server-side, so a force-closed app becomes offline.
+  Future<String> _presenceDeviceId() async {
+    var id = await _storage.read(key: _deviceIdKey);
+    if (id != null && RegExp(r'^[0-9a-fA-F-]{36}
+
+  /// Returns only the aggregate count of accounts with a fresh VPN heartbeat.
+  Future<int?> getOnlineUserCount() async {
+    final token = await _getAccessToken();
+    if (token == null || !isConfigured) return null;
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/admin-users'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode({'action': 'online-count'}),
+    ).timeout(const Duration(seconds: 7));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Could not load connected users').toString());
+    }
+    return (data['count'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<Map<String, dynamic>> adminRequest(Map<String, dynamic> body) async {
+    final token = await _getAccessToken();
+    if (token == null) throw Exception('Sign in to continue.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/admin-users'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    );
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Admin request failed').toString());
+    }
+    return data;
+  }
+
+  /// Reads the public shared appearance configuration for every app user.
+  Future<Map<String, dynamic>> publicAppearanceRequest() async {
+    if (!isConfigured) throw Exception('Supabase is not configured in this build.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/admin-appearance'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $_key', 'Content-Type': 'application/json'},
+      body: jsonEncode({'action': 'get'}),
+    ).timeout(const Duration(seconds: 8));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Could not load shared appearance').toString());
+    }
+    return data;
+  }
+
+  /// Reads or updates shared appearance settings; the Edge Function verifies admin role.
+  Future<Map<String, dynamic>> adminAppearanceRequest(Map<String, dynamic> body) async {
+    final token = await _getAccessToken();
+    if (token == null || !isConfigured) throw Exception('Sign in to continue.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/admin-appearance'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    ).timeout(const Duration(seconds: 10));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Appearance settings request failed').toString());
+    }
+    return data;
+  }
+
+  /// Reads the public DNS catalog; no user session is required.
+  Future<List<Map<String, dynamic>>> publicDnsCatalogRequest() async {
+    if (!isConfigured) throw Exception('Supabase is not configured in this build.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/dns-catalog'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $_key', 'Content-Type': 'application/json'},
+      body: jsonEncode({'action': 'public-get'}),
+    ).timeout(const Duration(seconds: 8));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Could not load DNS providers').toString());
+    }
+    return (data['providers'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  /// Admin-only DNS catalog management.
+  Future<Map<String, dynamic>> adminDnsCatalogRequest(Map<String, dynamic> body) async {
+    final token = await _getAccessToken();
+    if (token == null || !isConfigured) throw Exception('Sign in to continue.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/dns-catalog'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    ).timeout(const Duration(seconds: 10));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'DNS catalog request failed').toString());
+    }
+    return data;
+  }
+
+  /// Stores or retrieves the signed-in user's encrypted Cloudflare credential.
+  /// The Edge Function encrypts at rest and returns the token only to this same user.
+  Future<Map<String, dynamic>> cloudflareCredentialRequest(
+    Map<String, dynamic> body,
+  ) async {
+    final token = await _getAccessToken();
+    if (token == null) throw Exception('Sign in to continue.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/cloudflare-credential'),
+      headers: {
+        'apikey': _key,
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    ).timeout(const Duration(seconds: 12));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Cloudflare credential request failed').toString());
+    }
+    return data;
+  }
+
+  /// Reads the public app policy without requiring a signed-in user.
+  Future<bool?> publicForceUpdateEnabled() async {
+    if (!isConfigured) return null;
+    try {
+      final response = await http.post(
+        Uri.parse('$_base/rest/v1/rpc/get_voidcore_app_config'),
+        headers: {'apikey': _key, 'Authorization': 'Bearer $_key', 'Content-Type': 'application/json'},
+        body: '{}',
+      ).timeout(const Duration(seconds: 7));
+      if (response.statusCode != 200) return null;
+      final data = _map(response.body);
+      return data['force_update_enabled'] is bool ? data['force_update_enabled'] as bool : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fetches the centrally managed VPN policy for an authenticated app session.
+  /// The Edge Function verifies the access token and returns only public service status.
+  Future<Map<String, dynamic>> vpnServiceStatusRequest() {
+    return adminServicesRequest({'action': 'get'});
+  }
+
+  Future<Map<String, dynamic>> adminServicesRequest(Map<String, dynamic> body) async {
+    final token = await _getAccessToken();
+    if (token == null) throw Exception('Sign in to continue.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/admin-services'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    ).timeout(const Duration(seconds: 8));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Service control request failed').toString());
+    }
+    return data;
+  }
+
+  Future<void> signOut() async {
+    await updateVpnPresence(false);
+    final token = await _getAccessToken();
+    try {
+      if (token != null && isConfigured) {
+        await http.post(Uri.parse('$_base/auth/v1/logout'), headers: {'apikey': _key, 'Authorization': 'Bearer $token'});
+      }
+    } finally { await _clear(); }
+  }
+
+  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
+    if (!isConfigured) throw Exception('Supabase is not configured in this build.');
+    final r = await http.post(Uri.parse('$_base$path'),
+      headers: {'apikey': _key, 'Content-Type': 'application/json'}, body: jsonEncode(body));
+    final d = _map(r.body);
+    if (r.statusCode < 200 || r.statusCode >= 300) {
+      throw Exception(_friendlyAuthError(d));
+    }
+    return d;
+  }
+
+
+  static void _requireGmail(String email) {
+    final error = validateGmailAddress(email);
+    if (error != null) throw Exception(error);
+  }
+
+
+  Future<void> _ensureUsernameAvailable(String username) async {
+    final response = await http.post(
+      Uri.parse('$_base/rest/v1/rpc/is_voidcore_username_available'),
+      headers: {
+        'apikey': _key,
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'p_username': username.trim()}),
+    ).timeout(const Duration(seconds: 8));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Could not verify username availability. Please try again.');
+    }
+    final available = jsonDecode(response.body);
+    if (available != true) {
+      throw Exception('This username is already taken. Choose another username.');
+    }
+  }
+
+  static String _friendlyAuthError(Map<String, dynamic> data) {
+    final raw = [
+      data['msg'], data['message'], data['error_description'],
+      data['error'], data['code'], data['details'],
+    ].whereType<Object>().join(' ').trim();
+    final message = raw.toLowerCase();
+    if (message.contains('profiles_username_lower_unique') ||
+        message.contains('duplicate key') ||
+        (message.contains('username') && (message.contains('already') || message.contains('unique')))) {
+      return 'This username is already taken. Choose another username.';
+    }
+    if (message.contains('already registered') || message.contains('user already exists') || message.contains('email_exists')) {
+      return 'An account with this email already exists. Sign in instead.';
+    }
+    if (message.contains('invalid email') || message.contains('email_address_invalid')) {
+      return 'Email not valid. Enter a valid @gmail.com address.';
+    }
+    if (message.contains('password') && (message.contains('weak') || message.contains('short'))) {
+      return 'Password is too weak. Use at least 8 characters.';
+    }
+    if (message.contains('invalid login credentials')) return 'Email or password is incorrect.';
+    if (message.contains('email not confirmed')) return 'Email is not verified. Verify your address, then sign in again.';
+    if (message.contains('expired') || message.contains('invalid token') || message.contains('otp')) {
+      return 'Verification code is invalid or expired. Request a new code.';
+    }
+    if (message.contains('rate limit') || message.contains('too many requests')) {
+      return 'Too many attempts. Please wait a moment and try again.';
+    }
+    return raw.isEmpty ? 'Something went wrong. Please try again.' : raw;
+  }
+
+  /// Returns a usable access token and transparently rotates expired/near-expiry sessions.
+  /// A temporary network failure never deletes the locally stored refresh token.
+  Future<String?> _getAccessToken({bool forceRefresh = false}) async {
+    final access = await _storage.read(key: _access);
+    final refresh = await _storage.read(key: _refresh);
+    if (access == null || access.isEmpty) return null;
+
+    var shouldRefresh = forceRefresh || refresh == null || refresh.isEmpty;
+    if (!shouldRefresh) {
+      try {
+        final parts = access.split('.');
+        if (parts.length != 3) {
+          shouldRefresh = true;
+        } else {
+          final normalized = base64Url.normalize(parts[1]);
+          final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+          final expiry = payload is Map ? payload['exp'] : null;
+          shouldRefresh = expiry is! num ||
+              DateTime.fromMillisecondsSinceEpoch(expiry.toInt() * 1000)
+                  .isBefore(DateTime.now().add(const Duration(seconds: 60)));
+        }
+      } catch (_) {
+        shouldRefresh = true;
+      }
+    }
+    if (!shouldRefresh) return access;
+    if (refresh == null || refresh.isEmpty) return access;
+
+    try {
+      final response = await http.post(
+        Uri.parse('$_base/auth/v1/token?grant_type=refresh_token'),
+        headers: {'apikey': _key, 'Content-Type': 'application/json'},
+        body: jsonEncode({'refresh_token': refresh}),
+      );
+      final data = _map(response.body);
+      if (response.statusCode >= 200 && response.statusCode < 300 &&
+          data['access_token'] is String && data['refresh_token'] is String) {
+        await _save(data);
+        return data['access_token'] as String;
+      }
+      if (response.statusCode == 400 || response.statusCode == 401) {
+        await _clear();
+        return null;
+      }
+      return access;
+    } catch (_) {
+      return access;
+    }
+  }
+
+  Future<void> _save(Map<String, dynamic> d) async {
+    if (d['access_token'] is String) await _storage.write(key: _access, value: d['access_token']);
+    if (d['refresh_token'] is String) await _storage.write(key: _refresh, value: d['refresh_token']);
+  }
+  Future<void> _clear() async {
+    await _storage.delete(key: _access);
+    await _storage.delete(key: _refresh);
+    await _storage.delete(key: _cachedUser);
+  }
+  static Map<String, dynamic> _map(String body) {
+    try { final v = jsonDecode(body); return v is Map ? Map<String, dynamic>.from(v) : {}; }
+    catch (_) { return {}; }
+  }
+}).hasMatch(id)) return id;
+    final random = math.Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    id = '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+    await _storage.write(key: _deviceIdKey, value: id);
+    return id;
+  }
+
+  /// Reports this installation independently, allowing several devices on one account.
   Future<void> updateVpnPresence(bool online) async {
     final token = await _getAccessToken();
     if (token == null || !isConfigured) return;
@@ -275,7 +588,10 @@ class VoidcoreAuthService {
       await http.post(
         Uri.parse('$_base/functions/v1/admin-users'),
         headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
-        body: jsonEncode({'action': 'presence', 'online': online}),
+        body: jsonEncode({
+          'action': 'presence', 'online': online,
+          'deviceId': await _presenceDeviceId(), 'platform': 'android',
+        }),
       ).timeout(const Duration(seconds: 7));
     } catch (_) {
       // Presence is best-effort and must never interrupt a VPN session.
