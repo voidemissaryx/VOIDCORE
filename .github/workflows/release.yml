@@ -104,18 +104,30 @@ jobs:
           flutter-version: 3.47.7
           channel: stable
           cache: true
+      - name: Configure Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_PATH="${ANDROID_NDK_LATEST_HOME:-}"
+          if [[ -z "$NDK_PATH" || ! -d "$NDK_PATH" ]]; then
+            SDK_PATH="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+            if [[ -z "$SDK_PATH" || ! -d "$SDK_PATH/ndk" ]]; then
+              echo "::error::Android NDK was not found on the runner."
+              exit 1
+            fi
+            NDK_PATH="$(find "$SDK_PATH/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          fi
+          test -d "$NDK_PATH"
+          echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "Using Android NDK: $NDK_PATH"
       - name: Validate bundled scanner CIDRs
         working-directory: scanner
         run: go run ./cmd/normalize_scanner_cidrs --check ../assets/scanner
       - name: Build Psiphon exit
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: bash scripts/build_psiphon.sh
       - name: Fetch Tor and lyrebird
         run: bash scripts/fetch_tor.sh
       - name: Build Xray core
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: bash scripts/build_xray.sh
       - name: Free Go build cache
         run: |
