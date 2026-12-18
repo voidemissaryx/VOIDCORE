@@ -1,7 +1,7 @@
 #define AppName "VOIDCORE"
 #define AppVersion GetEnv("VOIDCORE_VERSION")
 #define AppPublisher "VOIDCORE"
-#define AppExeName "VOIDCORE.exe"
+#define AppExeName "voidcore.exe"
 
 [Setup]
 AppId={{B1A1A62D-9F3C-4D56-AE15-9D8F4A4E0001}
