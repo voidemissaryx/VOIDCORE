@@ -1,0 +1,49 @@
+name: Windows VPN Backend CI
+
+on:
+  push:
+    branches:
+      - feature/windows-vpn-backend
+    paths:
+      - "Windows/**"
+      - ".github/workflows/windows-vpn-backend.yml"
+  pull_request:
+    paths:
+      - "Windows/**"
+      - ".github/workflows/windows-vpn-backend.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore and publish WPF client
+        run: |
+          dotnet restore Windows/VOIDCORE.Windows.csproj
+          dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output Windows/publish
+      - name: Download and verify official Xray runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "26.11.9"
+          $archive = Join-Path $env:RUNNER_TEMP "Xray-windows-64.zip"
+          Invoke-WebRequest -Uri "https://github.com/XTLS/Xray-core/releases/download/v$version/Xray-windows-64.zip" -OutFile $archive
+          $expected = "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d"
+          $actual = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "Xray SHA256 mismatch: $actual" }
+          $extract = Join-Path $env:RUNNER_TEMP "xray-runtime"
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          $runtime = "Windows/publish/Runtime/xray"
+          New-Item -ItemType Directory -Force -Path $runtime | Out-Null
+          Copy-Item -Path (Join-Path $extract "*") -Destination $runtime -Recurse -Force
+          if (!(Test-Path "$runtime/xray.exe") -or !(Test-Path "$runtime/wintun.dll")) {
+            throw "Required Xray Windows runtime files are missing."
+          }
+          & "$runtime/xray.exe" version
+          if ($LASTEXITCODE -ne 0) { throw "Xray runtime validation failed." }
