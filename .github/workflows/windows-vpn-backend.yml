@@ -24,7 +24,7 @@ jobs:
           if (!$env:SUPABASE_URL.StartsWith("https://") -or $env:SUPABASE_PUBLISHABLE_KEY.Length -lt 20) {
             throw "Supabase URL or publishable key is invalid."
           }
-          $key = [Convert]::FromHexString("9f4a2c7d1b6e8035a8d2f1c4970be65d3a9f8c2e6b1d7045c8a3e9f2b6d1057c4")
+          $key = [Convert]::FromHexString("9f4a2c7d1b6e8035a8d2f1c4970be65d3a9f8c2e6b1d7045c8a3e9f2b6d1057c")
           $nonce = [byte[]]::new(12)
           [System.Security.Cryptography.RandomNumberGenerator]::Fill($nonce)
           $plain = [System.Text.Encoding]::UTF8.GetBytes((@{ url = $env:SUPABASE_URL; publishableKey = $env:SUPABASE_PUBLISHABLE_KEY } | ConvertTo-Json -Compress))
