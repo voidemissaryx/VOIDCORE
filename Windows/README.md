@@ -1,18 +1,43 @@
 # VOIDCORE for Windows
 
-This is a separate **native C# / WPF** Windows project. It does not use Flutter or Android SDK files.
+The native WPF client shares the existing VOIDCORE Supabase account system and VPN presence backend with Android.
 
-## Build
+## Shared Android + Windows account and presence
 
-Install the .NET 8 SDK and run:
+- Sign in with the same VOIDCORE email/password used by Android.
+- The Windows client stores refresh/access tokens encrypted with Windows DPAPI for the current Windows user.
+- Each installation has its own persistent device ID and reports a heartbeat every 30 seconds while its VPN tunnel is active.
+- Android and Windows use the same protected `admin-users` Edge Function. Connected-user count is the number of distinct VOIDCORE accounts with a fresh heartbeat across both platforms. If one account is connected on multiple devices, it is counted once.
+- A disconnected installation removes only its own presence row. Other active devices on the same account remain online.
+- Stale heartbeats expire after 90 seconds, covering app crashes and lost internet.
 
-```powershell
-dotnet restore VOIDCORE.Windows.csproj
-dotnet publish VOIDCORE.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+The Windows package needs `supabase.json` beside `VOIDCORE.exe`:
+
+```json
+{ "url": "https://YOUR-PROJECT.supabase.co", "publishableKey": "YOUR_SUPABASE_PUBLISHABLE_KEY" }
 ```
 
-The unified GitHub Actions release workflow packages the published app as a portable ZIP and an Inno Setup installer.
+This contains only the public Supabase URL and publishable key, never the service-role key. Release CI writes this file from the repository Actions variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
 
-## Feature parity status
+## Required Supabase deployment
 
-The current commit establishes the native WPF application and release pipeline. It is **not yet a complete Windows port** of the Android VPN client. Android `VpnService`, Kotlin bridges, and Android native binaries cannot run on Windows. The Windows VPN engine, DNS integration, configuration handling, authentication, and other feature integrations must be implemented with Windows-compatible APIs and tested before those controls can be enabled. The UI intentionally keeps connection controls disabled until a real backend exists.
+Before cross-platform presence can work, apply:
+
+`supabase/migrations/202612180001_cross_platform_vpn_presence.sql`
+
+and deploy the updated Edge Function:
+
+`supabase/functions/admin-users/index.ts`
+
+The function uses the existing server-side service-role/secret key. Never put that key in either app.
+
+## Windows VPN runtime
+
+The Windows app runs the official Xray Core Windows x64 runtime with Xray's native TUN inbound and Wintun adapter. The Windows release workflow downloads and SHA-256 verifies the pinned upstream Xray archive.
+
+## Current limitations
+
+- Windows uses the existing VOIDCORE email/password account system; account registration and email-code recovery are still handled on Android/web.
+- IPv4 full-tunnel routing and DNS are configured by Xray TUN. IPv6 is protected against bypass but not routed.
+- DNS Changer, IP Changer, live traffic counters, latency checks, and account sync beyond shared authentication/presence remain separate implementation work.
+- A running Xray process is not yet a full external-IP reachability check.

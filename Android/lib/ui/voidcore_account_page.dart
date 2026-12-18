@@ -70,8 +70,9 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
           _message = 'Check your inbox for the 6-digit verification code. Also check Spam or Junk.';
         });
       } else {
-        await _auth.sendSignInCode(_email.text.trim());
-        if (mounted) setState(() { _signInCodeSent = true; _message = 'A sign-in code has been sent to your email.'; });
+        await _auth.signIn(email: _email.text.trim(), password: _password.text);
+        final user = await _auth.currentUser();
+        if (mounted) setState(() { _user = user; _password.clear(); });
       }
     } catch (e) {
       if (mounted) setState(() => _message = _error(e));
@@ -368,7 +369,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                   padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
                   decoration: BoxDecoration(
                     color: const Color(0xFF111019),
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: const Color(0xFF393047)),
                     boxShadow: [BoxShadow(color: const Color(0xFF8B5CF6).withValues(alpha: .10), blurRadius: 32, offset: const Offset(0, 12))],
                   ),
@@ -386,7 +387,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                     const SizedBox(height: 7),
                     Text(_awaitingVerification || _signInCodeSent ? AppScope.read(context).appearanceText('account', 'verificationCodeHint', 'Enter the 6-digit security code sent to your email.') :
                       _forgotPassword ? (_resetCodeSent ? 'Enter the recovery code and choose a new password.' : 'We will send a 6-digit recovery code to your email.') :
-                      _creating ? 'Create your VOIDCORE ID to get started.' : 'Enter your email and we will send you a one-time sign-in code.',
+                      _creating ? 'Your VOIDCORE ID keeps your account and VPN access in sync.' : 'Sign in to continue to your VOIDCORE account.',
                       style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70, height: 1.45)),
                     const SizedBox(height: 24),
                     if (_awaitingVerification || _signInCodeSent) ...[
@@ -426,7 +427,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                         _authTextField(controller: _email, label: AppScope.read(context).appearanceText('account', 'emailLabel', 'Email address'), icon: Symbols.mail_outline_rounded,
                           keyboardType: TextInputType.emailAddress,
                           validator: validateGmailAddress),
-                        if (_creating && !_forgotPassword) ...[
+                        if (!_forgotPassword) ...[
                           const SizedBox(height: 13),
                           TextFormField(controller: _password, obscureText: _hide, style: const TextStyle(color: Colors.white),
                             decoration: _authDecoration('Password', Symbols.lock_outline_rounded).copyWith(
@@ -466,7 +467,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                       if (_message != null && !_message!.startsWith('Your account is currently suspended.'))
                         Padding(padding: const EdgeInsets.only(bottom: 14),
                           child: Text(_message!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFD1B9FF)))),
-                      _primaryAuthButton(label: _forgotPassword ? (_resetCodeSent ? 'Reset password' : 'Send recovery code') : _creating ? 'Create account' : 'Send sign-in code',
+                      _primaryAuthButton(label: _forgotPassword ? (_resetCodeSent ? 'Reset password' : 'Send recovery code') : _creating ? 'Create account' : 'Sign in',
                         busy: _busy, onPressed: _forgotPassword ? (_resetCodeSent ? _completePasswordReset : _sendPasswordReset) : _submit),
                       if (!_creating && !_forgotPassword && !_signInCodeSent)
                         Align(alignment: Alignment.centerRight,

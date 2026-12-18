@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'auth_validators.dart';
@@ -11,6 +12,7 @@ class VoidcoreAuthService {
   static const _access = 'voidcore.auth.access';
   static const _refresh = 'voidcore.auth.refresh';
   static const _cachedUser = 'voidcore.auth.cached_user';
+  static const _deviceIdKey = 'voidcore.presence.device_id';
   static const _storage = FlutterSecureStorage();
   static const redirectUrl = 'voidcore://auth-callback';
   static bool get isConfigured => _url.startsWith('https://') && _key.isNotEmpty;
@@ -266,8 +268,20 @@ class VoidcoreAuthService {
     }
   }
 
-  /// Sends the current authenticated account's real VPN tunnel state.
-  /// Stale heartbeats expire server-side, so a force-closed app becomes offline.
+  Future<String> _presenceDeviceId() async {
+    var id = await _storage.read(key: _deviceIdKey);
+    if (id != null && id.length == 36 && id.contains('-')) return id;
+    final random = math.Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    id = '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+    await _storage.write(key: _deviceIdKey, value: id);
+    return id;
+  }
+
+  /// Reports this installation independently, allowing several devices on one account.
   Future<void> updateVpnPresence(bool online) async {
     final token = await _getAccessToken();
     if (token == null || !isConfigured) return;
@@ -275,13 +289,15 @@ class VoidcoreAuthService {
       await http.post(
         Uri.parse('$_base/functions/v1/admin-users'),
         headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
-        body: jsonEncode({'action': 'presence', 'online': online}),
+        body: jsonEncode({
+          'action': 'presence', 'online': online,
+          'deviceId': await _presenceDeviceId(), 'platform': 'android',
+        }),
       ).timeout(const Duration(seconds: 7));
     } catch (_) {
       // Presence is best-effort and must never interrupt a VPN session.
     }
   }
-
   /// Returns only the aggregate count of accounts with a fresh VPN heartbeat.
   Future<int?> getOnlineUserCount() async {
     final token = await _getAccessToken();
