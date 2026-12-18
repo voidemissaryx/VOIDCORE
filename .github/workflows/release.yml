@@ -303,7 +303,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - name: Embed shared VOIDCORE Supabase configuration
+      - name: Encrypt shared VOIDCORE Supabase configuration
         shell: pwsh
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -313,17 +313,23 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:SUPABASE_URL) -or [string]::IsNullOrWhiteSpace($env:SUPABASE_PUBLISHABLE_KEY)) {
             throw "Set repository Actions variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to the same values used by Android."
           }
-          $url = ConvertTo-Json -InputObject $env:SUPABASE_URL -Compress
-          $key = ConvertTo-Json -InputObject $env:SUPABASE_PUBLISHABLE_KEY -Compress
-          @(
-            "namespace VOIDCORE.Windows;"
-            ""
-            "internal static class BuildConfiguration"
-            "{"
-            "    internal const string SupabaseUrl = $url;"
-            "    internal const string SupabasePublishableKey = $key;"
-            "}"
-          ) | Set-Content -Path "Windows/BuildConfiguration.cs" -Encoding utf8
+          if (!$env:SUPABASE_URL.StartsWith("https://") -or $env:SUPABASE_PUBLISHABLE_KEY.Length -lt 20) {
+            throw "Supabase URL or publishable key is invalid."
+          }
+          $key = [Convert]::FromHexString("9f4a2c7d1b6e8035a8d2f1c4970be65d3a9f8c2e6b1d7045c8a3e9f2b6d1057c4")
+          $nonce = [byte[]]::new(12)
+          [Security.Cryptography.RandomNumberGenerator]::Fill($nonce)
+          $plain = [Text.Encoding]::UTF8.GetBytes((@{ url = $env:SUPABASE_URL; publishableKey = $env:SUPABASE_PUBLISHABLE_KEY } | ConvertTo-Json -Compress))
+          $cipher = [byte[]]::new($plain.Length)
+          $tag = [byte[]]::new(16)
+          $aes = [Security.Cryptography.AesGcm]::new($key, 16)
+          try { $aes.Encrypt($nonce, $plain, $cipher, $tag) }
+          finally { $aes.Dispose(); [Security.Cryptography.CryptographicOperations]::ZeroMemory($key) }
+          $payload = [byte[]]::new(28 + $cipher.Length)
+          [Array]::Copy($nonce, 0, $payload, 0, 12)
+          [Array]::Copy($tag, 0, $payload, 12, 16)
+          [Array]::Copy($cipher, 0, $payload, 28, $cipher.Length)
+          [IO.File]::WriteAllBytes("Windows/supabase.bin", $payload)
       - name: Restore native Windows project
         run: dotnet restore Windows/VOIDCORE.Windows.csproj
       - name: Publish native Windows x64 app
