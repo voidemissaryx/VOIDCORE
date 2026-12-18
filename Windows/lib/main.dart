@@ -71,7 +71,11 @@ class _DesktopHomeState extends State<DesktopHome> {
                 for (var i = 0; i < sections.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 7),
-                    child: ListTile(
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
                       selected: selected == i,
                       selectedTileColor: const Color(0xFF302044),
                       shape: RoundedRectangleBorder(
@@ -83,6 +87,7 @@ class _DesktopHomeState extends State<DesktopHome> {
                           color: selected == i ? Colors.white : _muted,
                           fontWeight: selected == i ? FontWeight.w600 : FontWeight.normal)),
                       onTap: () => setState(() => selected = i),
+                    ),
                     ),
                   ),
                 const Spacer(),
@@ -119,7 +124,8 @@ class _DesktopHomeState extends State<DesktopHome> {
   }
 
   Widget _overview() => Expanded(
-    child: Center(
+    child: SingleChildScrollView(
+      child: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: Container(
@@ -160,6 +166,7 @@ class _DesktopHomeState extends State<DesktopHome> {
             ],
           ),
         ),
+      ),
       ),
     ),
   );
