@@ -22,7 +22,7 @@ public partial class MainWindow : Window
         try
         {
             await _backend.StartAsync(ConfigEditor.Text);
-            StatusText.Text = "CONNECTING";
+            StatusText.Text = "CONNECTED";
             StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
             DisconnectButton.IsEnabled = true;
         }
