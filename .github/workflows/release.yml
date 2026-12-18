@@ -419,6 +419,8 @@ jobs:
           BUILD_NAME: ${{ needs.prepare.outputs.build_name }}
           PLATFORM: ${{ needs.prepare.outputs.platform }}
           OUTPUT_FORMAT: ${{ needs.prepare.outputs.output_format }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -445,7 +447,28 @@ jobs:
               test -s "dist/$BUILD_NAME-$VERSION-Windows-x64-Portable.zip"
             fi
           fi
-          (cd dist && sha256sum "$BUILD_NAME-$VERSION"-* > SHA256SUMS)
+          # Preserve checksum entries for assets that are not being rebuilt.
+          mkdir -p "$RUNNER_TEMP/existing-release-sums"
+          if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP/existing-release-sums" >/dev/null 2>&1; then
+            python3 - "$RUNNER_TEMP/existing-release-sums/SHA256SUMS" dist "$BUILD_NAME" "$VERSION" <<'PY'
+          import pathlib, sys
+          sums_file = pathlib.Path(sys.argv[1])
+          dist = pathlib.Path(sys.argv[2])
+          prefix = f"{sys.argv[3]}-{sys.argv[4]}-"
+          rebuilt = {p.name for p in dist.glob(prefix + "*") if p.name != "SHA256SUMS"}
+          kept = []
+          for line in sums_file.read_text(encoding="utf-8").splitlines():
+              parts = line.split(maxsplit=1)
+              if len(parts) == 2 and parts[1].lstrip("*") not in rebuilt:
+                  kept.append(line)
+          (dist / "SHA256SUMS.previous").write_text("\\n".join(kept) + ("\\n" if kept else ""), encoding="utf-8")
+          PY
+            (cd dist && sha256sum "$BUILD_NAME-$VERSION"-* > SHA256SUMS.new)
+            cat dist/SHA256SUMS.previous dist/SHA256SUMS.new > dist/SHA256SUMS
+            rm -f dist/SHA256SUMS.previous dist/SHA256SUMS.new
+          else
+            (cd dist && sha256sum "$BUILD_NAME-$VERSION"-* > SHA256SUMS)
+          fi
           ls -lh dist
       - name: Publish selected packages in GitHub Release
         uses: softprops/action-gh-release@v2
