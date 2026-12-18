@@ -208,30 +208,42 @@ jobs:
           retention-days: 2
 
   windows:
-    name: Build native Windows x64 installer and portable ZIP
+    name: Build Flutter Windows x64 client
     needs: prepare
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.source_ref }}
-      - uses: actions/setup-dotnet@v4
+      - uses: subosito/flutter-action@v2
         with:
-          dotnet-version: "10.0.x"
-      - name: Restore native Windows project
-        run: dotnet restore Windows/VOIDCORE.Windows.csproj
-      - name: Publish native Windows x64 app
-        run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output Windows/publish
-      - name: Package portable ZIP
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+      - name: Generate the native Windows runner
+        working-directory: Windows
+        run: flutter create --platforms=windows --project-name=voidcore --org=ir.voidcore .
+      - name: Resolve dependencies and run checks
+        working-directory: Windows
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: Build Windows desktop application
+        working-directory: Windows
+        run: flutter build windows --release
+      - name: Stage portable application
         shell: pwsh
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           $ErrorActionPreference = "Stop"
-          if (!(Test-Path "Windows/publish/VOIDCORE.exe")) {
-            throw "Native Windows executable was not produced."
+          $build = "Windows/build/windows/x64/runner/Release"
+          if (!(Test-Path "$build/voidcore.exe")) {
+            throw "Flutter Windows executable was not produced."
           }
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          New-Item -ItemType Directory -Force -Path "Windows/publish", "dist" | Out-Null
+          Copy-Item "$build/*" "Windows/publish" -Recurse -Force
           Compress-Archive -Path "Windows/publish/*" -DestinationPath "dist/VOIDCORE-$env:VERSION-Windows-x64-Portable.zip" -CompressionLevel Optimal -Force
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
