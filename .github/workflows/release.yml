@@ -68,9 +68,9 @@ jobs:
             echo "::error::Version must use X.Y.Z format, for example 2.3.4."
             exit 1
           fi
-          PUBSPEC_VERSION="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml | head -n1)"
-          if [[ "$SOURCE_REF" == "$TAG" && "$PUBSPEC_VERSION" != "$VERSION" ]]; then
-            echo "::error::The tagged commit has pubspec version $PUBSPEC_VERSION, but the tag is $TAG."
+          PUBSPEC_VERSION="$(git show "$SOURCE_REF:pubspec.yaml" | sed -n 's/^version: *\([^+ ]*\).*/\1/p' | head -n1)"
+          if [[ "$PUBSPEC_VERSION" != "$VERSION" ]]; then
+            echo "::error::The selected source has pubspec version $PUBSPEC_VERSION, but the requested release is $VERSION. Update pubspec.yaml or select the matching tag."
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
