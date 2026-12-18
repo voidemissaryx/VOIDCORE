@@ -68,7 +68,8 @@ Deno.serve(async (req: Request) => {
     const deviceId = typeof body.deviceId === "string"
       ? body.deviceId
       : "00000000-0000-4000-8000-000000000001";
-    const platform = body.platform === "windows" ? "windows" : "android";
+    const platform = body.platform === "windows" ? "windows"
+      : body.platform === undefined || body.platform === "android" ? "android" : "";
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deviceId) || !platform) {
       return reply({ error: "A valid deviceId and platform are required" }, 400);
     }
@@ -76,11 +77,27 @@ Deno.serve(async (req: Request) => {
       const { error } = await admin.from("vpn_presence_sessions").upsert({
         user_id: user.id, device_id: deviceId, platform, last_seen_at: new Date().toISOString(),
       }, { onConflict: "user_id,device_id" });
-      if (error) return reply({ error: error.message }, 400);
+      if (error) {
+        if (error.code === "PGRST205" || error.code === "42P01") {
+          const { error: legacyError } = await admin.from("profiles")
+            .update({ vpn_last_seen_at: new Date().toISOString() }).eq("id", user.id);
+          if (legacyError) return reply({ error: legacyError.message }, 400);
+          return reply({ success: true, legacyPresence: true });
+        }
+        return reply({ error: error.message }, 400);
+      }
     } else {
       const { error } = await admin.from("vpn_presence_sessions")
         .delete().eq("user_id", user.id).eq("device_id", deviceId);
-      if (error) return reply({ error: error.message }, 400);
+      if (error) {
+        if (error.code === "PGRST205" || error.code === "42P01") {
+          const { error: legacyError } = await admin.from("profiles")
+            .update({ vpn_last_seen_at: null }).eq("id", user.id);
+          if (legacyError) return reply({ error: legacyError.message }, 400);
+          return reply({ success: true, legacyPresence: true });
+        }
+        return reply({ error: error.message }, 400);
+      }
     }
     const { data: latest, error: latestError } = await admin.from("vpn_presence_sessions")
       .select("last_seen_at").eq("user_id", user.id)
@@ -109,7 +126,15 @@ Deno.serve(async (req: Request) => {
   if (body.action === "online-count") {
     const cutoff = new Date(Date.now() - 90_000).toISOString();
     const { data, error } = await admin.from("vpn_presence_sessions").select("user_id").gt("last_seen_at", cutoff);
-    if (error) return reply({ error: error.message }, 400);
+    if (error) {
+      if (error.code === "PGRST205" || error.code === "42P01") {
+        const { data: legacy, error: legacyError } = await admin.from("profiles")
+          .select("id").gt("vpn_last_seen_at", cutoff);
+        if (legacyError) return reply({ error: legacyError.message }, 400);
+        return reply({ count: legacy?.length ?? 0, legacyPresence: true });
+      }
+      return reply({ error: error.message }, 400);
+    }
     return reply({ count: new Set((data ?? []).map((row) => row.user_id)).size });
   }
 
