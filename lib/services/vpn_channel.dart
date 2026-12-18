@@ -61,7 +61,7 @@ class VpnChannel {
   /// Asks for VPN permission if needed; true when granted.
   /// Asks for notification permission and, when [vpn], the VPN permission.
   static Future<bool> prepare({bool vpn = true}) async {
-    if (!_isAndroid) return false;
+    if (!_isAndroid) throw _windowsVpnUnavailable();
     return await _methods.invokeMethod<bool>('prepare', {'vpn': vpn}) ?? false;
   }
 
@@ -185,6 +185,7 @@ class VpnChannel {
 
   /// Opens [url] in the browser; false if nothing could handle it.
   static Future<bool> openUrl(String url) async {
+    if (!_isAndroid) return false;
     try {
       return await _methods.invokeMethod<bool>('openUrl', {'url': url}) ?? false;
     } on PlatformException {
