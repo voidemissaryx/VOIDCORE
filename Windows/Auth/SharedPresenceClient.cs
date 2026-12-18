@@ -56,7 +56,7 @@ public sealed class SharedPresenceClient : IDisposable
         email = email.Trim();
         if (!System.Text.RegularExpressions.Regex.IsMatch(username, @"^[A-Za-z0-9_]{3,24}$"))
             throw new InvalidOperationException("Username must be 3–24 characters using letters, numbers or underscores.");
-        if (!System.Text.RegularExpressions.Regex.IsMatch(email, @"^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@gmail\\.com$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        if (!System.Text.RegularExpressions.Regex.IsMatch(email, @"^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@gmail\.com$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             throw new InvalidOperationException("Use a valid @gmail.com address.");
         if (password.Length < 8) throw new InvalidOperationException("Password must be at least 8 characters.");
 
