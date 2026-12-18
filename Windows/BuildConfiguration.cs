@@ -8,7 +8,7 @@ namespace VOIDCORE.Windows;
 internal static class BuildConfiguration
 {
     // Obfuscation at rest only: this key is part of the client and is not a server secret.
-    private const string KeyHex = "9f4a2c7d1b6e8035a8d2f1c4970be65d3a9f8c2e6b1d7045c8a3e9f2b6d1057c4";
+    private const string KeyHex = "9f4a2c7d1b6e8035a8d2f1c4970be65d3a9f8c2e6b1d7045c8a3e9f2b6d1057c";
     private const string ConfigFileName = "supabase.bin";
 
     internal static (string Url, string PublishableKey) Load()
