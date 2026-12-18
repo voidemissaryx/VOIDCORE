@@ -318,18 +318,18 @@ jobs:
           }
           $key = [Convert]::FromHexString("9f4a2c7d1b6e8035a8d2f1c4970be65d3a9f8c2e6b1d7045c8a3e9f2b6d1057c4")
           $nonce = [byte[]]::new(12)
-          [Security.Cryptography.RandomNumberGenerator]::Fill($nonce)
-          $plain = [Text.Encoding]::UTF8.GetBytes((@{ url = $env:SUPABASE_URL; publishableKey = $env:SUPABASE_PUBLISHABLE_KEY } | ConvertTo-Json -Compress))
+          [System.Security.Cryptography.RandomNumberGenerator]::Fill($nonce)
+          $plain = [System.Text.Encoding]::UTF8.GetBytes((@{ url = $env:SUPABASE_URL; publishableKey = $env:SUPABASE_PUBLISHABLE_KEY } | ConvertTo-Json -Compress))
           $cipher = [byte[]]::new($plain.Length)
           $tag = [byte[]]::new(16)
-          $aes = [Security.Cryptography.AesGcm]::new($key, 16)
+          $aes = [System.Security.Cryptography.AesGcm]::new($key, 16)
           try { $aes.Encrypt($nonce, $plain, $cipher, $tag) }
-          finally { $aes.Dispose(); [Security.Cryptography.CryptographicOperations]::ZeroMemory($key) }
+          finally { $aes.Dispose(); [System.Security.Cryptography.CryptographicOperations]::ZeroMemory($key) }
           $payload = [byte[]]::new(28 + $cipher.Length)
           [Array]::Copy($nonce, 0, $payload, 0, 12)
           [Array]::Copy($tag, 0, $payload, 12, 16)
           [Array]::Copy($cipher, 0, $payload, 28, $cipher.Length)
-          [IO.File]::WriteAllBytes("Windows/supabase.bin", $payload)
+          [System.IO.File]::WriteAllBytes("Windows/supabase.bin", $payload)
       - name: Restore native Windows project
         run: dotnet restore Windows/VOIDCORE.Windows.csproj
       - name: Publish native Windows x64 app
