@@ -84,6 +84,14 @@ public sealed class XrayBackend : IDisposable
         config["inbounds"] = inbounds;
 
         Directory.CreateDirectory(_dataDirectory);
+        var logDirectory = Path.Combine(_dataDirectory, "logs");
+        Directory.CreateDirectory(logDirectory);
+        var log = config["log"] as JsonObject ?? new JsonObject();
+        log["loglevel"] ??= "warning";
+        log["error"] = Path.Combine(logDirectory, "xray-error.log");
+        log["access"] = Path.Combine(logDirectory, "xray-access.log");
+        config["log"] = log;
+
         SaveConfig(sourceConfig);
         var effectiveConfigPath = Path.Combine(_dataDirectory, "runtime-config.json");
         await File.WriteAllTextAsync(effectiveConfigPath,
@@ -134,7 +142,7 @@ public sealed class XrayBackend : IDisposable
         {
             var code = process.ExitCode;
             lock (_sync) if (ReferenceEquals(_process, process)) _process = null;
-            throw new InvalidOperationException($"Xray بلافاصله متوقف شد (Exit code: {code}). کانفیگ، Wintun و گزارش خطا را بررسی کن.");
+            throw new InvalidOperationException($"Xray بلافاصله متوقف شد (Exit code: {code}). گزارش خطا: {Path.Combine(_dataDirectory, "logs", "xray-error.log")}");
         }
         StatusChanged?.Invoke(this, "Xray اجرا شد؛ در حال بررسی وضعیت تونل…");
     }
