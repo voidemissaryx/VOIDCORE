@@ -65,3 +65,19 @@ jobs:
           }
           & "$runtime/xray.exe" version
           if ($LASTEXITCODE -ne 0) { throw "Xray runtime validation failed." }
+
+  test-android-presence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+      - name: Install Flutter dependencies
+        working-directory: Android
+        run: flutter pub get --enforce-lockfile
+      - name: Run Android app tests
+        working-directory: Android
+        run: flutter test --no-pub
