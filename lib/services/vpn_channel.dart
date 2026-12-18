@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'mitm_ca.dart';
 
@@ -31,6 +32,11 @@ class VpnChannel {
   static const _methods = MethodChannel('bpb/core');
   static const _events = EventChannel('bpb/state');
   static Future<bool>? _supportsAppendHttpProxy;
+  static bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static UnsupportedError _windowsVpnUnavailable() => UnsupportedError(
+    'The Windows desktop interface is available, but the native Windows VPN engine has not been implemented yet.',
+  );
 
   static Future<bool> get supportsAppendHttpProxy {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
@@ -41,7 +47,7 @@ class VpnChannel {
         .then((supported) => supported ?? false);
   }
 
-  static Stream<VpnStateEvent> get states => _events.receiveBroadcastStream().map((e) {
+  static Stream<VpnStateEvent> get states => !_isAndroid ? const Stream<VpnStateEvent>.empty() : _events.receiveBroadcastStream().map((e) {
     final map = Map<String, dynamic>.from(e as Map);
     final at = (map['connectedAt'] as num?)?.toInt() ?? 0;
     return VpnStateEvent(
@@ -54,8 +60,10 @@ class VpnChannel {
 
   /// Asks for VPN permission if needed; true when granted.
   /// Asks for notification permission and, when [vpn], the VPN permission.
-  static Future<bool> prepare({bool vpn = true}) async =>
-      await _methods.invokeMethod<bool>('prepare', {'vpn': vpn}) ?? false;
+  static Future<bool> prepare({bool vpn = true}) async {
+    if (!_isAndroid) return false;
+    return await _methods.invokeMethod<bool>('prepare', {'vpn': vpn}) ?? false;
+  }
 
   static Future<void> start({
     required Map<String, dynamic> config,
@@ -73,7 +81,9 @@ class VpnChannel {
     Map<String, dynamic>? psiphonConfig,
     bool browserDialer = false,
     bool verifyConnection = false,
-  }) => _methods.invokeMethod('start', {
+  }) {
+    if (!_isAndroid) throw _windowsVpnUnavailable();
+    return _methods.invokeMethod('start', {
     'config': jsonEncode(config),
     'remark': remark,
     'perAppMode': perAppMode,
@@ -96,6 +106,7 @@ class VpnChannel {
     'browserDialer': browserDialer,
     'verifyConnection': verifyConnection,
   });
+  }
 
   /// Tests a DNS server through the Go networking module. Latency is the DNS lookup time;
   /// null latency means the server failed its DNS lookup or HTTP 204 validation.
@@ -144,7 +155,7 @@ class VpnChannel {
     return (name: file['name'] ?? '', content: file['content'] ?? '');
   }
 
-  static Future<void> stop() => _methods.invokeMethod('stop');
+  static Future<void> stop() => _isAndroid ? _methods.invokeMethod('stop') : Future<void>.value();
 
   /// Starts the setup wizard's Tor with [bridges]; returns its HTTP proxy port (SetupTor.kt).
   static Future<int> startSetupTor(List<String> bridges) async =>
@@ -197,6 +208,10 @@ class VpnChannel {
 
   /// The installed app's version (from pubspec.yaml) and the phone's ABIs, preferred first.
   static Future<({String version, List<String> abis})> appInfo() async {
+    if (!_isAndroid) {
+      final info = await PackageInfo.fromPlatform();
+      return (version: info.version, abis: const <String>[]);
+    }
     final m = await _methods.invokeMapMethod<String, dynamic>('appInfo') ?? const {};
     return (
       version: '${m['version'] ?? ''}',
@@ -206,6 +221,7 @@ class VpnChannel {
 
   /// Delay in ms through the running tunnel.
   static Future<int> measureDelay() async {
+    if (!_isAndroid) return -1;
     final ms = await _methods.invokeMethod<int>('measureDelay');
     return ms ?? -1;
   }
@@ -213,6 +229,7 @@ class VpnChannel {
   /// Proxied traffic: bytes in the last second and since connecting, sampled by the
   /// VPN service (which also shows proxy and direct rates in its notification).
   static Future<({int up, int down, int totalUp, int totalDown})> traffic() async {
+    if (!_isAndroid) return (up: 0, down: 0, totalUp: 0, totalDown: 0);
     final m = await _methods.invokeMapMethod<String, int>('trafficStats');
     return (
       up: m?['proxyUp'] ?? 0,
@@ -223,6 +240,7 @@ class VpnChannel {
   }
 
   static Future<List<InstalledApp>> installedApps() async {
+    if (!_isAndroid) return const [];
     final list = await _methods.invokeListMethod<Map>('installedApps') ?? const [];
     return list
         .map(
