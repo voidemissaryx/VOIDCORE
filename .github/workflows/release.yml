@@ -366,7 +366,7 @@ jobs:
             throw "Native Windows executable was not produced."
           }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "Windows/publish/*" -DestinationPath "dist/$env:BUILD_NAME-$env:VERSION-Windows-Portable.zip" -CompressionLevel Optimal -Force
+          Compress-Archive -Path "Windows/publish/*" -DestinationPath "dist/$env:BUILD_NAME-$env:VERSION-Windows-x64-Portable.zip" -CompressionLevel Optimal -Force
       - name: Install Inno Setup
         if: needs.prepare.outputs.output_format == 'EXE' || needs.prepare.outputs.output_format == 'All'
         run: choco install innosetup --no-progress -y
