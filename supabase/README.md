@@ -84,3 +84,17 @@ The Admin Dashboard contains Services and Accounts tabs. Services saves the enab
 maintenance, and user-notice settings to Supabase. These settings are the remote policy
 source; they do not by themselves terminate an already-running VPN tunnel. Enforcing the
 policy on every client connection and on the VPN server is a separate integration step.
+
+
+## 8. Shared Android and Windows VPN presence
+
+Apply `migrations/202612180001_cross_platform_vpn_presence.sql` after the existing VPN presence migration. Then deploy the updated `admin-users` Edge Function:
+
+```sh
+supabase db push
+supabase functions deploy admin-users
+```
+
+The Windows desktop client signs in through the same Supabase Auth project and calls this same Edge Function. Each installation sends a unique device ID and platform with a 30-second heartbeat. The server counts distinct account IDs with a fresh session across Android and Windows; multiple active devices on one account count as one connected user. Disconnecting one device removes only that device's session. Heartbeats older than 90 seconds expire from the online count.
+
+The Windows release workflow reads the same repository Actions variables as Android: `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. The publishable key is public client configuration; never put the service-role/secret key in the Windows package.
