@@ -1,304 +1,300 @@
-# Builds Android APKs and Windows x64 desktop packages into one GitHub Release:
-#   git tag v1.0.0 && git push origin v1.0.0
-#
-# The tag must match pubspec.yaml. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD,
-# KEY_ALIAS, and KEY_PASSWORD under GitHub Settings → Secrets and variables → Actions.
-name: Release
+name: VOIDCORE Release
 
 on:
-  # Releases run only for version tags or an explicit manual dispatch.
   push:
-    tags:
-      - 'v*'
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 1.4.0)'
-        required: true
+        description: "Release version (leave empty to use pubspec.yaml)"
+        required: false
         type: string
+
 permissions:
   contents: write
 
+concurrency:
+  group: voidcore-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  release:
+  prepare:
+    name: Prepare release metadata
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.release.outputs.version }}
-      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      source_ref: ${{ steps.meta.outputs.source_ref }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Resolve release version and tag
-        id: release
+      - name: Resolve version and source
+        id: meta
         env:
-          VERSION_INPUT: ${{ inputs.version }}
+          INPUT_VERSION: ${{ inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          EVENT_REF_NAME: ${{ github.ref_name }}
+          EVENT_SHA: ${{ github.sha }}
+        shell: bash
         run: |
           set -euo pipefail
-
-          # GitHub workflow inputs may contain accidental leading/trailing whitespace.
-          VERSION_INPUT="$(printf '%s' "${VERSION_INPUT:-}" | tr -d '[:space:]')"
-          VERSION="${VERSION_INPUT#v}"
-          if [[ -z "$VERSION" && "$GITHUB_REF_TYPE" == "tag" ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "$EVENT_NAME" == "push" && "$EVENT_REF" == refs/tags/* ]]; then
+            TAG="$EVENT_REF_NAME"
+            VERSION="${TAG#v}"
+            SOURCE_REF="$TAG"
+          else
+            VERSION="$(printf '%s' "${INPUT_VERSION:-}" | tr -d '[:space:]')"
+            if [[ -z "$VERSION" ]]; then
+              VERSION="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml | head -n1)"
+            fi
+            VERSION="${VERSION#v}"
+            TAG="v$VERSION"
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+              git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+              TAG_SHA="$(git rev-list -n 1 "$TAG")"
+              if [[ "$TAG_SHA" != "$EVENT_SHA" ]]; then
+                SOURCE_REF="$TAG"
+                echo "Existing tag $TAG found; building its exact commit $TAG_SHA."
+              else
+                SOURCE_REF="$EVENT_SHA"
+              fi
+            else
+              SOURCE_REF="$EVENT_SHA"
+            fi
           fi
-          if [[ -z "$VERSION" ]]; then
-            VERSION=$(awk -F'[ +]' '/^version:/ {print $2; exit}' pubspec.yaml)
-          fi
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-            echo "::error::Invalid version format. Use X.Y or X.Y.Z (for example 1.5 or 1.5.0)"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version must use X.Y.Z format, for example 2.3.4."
             exit 1
           fi
-
-          PUBSPEC_VERSION="$VERSION"
-          if [[ "$PUBSPEC_VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
-            PUBSPEC_VERSION="$PUBSPEC_VERSION.0"
+          PUBSPEC_VERSION="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml | head -n1)"
+          if [[ "$SOURCE_REF" == "$TAG" && "$PUBSPEC_VERSION" != "$VERSION" ]]; then
+            echo "::error::The tagged commit has pubspec version $PUBSPEC_VERSION, but the tag is $TAG."
+            exit 1
           fi
-
-          TAG=""
-          for candidate in "$VERSION" "v$VERSION"; do
-            if git ls-remote --exit-code --tags origin "refs/tags/$candidate" >/dev/null 2>&1; then
-              TAG="$candidate"
-              break
-            fi
-          done
-
-          if [ -n "$TAG" ]; then
-            echo "Tag $TAG already exists; building that exact tag without creating another."
-            git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
-            echo "Keeping the workflow-dispatch branch commit $(git rev-parse --short HEAD) for this rebuild."
-
-            TAG_VERSION=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
-            echo "Building existing tag $TAG (tagged pubspec version: ${TAG_VERSION:-unknown}); the existing tag is authoritative."
-            echo "EXISTING_TAG=true" >> "$GITHUB_ENV"
-          else
-            TAG="v$VERSION"
-            echo "Tag $TAG does not exist; preparing a new release."
-            BUILD_NUMBER=$(grep '^version:' pubspec.yaml | sed -E 's/.*\+([0-9]+).*/\1/')
-            BUILD_NUMBER=$((BUILD_NUMBER + 1))
-            sed -i -E "s/^version:.*/version: ${PUBSPEC_VERSION}+${BUILD_NUMBER}/" pubspec.yaml
-
-            echo "EXISTING_TAG=false" >> "$GITHUB_ENV"
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add pubspec.yaml
-            git commit -m "chore: prepare release $VERSION"
-            git tag "$TAG"
-            git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
-            git push origin "$TAG"
-          fi
-
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Resolved release: $TAG"
-          grep '^version:' pubspec.yaml
+          echo "source_ref=$SOURCE_REF" >> "$GITHUB_OUTPUT"
 
+  android:
+    name: Build Android APKs
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.source_ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
-
-      # Reuse downloaded Gradle/Kotlin artifacts to reduce Maven Central requests
-      # and avoid transient HTTP 429 rate limits on repeated release builds.
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: false
-
+          java-version: "21"
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
-
       - uses: actions/setup-go@v5
         with:
           go-version: stable
           cache: false
-
-      - name: Validate bundled scanner CIDRs
-        working-directory: scanner
-        run: go run ./cmd/normalize_scanner_cidrs --check ../assets/scanner
-
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.7
           channel: stable
           cache: true
-
-      - name: Psiphon exit (built from source with the NDK)
+      - name: Validate bundled scanner CIDRs
+        working-directory: scanner
+        run: go run ./cmd/normalize_scanner_cidrs --check ../assets/scanner
+      - name: Build Psiphon exit
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: bash scripts/build_psiphon.sh
-
-      - name: Tor and lyrebird (Tor Project's expert bundles, hash-checked)
+      - name: Fetch Tor and lyrebird
         run: bash scripts/fetch_tor.sh
-
-      - name: Xray core (built from xray/ with gomobile and the NDK)
+      - name: Build Xray core
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: bash scripts/build_xray.sh
-
-      - name: Free Go build cache before APK packaging
+      - name: Free Go build cache
         run: |
           go clean -cache -modcache
           df -h /
-
-      - name: Routing data (Chocolate4U/Iran-v2ray-rules, latest)
+      - name: Fetch routing data
         run: bash scripts/fetch_geo.sh
-
       - name: Minify worker
         working-directory: worker
         run: |
           npm install --no-package-lock --no-audit --no-fund
           npm run minify
-
-      - name: Tor bridges for the setup wizard (fresh each build)
+      - name: Fetch Tor bridges
         run: bash scripts/fetch_tor_bridges.sh
-
-      - run: flutter pub get --enforce-lockfile
-
-      - run: flutter test --no-pub
-
-      - name: Sign release APKs
+      - name: Install Flutter dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Run Flutter tests
+        run: flutter test --no-pub
+      - name: Configure Android release signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        shell: bash
         run: |
           set -euo pipefail
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Release signing secrets are missing. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in GitHub Settings > Secrets and variables > Actions."
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::Missing Android signing secrets. Configure KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in repository Actions secrets."
             exit 1
           fi
-
           mkdir -p android/keystore
-          cleanup() {
-            rm -f android/key.properties android/keystore/release.jks
-          }
-          trap cleanup EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/keystore/release.jks
-          keytool -list -keystore android/keystore/release.jks \
-            -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          keytool -list -keystore android/keystore/release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
           {
             printf 'storeFile=../keystore/release.jks\n'
             printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
             printf 'keyAlias=%s\n' "$KEY_ALIAS"
             printf 'keyPassword=%s\n' "$KEY_PASSWORD"
           } > android/key.properties
+      - name: Build split APKs and universal APK
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
           mkdir -p dist
           flutter build apk --release --split-per-abi --no-pub \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          declare -A ABI_NAMES=(
+            [arm64-v8a]="Android-ARM64"
+            [armeabi-v7a]="Android-ARMv7"
+            [x86_64]="Android-x86_64"
+          )
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            apk="build/app/outputs/flutter-apk/app-$abi-release.apk"
-            if [ ! -s "$apk" ]; then
-              echo "::error::Expected APK was not created: $apk"
-              exit 1
-            fi
-            case "$abi" in
-              arm64-v8a) asset_arch="Android-ARM64" ;;
-              armeabi-v7a) asset_arch="Android-ARMv7" ;;
-              x86_64) asset_arch="Android-x86_64" ;;
-              *) echo "::error::Unsupported Android ABI: $abi"; exit 1 ;;
-            esac
-            cp "$apk" "dist/VOIDCORE-$VERSION-$asset_arch.apk"
+            source_apk="build/app/outputs/flutter-apk/app-$abi-release.apk"
+            [[ -s "$source_apk" ]] || { echo "::error::Missing APK: $source_apk"; exit 1; }
+            cp "$source_apk" "dist/VOIDCORE-$VERSION-${ABI_NAMES[$abi]}.apk"
           done
-
           flutter build apk --release --no-pub \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
-          apk="build/app/outputs/flutter-apk/app-release.apk"
-          if [ ! -s "$apk" ]; then
-            echo "::error::Expected universal APK was not created: $apk"
-            exit 1
-          fi
-          cp "$apk" "dist/VOIDCORE-$VERSION-Android-Universal.apk"
-
-      - name: Generate Android APK SHA-256 checksums
-        run: sha256sum dist/VOIDCORE-*.apk > dist/SHA256SUMS
-
-      - name: Publish GitHub Release and create tag
-        uses: softprops/action-gh-release@v2
+          universal_apk="build/app/outputs/flutter-apk/app-release.apk"
+          [[ -s "$universal_apk" ]] || { echo "::error::Universal APK was not created."; exit 1; }
+          cp "$universal_apk" "dist/VOIDCORE-$VERSION-Android-Universal.apk"
+      - name: Remove signing material
+        if: always()
+        run: rm -f android/key.properties android/keystore/release.jks
+      - name: Upload Android build artifacts
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ env.TAG }}
-          target_commitish: ${{ github.sha }}
-          name: VOIDCORE ${{ env.VERSION }}
-          body_path: RELEASE_NOTES.md
-          overwrite_files: true
-          files: |
-            dist/*.apk
-            dist/SHA256SUMS
-
+          name: voidcore-android-${{ needs.prepare.outputs.version }}
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 2
 
   windows:
-    name: Build Windows desktop packages
-    needs: release
+    name: Build Windows x64 installer and portable package
+    needs: prepare
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.release.outputs.tag }}
-
+          ref: ${{ needs.prepare.outputs.source_ref }}
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.7
           channel: stable
           cache: true
-
-      - name: Generate the Flutter Windows runner
+      - name: Generate Windows desktop runner
         shell: pwsh
         run: |
+          flutter config --enable-windows-desktop
           flutter create --platforms=windows --project-name bpb .
           if (!(Test-Path "windows/runner/Runner.rc")) {
-            throw "Flutter Windows runner generation failed."
+            throw "Flutter did not generate the Windows runner."
           }
-          $runner = "windows/runner/flutter_window.cpp"
-          if (Test-Path $runner) {
-            (Get-Content $runner -Raw).Replace('L"bpb"', 'L"VOIDCORE"') | Set-Content $runner -NoNewline
-          }
-
-      - name: Resolve Windows dependencies
-        run: flutter pub get
-
-      - name: Build Windows x64
+      - name: Install Flutter dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Build Windows x64 application
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          flutter build windows --release --dart-define=SUPABASE_URL="$env:SUPABASE_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$env:SUPABASE_PUBLISHABLE_KEY"
-
+        run: flutter build windows --release --dart-define=SUPABASE_URL="$env:SUPABASE_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$env:SUPABASE_PUBLISHABLE_KEY"
       - name: Package portable ZIP
         shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           $ErrorActionPreference = "Stop"
-          $version = "${{ needs.release.outputs.version }}"
           $source = "build/windows/x64/runner/Release"
-          if (!(Test-Path "$source/bpb.exe")) { throw "Windows executable was not produced." }
+          if (!(Test-Path "$source/bpb.exe")) {
+            throw "Windows executable was not produced at $source/bpb.exe"
+          }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "$source/*" -DestinationPath "dist/VOIDCORE-$version-Windows-x64-Portable.zip" -Force
-
+          Compress-Archive -Path "$source/*" -DestinationPath "dist/VOIDCORE-$env:VERSION-Windows-x64-Portable.zip" -CompressionLevel Optimal -Force
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
-
-      - name: Build Windows installer
+      - name: Build Windows Setup.exe
         shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           $ErrorActionPreference = "Stop"
-          $version = "${{ needs.release.outputs.version }}"
-          $env:VOIDCORE_VERSION = $version
-          & "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" "windows/installer/voidcore.iss"
-          if (!(Test-Path "dist/VOIDCORE-$version-Windows-x64-Setup.exe")) { throw "Windows installer was not produced." }
+          $env:VOIDCORE_VERSION = $env:VERSION
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "windows/installer/voidcore.iss"
+          if (!(Test-Path "dist/VOIDCORE-$env:VERSION-Windows-x64-Setup.exe")) {
+            throw "Windows installer was not produced."
+          }
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: voidcore-windows-x64-${{ needs.prepare.outputs.version }}
+          path: |
+            dist/*-Windows-x64-Setup.exe
+            dist/*-Windows-x64-Portable.zip
+          if-no-files-found: error
+          retention-days: 2
 
-      - name: Upload Windows assets to the existing release
+  publish:
+    name: Publish one combined GitHub Release
+    needs: [prepare, android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.source_ref }}
+      - name: Download Android and Windows packages
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Verify release assets and create checksums
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          test -s "dist/VOIDCORE-$VERSION-Android-ARM64.apk"
+          test -s "dist/VOIDCORE-$VERSION-Android-ARMv7.apk"
+          test -s "dist/VOIDCORE-$VERSION-Android-x86_64.apk"
+          test -s "dist/VOIDCORE-$VERSION-Android-Universal.apk"
+          test -s "dist/VOIDCORE-$VERSION-Windows-x64-Setup.exe"
+          test -s "dist/VOIDCORE-$VERSION-Windows-x64-Portable.zip"
+          (cd dist && sha256sum VOIDCORE-* > SHA256SUMS)
+          ls -lh dist
+      - name: Publish all platforms in one GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ needs.release.outputs.tag }}
-          name: VOIDCORE ${{ needs.release.outputs.version }}
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          target_commitish: ${{ needs.prepare.outputs.source_ref }}
+          name: VOIDCORE ${{ needs.prepare.outputs.version }}
+          body_path: RELEASE_NOTES.md
           overwrite_files: true
+          fail_on_unmatched_files: true
           files: |
+            dist/VOIDCORE-*.apk
             dist/VOIDCORE-*-Windows-x64-Setup.exe
             dist/VOIDCORE-*-Windows-x64-Portable.zip
+            dist/SHA256SUMS
