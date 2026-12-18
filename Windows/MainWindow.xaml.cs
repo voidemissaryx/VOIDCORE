@@ -12,6 +12,9 @@ public partial class MainWindow : Window
     private readonly System.Windows.Threading.DispatcherTimer _countRefresh = new() { Interval = TimeSpan.FromSeconds(5) };
     private bool _creatingAccount;
     private bool _awaitingVerification;
+    private bool _forgotPassword;
+    private bool _resetCodeSent;
+    private bool _signInCodeSent;
 
     public MainWindow()
     {
@@ -73,6 +76,14 @@ public partial class MainWindow : Window
         CreateAccountButton.IsEnabled = true;
         VerifyButton.Visibility = Visibility.Collapsed;
         ResendCodeButton.Visibility = Visibility.Collapsed;
+        ForgotPasswordButton.Visibility = Visibility.Visible;
+        SendSignInCodeButton.Visibility = Visibility.Visible;
+        SendRecoveryButton.Visibility = Visibility.Collapsed;
+        ResetPasswordButton.Visibility = Visibility.Collapsed;
+        BackToSignInButton.Visibility = Visibility.Collapsed;
+        PasswordHintText.Visibility = Visibility.Collapsed;
+        ForgotPasswordButton.IsEnabled = true;
+        SendSignInCodeButton.IsEnabled = true;
         SwitchAuthModeButton.Visibility = Visibility.Visible;
         SwitchAuthModeButton.Content = "Create an account";
         AuthTitleText.Text = "Welcome back.";
@@ -87,6 +98,14 @@ public partial class MainWindow : Window
     {
         _creatingAccount = !_creatingAccount;
         _awaitingVerification = false;
+        _forgotPassword = false;
+        _resetCodeSent = false;
+        _signInCodeSent = false;
+        ForgotPasswordButton.Visibility = _creatingAccount ? Visibility.Collapsed : Visibility.Visible;
+        SendSignInCodeButton.Visibility = _creatingAccount ? Visibility.Collapsed : Visibility.Visible;
+        SendRecoveryButton.Visibility = Visibility.Collapsed;
+        ResetPasswordButton.Visibility = Visibility.Collapsed;
+        BackToSignInButton.Visibility = Visibility.Collapsed;
         UsernameBox.Visibility = _creatingAccount ? Visibility.Visible : Visibility.Collapsed;
         ConfirmPasswordBox.Visibility = _creatingAccount ? Visibility.Visible : Visibility.Collapsed;
         SignInButton.Visibility = _creatingAccount ? Visibility.Collapsed : Visibility.Visible;
@@ -94,10 +113,102 @@ public partial class MainWindow : Window
         VerifyButton.Visibility = Visibility.Collapsed;
         VerificationCodeBox.Visibility = Visibility.Collapsed;
         ResendCodeButton.Visibility = Visibility.Collapsed;
+        SwitchAuthModeButton.Visibility = Visibility.Visible;
         SwitchAuthModeButton.Content = _creatingAccount ? "Back to sign in" : "Create an account";
         AuthTitleText.Text = _creatingAccount ? "Create your account." : "Welcome back.";
         AuthSubtitleText.Text = _creatingAccount ? "Your VOIDCORE ID works across Android and Windows." : "Sign in to access your VOIDCORE account.";
         AccountStatusText.Text = "Use your shared VOIDCORE account on every device.";
+    }
+
+    private void ForgotPassword_Click(object sender, RoutedEventArgs e)
+    {
+        _forgotPassword = true;
+        _resetCodeSent = false;
+        _creatingAccount = false;
+        PasswordBox.Clear(); ConfirmPasswordBox.Clear(); VerificationCodeBox.Clear();
+        UsernameBox.Visibility = Visibility.Collapsed;
+        PasswordBox.Visibility = Visibility.Collapsed;
+        ConfirmPasswordBox.Visibility = Visibility.Collapsed;
+        VerificationCodeBox.Visibility = Visibility.Collapsed;
+        SignInButton.Visibility = Visibility.Collapsed;
+        CreateAccountButton.Visibility = Visibility.Collapsed;
+        VerifyButton.Visibility = Visibility.Collapsed;
+        ResendCodeButton.Visibility = Visibility.Collapsed;
+        SwitchAuthModeButton.Visibility = Visibility.Collapsed;
+        ForgotPasswordButton.Visibility = Visibility.Collapsed;
+        SendSignInCodeButton.Visibility = Visibility.Collapsed;
+        SendRecoveryButton.Visibility = Visibility.Visible;
+        ResetPasswordButton.Visibility = Visibility.Collapsed;
+        BackToSignInButton.Visibility = Visibility.Visible;
+        AuthTitleText.Text = "Reset your password.";
+        AuthSubtitleText.Text = "We will send a 6-digit recovery code to your Gmail address.";
+        AccountStatusText.Text = "Enter the email linked to your VOIDCORE account.";
+    }
+
+    private void BackToSignIn_Click(object sender, RoutedEventArgs e) => ResetAuthUi();
+
+    private async void SendRecovery_Click(object sender, RoutedEventArgs e)
+    {
+        SendRecoveryButton.IsEnabled = false;
+        try
+        {
+            await _shared.SendPasswordResetAsync(EmailBox.Text);
+            _resetCodeSent = true;
+            VerificationCodeBox.Visibility = Visibility.Visible;
+            PasswordBox.Visibility = Visibility.Visible;
+            ConfirmPasswordBox.Visibility = Visibility.Visible;
+            PasswordHintText.Visibility = Visibility.Visible;
+            SendRecoveryButton.Visibility = Visibility.Collapsed;
+            ResetPasswordButton.Visibility = Visibility.Visible;
+            AuthSubtitleText.Text = "Enter the 6-digit recovery code and choose a new password.";
+            PasswordBox.ToolTip = "New password";
+            ConfirmPasswordBox.ToolTip = "Confirm new password";
+            AccountStatusText.Text = "Recovery code sent. Check Inbox and Spam/Junk.";
+        }
+        catch (Exception ex) { AccountStatusText.Text = ex.Message; }
+        finally { SendRecoveryButton.IsEnabled = true; }
+    }
+
+    private async void ResetPassword_Click(object sender, RoutedEventArgs e)
+    {
+        ResetPasswordButton.IsEnabled = false;
+        try
+        {
+            if (PasswordBox.Password != ConfirmPasswordBox.Password)
+                throw new InvalidOperationException("Passwords do not match.");
+            await _shared.ResetPasswordWithCodeAsync(EmailBox.Text, VerificationCodeBox.Text, PasswordBox.Password);
+            AccountStatusText.Text = "Password changed. Your account is ready.";
+            SetAuthenticatedUi();
+            await RefreshOnlineCountAsync();
+        }
+        catch (Exception ex) { AccountStatusText.Text = ex.Message; }
+        finally { ResetPasswordButton.IsEnabled = true; }
+    }
+
+    private async void SendSignInCode_Click(object sender, RoutedEventArgs e)
+    {
+        SendSignInCodeButton.IsEnabled = false;
+        try
+        {
+            await _shared.SendSignInCodeAsync(EmailBox.Text);
+            _signInCodeSent = true;
+            PasswordBox.Visibility = Visibility.Collapsed;
+            VerificationCodeBox.Visibility = Visibility.Visible;
+            SignInButton.Visibility = Visibility.Collapsed;
+            CreateAccountButton.Visibility = Visibility.Collapsed;
+            VerifyButton.Visibility = Visibility.Visible;
+            VerifyButton.Content = "Verify and sign in";
+            ResendCodeButton.Visibility = Visibility.Visible;
+            SwitchAuthModeButton.Visibility = Visibility.Collapsed;
+            ForgotPasswordButton.Visibility = Visibility.Collapsed;
+            SendSignInCodeButton.Visibility = Visibility.Collapsed;
+            BackToSignInButton.Visibility = Visibility.Visible;
+            AuthTitleText.Text = "Check your email.";
+            AuthSubtitleText.Text = "Enter the 6-digit sign-in code sent to your Gmail address.";
+            AccountStatusText.Text = "A sign-in code has been sent.";
+        }
+        catch (Exception ex) { AccountStatusText.Text = ex.Message; }
+        finally { SendSignInCodeButton.IsEnabled = true; }
     }
 
     private async void SignIn_Click(object sender, RoutedEventArgs e)
@@ -149,7 +260,11 @@ public partial class MainWindow : Window
         AccountStatusText.Text = "Verifying your email…";
         try
         {
-            await _shared.VerifySignUpAsync(EmailBox.Text, VerificationCodeBox.Text);
+            if (_signInCodeSent)
+                await _shared.VerifySignInCodeAsync(EmailBox.Text, VerificationCodeBox.Text);
+            else
+                await _shared.VerifySignUpAsync(EmailBox.Text, VerificationCodeBox.Text);
+            _signInCodeSent = false;
             AccountStatusText.Text = "Email verified. Your VOIDCORE account is ready.";
             SetAuthenticatedUi();
             await RefreshOnlineCountAsync();
@@ -163,7 +278,10 @@ public partial class MainWindow : Window
         ResendCodeButton.IsEnabled = false;
         try
         {
-            await _shared.ResendSignUpCodeAsync(EmailBox.Text);
+            if (_signInCodeSent)
+                await _shared.SendSignInCodeAsync(EmailBox.Text);
+            else
+                await _shared.ResendSignUpCodeAsync(EmailBox.Text);
             AccountStatusText.Text = "A new verification code was sent. Check Inbox and Spam/Junk.";
         }
         catch (Exception ex) { AccountStatusText.Text = ex.Message; }
