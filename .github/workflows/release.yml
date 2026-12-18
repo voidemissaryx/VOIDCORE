@@ -5,10 +5,35 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
+      build_name:
+        description: "Build name used for generated output files"
+        required: false
+        default: "VOIDCORE"
+        type: string
       version:
-        description: "Release version (leave empty to use Android/pubspec.yaml)"
+        description: "App version (leave empty to use Android/pubspec.yaml)"
         required: false
         type: string
+      platform:
+        description: "Target platform"
+        required: true
+        default: "All"
+        type: choice
+        options:
+          - Android
+          - Windows
+          - All
+      output_format:
+        description: "Output package format"
+        required: true
+        default: "All"
+        type: choice
+        options:
+          - APK
+          - AAB
+          - EXE
+          - ZIP
+          - All
 
 permissions:
   contents: write
