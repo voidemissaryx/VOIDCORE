@@ -4,7 +4,7 @@
 #define AppExeName "bpb.exe"
 
 [Setup]
-AppId={{B1A1A62D-9F3C-4D56-AE15-VOIDCORE0001}
+AppId={{B1A1A62D-9F3C-4D56-AE15-9D8F4A4E0001}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
