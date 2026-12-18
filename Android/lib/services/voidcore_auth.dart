@@ -270,8 +270,34 @@ class VoidcoreAuthService {
 
   Future<String> _presenceDeviceId() async {
     var id = await _storage.read(key: _deviceIdKey);
-    if (id != null && RegExp(r'^[0-9a-fA-F-]{36}
+    if (id != null && id.length == 36 && id.contains('-')) return id;
+    final random = math.Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    id = '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+    await _storage.write(key: _deviceIdKey, value: id);
+    return id;
+  }
 
+  /// Reports this installation independently, allowing several devices on one account.
+  Future<void> updateVpnPresence(bool online) async {
+    final token = await _getAccessToken();
+    if (token == null || !isConfigured) return;
+    try {
+      await http.post(
+        Uri.parse('$_base/functions/v1/admin-users'),
+        headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'action': 'presence', 'online': online,
+          'deviceId': await _presenceDeviceId(), 'platform': 'android',
+        }),
+      ).timeout(const Duration(seconds: 7));
+    } catch (_) {
+      // Presence is best-effort and must never interrupt a VPN session.
+    }
+  }
   /// Returns only the aggregate count of accounts with a fresh VPN heartbeat.
   Future<int?> getOnlineUserCount() async {
     final token = await _getAccessToken();
