@@ -76,22 +76,6 @@ jobs:
           & "$runtime/xray.exe" version
           if ($LASTEXITCODE -ne 0) { throw "Xray runtime validation failed." }
 
-  test-android-presence:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.7
-          channel: stable
-          cache: true
-      - name: Install Flutter dependencies
-        working-directory: Android
-        run: flutter pub get --enforce-lockfile
-      - name: Analyze Android shared-auth presence client
-        working-directory: Android
-        run: dart analyze lib/services/voidcore_auth.dart lib/ui/voidcore_account_page.dart
-
       - name: Package Windows portable build
         shell: pwsh
         run: |
@@ -112,3 +96,19 @@ jobs:
           path: Windows/VOIDCORE-Windows-x64-portable.zip
           if-no-files-found: error
           retention-days: 14
+
+  test-android-presence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+      - name: Install Flutter dependencies
+        working-directory: Android
+        run: flutter pub get --enforce-lockfile
+      - name: Analyze Android shared-auth presence client
+        working-directory: Android
+        run: dart analyze lib/services/voidcore_auth.dart lib/ui/voidcore_account_page.dart
