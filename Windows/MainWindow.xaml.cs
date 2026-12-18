@@ -11,7 +11,17 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         ConfigEditor.Text = _backend.LoadSavedConfig();
-        _backend.StatusChanged += (_, status) => Dispatcher.Invoke(() => DetailText.Text = status);
+        _backend.StatusChanged += (_, status) => Dispatcher.Invoke(() =>
+        {
+            DetailText.Text = status;
+            if (status == "اتصال متوقف شد.")
+            {
+                StatusText.Text = "DISCONNECTED";
+                StatusText.Foreground = System.Windows.Media.Brushes.Orange;
+                DisconnectButton.IsEnabled = false;
+                ConnectButton.IsEnabled = true;
+            }
+        });
         Closed += (_, _) => _backend.Dispose();
     }
 
