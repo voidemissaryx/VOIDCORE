@@ -220,7 +220,7 @@ jobs:
           ref: ${{ needs.prepare.outputs.source_ref }}
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "8.0.x"
+          dotnet-version: "10.0.x"
       - name: Restore native Windows project
         run: dotnet restore Windows/VOIDCORE.Windows.csproj
       - name: Publish native Windows x64 app
