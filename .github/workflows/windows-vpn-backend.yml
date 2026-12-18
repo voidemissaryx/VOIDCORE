@@ -91,3 +91,24 @@ jobs:
       - name: Analyze Android shared-auth presence client
         working-directory: Android
         run: dart analyze lib/services/voidcore_auth.dart lib/ui/voidcore_account_page.dart
+
+      - name: Package Windows portable build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (!(Test-Path "Windows/publish/VOIDCORE.exe")) {
+            throw "Published VOIDCORE.exe was not found."
+          }
+          $package = "Windows/VOIDCORE-Windows-x64-portable.zip"
+          if (Test-Path $package) { Remove-Item $package -Force }
+          Compress-Archive -Path "Windows/publish/*" -DestinationPath $package -CompressionLevel Optimal
+          if (!(Test-Path $package) -or (Get-Item $package).Length -eq 0) {
+            throw "Windows portable ZIP was not created."
+          }
+      - name: Upload Windows portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: VOIDCORE-Windows-x64-portable
+          path: Windows/VOIDCORE-Windows-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 14
