@@ -1,31 +1,43 @@
 # VOIDCORE for Windows
 
-This is a native **C# / WPF** Windows client. It runs the official Xray Core Windows x64 runtime with Xray's native TUN inbound and Wintun adapter.
+The native WPF client shares the existing VOIDCORE Supabase account system and VPN presence backend with Android.
 
-## Build locally
+## Shared Android + Windows account and presence
 
-Install the .NET 10 SDK, then run:
+- Sign in with the same VOIDCORE email/password used by Android.
+- The Windows client stores refresh/access tokens encrypted with Windows DPAPI for the current Windows user.
+- Each installation has its own persistent device ID and reports a heartbeat every 30 seconds while its VPN tunnel is active.
+- Android and Windows use the same protected `admin-users` Edge Function. Connected-user count is the number of distinct VOIDCORE accounts with a fresh heartbeat across both platforms. If one account is connected on multiple devices, it is counted once.
+- A disconnected installation removes only its own presence row. Other active devices on the same account remain online.
+- Stale heartbeats expire after 90 seconds, covering app crashes and lost internet.
 
-```powershell
-dotnet restore Windows/VOIDCORE.Windows.csproj
-dotnet publish Windows/VOIDCORE.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o Windows/publish
+The Windows package needs `supabase.json` beside `VOIDCORE.exe`:
+
+```json
+{ "url": "https://YOUR-PROJECT.supabase.co", "publishableKey": "YOUR_SUPABASE_PUBLISHABLE_KEY" }
 ```
 
-For a working VPN package, also place the contents of the official Xray Core Windows x64 release archive in `Windows/publish/Runtime/xray/`. That folder must contain `xray.exe` and the matching official `wintun.dll`. The GitHub Actions release workflow downloads and SHA-256 verifies the pinned upstream archive automatically.
+This contains only the public Supabase URL and publishable key, never the service-role key. Release CI writes this file from the repository Actions variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
 
-## Connect
+## Required Supabase deployment
 
-1. Launch VOIDCORE and paste a complete Xray JSON profile containing at least one outbound.
-2. Select **Connect** and approve the Windows Administrator prompt.
-3. Xray creates the Wintun adapter and applies the IPv4 default route and DNS settings.
-4. Select **Disconnect** to stop Xray and let it clean up the tunnel, routes, DNS and temporary WFP rules.
+Before cross-platform presence can work, apply:
 
-Profiles are saved under `%LOCALAPPDATA%\VOIDCORE\windows-config.json`; this file may contain credentials and should be treated as secret.
+`supabase/migrations/202612180001_cross_platform_vpn_presence.sql`
 
-## Current implementation scope
+and deploy the updated Edge Function:
 
-- Xray TUN inbound, Wintun runtime, IPv4 full-tunnel routing and DNS are integrated.
-- IPv6 is protected against bypass by the TUN leak-protection option, but is not yet routed through the tunnel.
-- DNS Changer, IP Changer, live traffic counters, latency monitor, account sync and a dedicated Windows service are not part of this first backend milestone.
-- The UI process remains unelevated; only Xray is launched with the Windows Administrator consent prompt.
-- A running Xray process is shown as connected. A separate external-IP reachability check is still needed for end-to-end verification.
+`supabase/functions/admin-users/index.ts`
+
+The function uses the existing server-side service-role/secret key. Never put that key in either app.
+
+## Windows VPN runtime
+
+The Windows app runs the official Xray Core Windows x64 runtime with Xray's native TUN inbound and Wintun adapter. The Windows release workflow downloads and SHA-256 verifies the pinned upstream Xray archive.
+
+## Current limitations
+
+- Windows uses the existing VOIDCORE email/password account system; account registration and email-code recovery are still handled on Android/web.
+- IPv4 full-tunnel routing and DNS are configured by Xray TUN. IPv6 is protected against bypass but not routed.
+- DNS Changer, IP Changer, live traffic counters, latency checks, and account sync beyond shared authentication/presence remain separate implementation work.
+- A running Xray process is not yet a full external-IP reachability check.
