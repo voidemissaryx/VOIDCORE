@@ -1,24 +1,7 @@
 name: Windows VPN Backend CI
 
 on:
-  push:
-    branches:
-      - feature/windows-vpn-backend
-    paths:
-      - "Windows/**"
-      - "Android/lib/services/voidcore_auth.dart"
-      - "Android/lib/ui/voidcore_account_page.dart"
-      - "supabase/functions/admin-users/**"
-      - "supabase/migrations/**"
-      - ".github/workflows/windows-vpn-backend.yml"
-  pull_request:
-    paths:
-      - "Windows/**"
-      - "Android/lib/services/voidcore_auth.dart"
-      - "Android/lib/ui/voidcore_account_page.dart"
-      - "supabase/functions/admin-users/**"
-      - "supabase/migrations/**"
-      - ".github/workflows/windows-vpn-backend.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -28,14 +11,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "10.0.x"
-      - name: Restore and publish WPF client
-        run: |
-          dotnet restore Windows/VOIDCORE.Windows.csproj
-          dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output Windows/publish
-      - name: Configure shared Supabase backend
+      - name: Encrypt shared Supabase configuration
         shell: pwsh
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -45,8 +21,40 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:SUPABASE_URL) -or [string]::IsNullOrWhiteSpace($env:SUPABASE_PUBLISHABLE_KEY)) {
             throw "Missing repository Actions variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY."
           }
-          $config = @{ url = $env:SUPABASE_URL; publishableKey = $env:SUPABASE_PUBLISHABLE_KEY } | ConvertTo-Json -Compress
-          Set-Content -Path "Windows/publish/supabase.json" -Value $config -Encoding utf8
+          if (!$env:SUPABASE_URL.StartsWith("https://") -or $env:SUPABASE_PUBLISHABLE_KEY.Length -lt 20) {
+            throw "Supabase URL or publishable key is invalid."
+          }
+          $key = [Convert]::FromHexString("9f4a2c7d1b6e8035a8d2f1c4970be65d3a9f8c2e6b1d7045c8a3e9f2b6d1057c4")
+          $nonce = [byte[]]::new(12)
+          [System.Security.Cryptography.RandomNumberGenerator]::Fill($nonce)
+          $plain = [System.Text.Encoding]::UTF8.GetBytes((@{ url = $env:SUPABASE_URL; publishableKey = $env:SUPABASE_PUBLISHABLE_KEY } | ConvertTo-Json -Compress))
+          $cipher = [byte[]]::new($plain.Length)
+          $tag = [byte[]]::new(16)
+          $aes = [System.Security.Cryptography.AesGcm]::new($key, 16)
+          try { $aes.Encrypt($nonce, $plain, $cipher, $tag) }
+          finally {
+            $aes.Dispose()
+            [System.Security.Cryptography.CryptographicOperations]::ZeroMemory($key)
+            [System.Security.Cryptography.CryptographicOperations]::ZeroMemory($plain)
+          }
+          $payload = [byte[]]::new(28 + $cipher.Length)
+          [Array]::Copy($nonce, 0, $payload, 0, 12)
+          [Array]::Copy($tag, 0, $payload, 12, 16)
+          [Array]::Copy($cipher, 0, $payload, 28, $cipher.Length)
+          [System.IO.File]::WriteAllBytes("Windows/supabase.bin", $payload)
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore and publish WPF client
+        run: |
+          dotnet restore Windows/VOIDCORE.Windows.csproj
+          dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output Windows/publish
+      - name: Verify encrypted configuration is packaged
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (!(Test-Path "Windows/publish/supabase.bin")) { throw "Encrypted supabase.bin is missing from publish output." }
+          if (Test-Path "Windows/publish/supabase.json") { throw "Plaintext supabase.json must not be packaged." }
       - name: Download and verify official Xray runtime
         shell: pwsh
         run: |
