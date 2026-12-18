@@ -1,4 +1,4 @@
-# Builds and publishes split and universal APKs when a matching version tag is pushed:
+# Builds and publishes clearly named Android APK variants when a matching version tag is pushed:
 #   git tag v1.0.0 && git push origin v1.0.0
 #
 # The tag must match pubspec.yaml. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD,
@@ -194,7 +194,13 @@ jobs:
               echo "::error::Expected APK was not created: $apk"
               exit 1
             fi
-            cp "$apk" "dist/voidcore-$VERSION-$abi.apk"
+            case "$abi" in
+              arm64-v8a) asset_arch="Android-ARM64" ;;
+              armeabi-v7a) asset_arch="Android-ARMv7" ;;
+              x86_64) asset_arch="Android-x86_64" ;;
+              *) echo "::error::Unsupported Android ABI: $abi"; exit 1 ;;
+            esac
+            cp "$apk" "dist/VOIDCORE-$VERSION-$asset_arch.apk"
           done
 
           flutter build apk --release --no-pub \
@@ -205,10 +211,10 @@ jobs:
             echo "::error::Expected universal APK was not created: $apk"
             exit 1
           fi
-          cp "$apk" "dist/voidcore-$VERSION-universal.apk"
+          cp "$apk" "dist/VOIDCORE-$VERSION-Android-Universal.apk"
 
-      - name: Generate APK SHA-256 checksums
-        run: sha256sum dist/voidcore-*.apk > dist/SHA256SUMS
+      - name: Generate Android APK SHA-256 checksums
+        run: sha256sum dist/VOIDCORE-*.apk > dist/SHA256SUMS
 
       - name: Publish GitHub Release and create tag
         uses: softprops/action-gh-release@v2
