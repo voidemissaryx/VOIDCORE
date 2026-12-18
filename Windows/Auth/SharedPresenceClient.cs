@@ -23,12 +23,9 @@ public sealed class SharedPresenceClient : IDisposable
 
     public SharedPresenceClient()
     {
-        _baseUrl = BuildConfiguration.SupabaseUrl.TrimEnd('/');
-        _publishableKey = BuildConfiguration.SupabasePublishableKey;
-        if (string.IsNullOrWhiteSpace(_baseUrl) || string.IsNullOrWhiteSpace(_publishableKey))
-            throw new InvalidOperationException("Supabase configuration is missing. Rebuild VOIDCORE with SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.");
-        if (!_baseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || _publishableKey.Length < 20)
-            throw new InvalidOperationException("Supabase configuration is invalid.");
+        var supabase = BuildConfiguration.Load();
+        _baseUrl = supabase.Url;
+        _publishableKey = supabase.PublishableKey;
         var dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VOIDCORE");
         Directory.CreateDirectory(dataDir);
         _sessionPath = Path.Combine(dataDir, "session.dat");
