@@ -1,4 +1,4 @@
-# 🚀 VOIDCORE VPN — Version 2.3.3
+# 🚀 VOIDCORE VPN — Version 2.3.5
 
 A stability and administration update focused on cleaner controls, flexible access management, and DNS configuration.
 
@@ -20,7 +20,7 @@ A stability and administration update focused on cleaner controls, flexible acce
 
 ## 🔧 Stability
 - Fixed a duplicated code fragment in the admin DNS editor that prevented Android release builds.
-- Updated the Android app version to **2.3.3** (build **31**).
+- Updated the app version to **2.3.5** (Android build **33**).
 
 ---
 
