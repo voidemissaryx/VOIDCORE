@@ -1,0 +1,167 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace VOIDCORE.Windows.VpnBackend;
+
+public sealed class XrayBackend : IDisposable
+{
+    private readonly string _runtimeDirectory =
+        Path.Combine(AppContext.BaseDirectory, "Runtime", "xray");
+    private readonly string _dataDirectory =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VOIDCORE");
+    private readonly object _sync = new();
+    private Process? _process;
+
+    public event EventHandler<string>? StatusChanged;
+    public bool IsRunning
+    {
+        get { lock (_sync) return _process is { HasExited: false }; }
+    }
+
+    public string SavedConfigPath => Path.Combine(_dataDirectory, "windows-config.json");
+
+    public string LoadSavedConfig()
+    {
+        try { return File.Exists(SavedConfigPath) ? File.ReadAllText(SavedConfigPath) : ""; }
+        catch { return ""; }
+    }
+
+    public void SaveConfig(string json)
+    {
+        Directory.CreateDirectory(_dataDirectory);
+        File.WriteAllText(SavedConfigPath, json);
+    }
+
+    public async Task StartAsync(string sourceConfig)
+    {
+        if (string.IsNullOrWhiteSpace(sourceConfig))
+            throw new InvalidOperationException("ابتدا کانفیگ JSON مربوط به Xray را وارد کن.");
+
+        var executable = Path.Combine(_runtimeDirectory, "xray.exe");
+        var wintun = Path.Combine(_runtimeDirectory, "wintun.dll");
+        if (!File.Exists(executable) || !File.Exists(wintun))
+            throw new FileNotFoundException("موتور Xray یا فایل رسمی wintun.dll پیدا نشد. بسته کامل Windows را دوباره بساز.");
+
+        JsonObject config;
+        try
+        {
+            config = JsonNode.Parse(sourceConfig)?.AsObject()
+                ?? throw new JsonException("Root must be a JSON object.");
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            throw new InvalidOperationException($"کانفیگ JSON معتبر نیست: {ex.Message}", ex);
+        }
+
+        if (config["outbounds"] is not JsonArray outbounds || outbounds.Count == 0)
+            throw new InvalidOperationException("کانفیگ باید حداقل یک outbound داشته باشد.");
+
+        var inbounds = config["inbounds"] as JsonArray ?? new JsonArray();
+        for (var i = inbounds.Count - 1; i >= 0; i--)
+        {
+            if (string.Equals(inbounds[i]?["protocol"]?.GetValue<string>(), "tun", StringComparison.OrdinalIgnoreCase))
+                inbounds.RemoveAt(i);
+        }
+
+        inbounds.Insert(0, new JsonObject
+        {
+            ["tag"] = "voidcore-tun",
+            ["protocol"] = "tun",
+            ["settings"] = new JsonObject
+            {
+                ["name"] = "VOIDCORE",
+                ["desc"] = "VOIDCORE",
+                ["mtu"] = 1500,
+                ["gateway"] = new JsonArray("172.19.0.1/30"),
+                ["dns"] = new JsonArray("1.1.1.1", "1.0.0.1"),
+                ["autoSystemRoutingTable"] = new JsonArray("0.0.0.0/0"),
+                ["autoOutboundsInterface"] = "auto",
+                ["autoSystemWfpBlockLeak"] = new JsonArray("dns", "misconfigtun")
+            }
+        });
+        config["inbounds"] = inbounds;
+
+        Directory.CreateDirectory(_dataDirectory);
+        SaveConfig(sourceConfig);
+        var effectiveConfigPath = Path.Combine(_dataDirectory, "runtime-config.json");
+        await File.WriteAllTextAsync(effectiveConfigPath,
+            config.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+
+        lock (_sync)
+        {
+            if (_process is { HasExited: false })
+                throw new InvalidOperationException("VPN is already running.");
+        }
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = executable,
+            Arguments = $"run -c \"{effectiveConfigPath}\"",
+            WorkingDirectory = _runtimeDirectory,
+            UseShellExecute = true,
+            Verb = "runas",
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+
+        StatusChanged?.Invoke(this, "در حال درخواست دسترسی و راه‌اندازی تونل…");
+        Process process;
+        try
+        {
+            process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Windows could not start Xray.");
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            throw new InvalidOperationException("درخواست دسترسی Administrator لغو شد؛ برای ایجاد آداپتور VPN باید اجازه بدهی.", ex);
+        }
+
+        lock (_sync) _process = process;
+        process.EnableRaisingEvents = true;
+        process.Exited += (_, _) =>
+        {
+            lock (_sync)
+            {
+                if (ReferenceEquals(_process, process))
+                    _process = null;
+            }
+            StatusChanged?.Invoke(this, "اتصال متوقف شد.");
+        };
+
+        await Task.Delay(1800);
+        if (process.HasExited)
+        {
+            var code = process.ExitCode;
+            lock (_sync) if (ReferenceEquals(_process, process)) _process = null;
+            throw new InvalidOperationException($"Xray بلافاصله متوقف شد (Exit code: {code}). کانفیگ، Wintun و گزارش خطا را بررسی کن.");
+        }
+        StatusChanged?.Invoke(this, "Xray اجرا شد؛ در حال بررسی وضعیت تونل…");
+    }
+
+    public void Stop()
+    {
+        Process? process;
+        lock (_sync) process = _process;
+        if (process is null) return;
+
+        try
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+            process.WaitForExit(5000);
+        }
+        finally
+        {
+            lock (_sync)
+            {
+                if (ReferenceEquals(_process, process))
+                    _process = null;
+            }
+            process.Dispose();
+        }
+        StatusChanged?.Invoke(this, "درخواست قطع اتصال ارسال شد.");
+    }
+
+    public void Dispose() => Stop();
+}
