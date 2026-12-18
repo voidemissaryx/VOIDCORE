@@ -6,10 +6,16 @@ on:
       - feature/windows-vpn-backend
     paths:
       - "Windows/**"
+      - "Android/lib/services/voidcore_auth.dart"
+      - "supabase/functions/admin-users/**"
+      - "supabase/migrations/**"
       - ".github/workflows/windows-vpn-backend.yml"
   pull_request:
     paths:
       - "Windows/**"
+      - "Android/lib/services/voidcore_auth.dart"
+      - "supabase/functions/admin-users/**"
+      - "supabase/migrations/**"
       - ".github/workflows/windows-vpn-backend.yml"
 
 permissions:
@@ -27,6 +33,18 @@ jobs:
         run: |
           dotnet restore Windows/VOIDCORE.Windows.csproj
           dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output Windows/publish
+      - name: Configure shared Supabase backend
+        shell: pwsh
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ([string]::IsNullOrWhiteSpace($env:SUPABASE_URL) -or [string]::IsNullOrWhiteSpace($env:SUPABASE_PUBLISHABLE_KEY)) {
+            throw "Missing repository Actions variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY."
+          }
+          $config = @{ url = $env:SUPABASE_URL; publishableKey = $env:SUPABASE_PUBLISHABLE_KEY } | ConvertTo-Json -Compress
+          Set-Content -Path "Windows/publish/supabase.json" -Value $config -Encoding utf8
       - name: Download and verify official Xray runtime
         shell: pwsh
         run: |
