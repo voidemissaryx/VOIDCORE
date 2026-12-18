@@ -63,8 +63,12 @@ Deno.serve(async (req: Request) => {
   // Each authenticated installation owns a separate row. This avoids one device
   // clearing another device's presence when both use the same VOIDCORE account.
   if (body.action === "presence") {
-    const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
-    const platform = body.platform === "windows" ? "windows" : body.platform === "android" ? "android" : "";
+    // Older Android builds do not send a device ID yet; preserve their presence
+    // using one legacy Android slot until those clients are updated.
+    const deviceId = typeof body.deviceId === "string"
+      ? body.deviceId
+      : "00000000-0000-4000-8000-000000000001";
+    const platform = body.platform === "windows" ? "windows" : "android";
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deviceId) || !platform) {
       return reply({ error: "A valid deviceId and platform are required" }, 400);
     }
