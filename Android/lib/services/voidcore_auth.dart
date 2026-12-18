@@ -595,3 +595,4 @@ class VoidcoreAuthService {
     try { final v = jsonDecode(body); return v is Map ? Map<String, dynamic>.from(v) : {}; }
     catch (_) { return {}; }
   }
+}
