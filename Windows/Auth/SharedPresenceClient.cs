@@ -50,6 +50,72 @@ public sealed class SharedPresenceClient : IDisposable
         return id;
     }
 
+    public async Task SignUpAsync(string username, string email, string password)
+    {
+        username = username.Trim();
+        email = email.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(username, @"^[A-Za-z0-9_]{3,24}$"))
+            throw new InvalidOperationException("Username must be 3–24 characters using letters, numbers or underscores.");
+        if (!System.Text.RegularExpressions.Regex.IsMatch(email, @"^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@gmail\\.com$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            throw new InvalidOperationException("Use a valid @gmail.com address.");
+        if (password.Length < 8) throw new InvalidOperationException("Password must be at least 8 characters.");
+
+        using (var availability = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/rest/v1/rpc/is_voidcore_username_available"))
+        {
+            availability.Headers.TryAddWithoutValidation("apikey", _publishableKey);
+            availability.Content = JsonContent.Create(new { p_username = username });
+            using var check = await _http.SendAsync(availability);
+            var available = await check.Content.ReadAsStringAsync();
+            if (!check.IsSuccessStatusCode || !string.Equals(available.Trim(), "true", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(check.IsSuccessStatusCode ? "This username is already taken." : "Could not verify username availability.");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/auth/v1/signup?redirect_to=voidcore%3A%2F%2Fauth-callback");
+        request.Headers.TryAddWithoutValidation("apikey", _publishableKey);
+        request.Content = JsonContent.Create(new { email, password, data = new { username } });
+        using var response = await _http.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(body);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(ReadAuthError(doc.RootElement));
+    }
+
+    public async Task VerifySignUpAsync(string email, string code)
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(code.Trim(), @"^[0-9]{6}$"))
+            throw new InvalidOperationException("Enter the 6-digit code from your email.");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/auth/v1/verify");
+        request.Headers.TryAddWithoutValidation("apikey", _publishableKey);
+        request.Content = JsonContent.Create(new { email = email.Trim(), token = code.Trim(), type = "signup" });
+        using var response = await _http.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(body);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(ReadAuthError(doc.RootElement));
+        ApplySession(doc.RootElement);
+        SaveSession();
+    }
+
+    public async Task ResendSignUpCodeAsync(string email)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/auth/v1/resend?redirect_to=voidcore%3A%2F%2Fauth-callback");
+        request.Headers.TryAddWithoutValidation("apikey", _publishableKey);
+        request.Content = JsonContent.Create(new { type = "signup", email = email.Trim() });
+        using var response = await _http.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(body);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(ReadAuthError(doc.RootElement));
+    }
+
+    private static string ReadAuthError(JsonElement root)
+    {
+        foreach (var key in new[] { "msg", "message", "error_description", "error" })
+            if (root.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String)
+                return value.GetString() ?? "Authentication failed.";
+        return "Authentication failed. Please try again.";
+    }
+
     public async Task SignInAsync(string email, string password)
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
@@ -69,6 +135,10 @@ public sealed class SharedPresenceClient : IDisposable
                 : "Sign-in failed. Check your credentials and email verification.";
             throw new InvalidOperationException(message ?? "Sign-in failed.");
         }
+        if (doc.RootElement.TryGetProperty("user", out var user) &&
+            user.TryGetProperty("email_confirmed_at", out var confirmed) &&
+            confirmed.ValueKind == JsonValueKind.Null)
+            throw new InvalidOperationException("Email is not verified. Verify your address, then sign in again.");
         ApplySession(doc.RootElement);
         SaveSession();
     }
