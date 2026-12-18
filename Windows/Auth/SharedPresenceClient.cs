@@ -1,0 +1,170 @@
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace VOIDCORE.Windows.Auth;
+
+public sealed class SharedPresenceClient : IDisposable
+{
+    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private readonly string _baseUrl;
+    private readonly string _publishableKey;
+    private readonly string _sessionPath;
+    private readonly string _deviceIdPath;
+    private string? _accessToken;
+    private string? _refreshToken;
+    private DateTimeOffset _expiresAt;
+
+    public bool IsSignedIn => !string.IsNullOrEmpty(_refreshToken);
+    public string DeviceId { get; }
+
+    public SharedPresenceClient()
+    {
+        var configPath = Path.Combine(AppContext.BaseDirectory, "supabase.json");
+        if (!File.Exists(configPath))
+            throw new InvalidOperationException("Supabase config is missing. Build VOIDCORE with SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.");
+        using var config = JsonDocument.Parse(File.ReadAllText(configPath));
+        _baseUrl = config.RootElement.GetProperty("url").GetString()?.TrimEnd('/')
+            ?? throw new InvalidOperationException("Supabase URL is missing.");
+        _publishableKey = config.RootElement.GetProperty("publishableKey").GetString()
+            ?? throw new InvalidOperationException("Supabase publishable key is missing.");
+        if (!_baseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || _publishableKey.Length < 20)
+            throw new InvalidOperationException("Supabase configuration is invalid.");
+        var dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VOIDCORE");
+        Directory.CreateDirectory(dataDir);
+        _sessionPath = Path.Combine(dataDir, "session.dat");
+        _deviceIdPath = Path.Combine(dataDir, "presence-device-id");
+        DeviceId = LoadOrCreateDeviceId();
+        LoadSession();
+    }
+
+    private string LoadOrCreateDeviceId()
+    {
+        if (File.Exists(_deviceIdPath) && Guid.TryParse(File.ReadAllText(_deviceIdPath), out var existing))
+            return existing.ToString("D");
+        var id = Guid.NewGuid().ToString("D");
+        File.WriteAllText(_deviceIdPath, id);
+        return id;
+    }
+
+    public async Task SignInAsync(string email, string password)
+    {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
+            throw new InvalidOperationException("Enter your VOIDCORE account email and password.");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/auth/v1/token?grant_type=password");
+        request.Headers.TryAddWithoutValidation("apikey", _publishableKey);
+        request.Content = JsonContent.Create(new { email = email.Trim(), password });
+        using var response = await _http.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(body);
+        if (!response.IsSuccessStatusCode)
+        {
+            var root = doc.RootElement;
+            var message = root.TryGetProperty("msg", out var msg) ? msg.GetString()
+                : root.TryGetProperty("message", out var m) ? m.GetString()
+                : root.TryGetProperty("error_description", out var desc) ? desc.GetString()
+                : "Sign-in failed. Check your credentials and email verification.";
+            throw new InvalidOperationException(message ?? "Sign-in failed.");
+        }
+        ApplySession(doc.RootElement);
+        SaveSession();
+    }
+
+    private void ApplySession(JsonElement data)
+    {
+        _accessToken = data.GetProperty("access_token").GetString();
+        _refreshToken = data.GetProperty("refresh_token").GetString();
+        var seconds = data.TryGetProperty("expires_in", out var expires) ? expires.GetInt32() : 3600;
+        _expiresAt = DateTimeOffset.UtcNow.AddSeconds(Math.Max(60, seconds));
+        if (string.IsNullOrEmpty(_accessToken) || string.IsNullOrEmpty(_refreshToken))
+            throw new InvalidOperationException("Supabase did not return a complete session.");
+    }
+
+    private async Task<string> GetAccessTokenAsync()
+    {
+        if (!string.IsNullOrEmpty(_accessToken) && DateTimeOffset.UtcNow < _expiresAt.AddMinutes(-1))
+            return _accessToken;
+        if (string.IsNullOrEmpty(_refreshToken))
+            throw new InvalidOperationException("Sign in to your VOIDCORE account first.");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/auth/v1/token?grant_type=refresh_token");
+        request.Headers.TryAddWithoutValidation("apikey", _publishableKey);
+        request.Content = JsonContent.Create(new { refresh_token = _refreshToken });
+        using var response = await _http.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(body);
+        if (!response.IsSuccessStatusCode)
+        {
+            ClearSession();
+            throw new InvalidOperationException("Your VOIDCORE session expired. Sign in again.");
+        }
+        ApplySession(doc.RootElement);
+        SaveSession();
+        return _accessToken!;
+    }
+
+    public async Task SetPresenceAsync(bool online)
+    {
+        var token = await GetAccessTokenAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/functions/v1/admin-users");
+        request.Headers.TryAddWithoutValidation("apikey", _publishableKey);
+        request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {token}");
+        request.Content = JsonContent.Create(new { action = "presence", online, deviceId = DeviceId, platform = "windows" });
+        using var response = await _http.SendAsync(request);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Presence update failed ({(int)response.StatusCode}). Deploy the shared Supabase migration and Edge Function.");
+    }
+
+    public async Task<int> GetOnlineCountAsync()
+    {
+        var token = await GetAccessTokenAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/functions/v1/admin-users");
+        request.Headers.TryAddWithoutValidation("apikey", _publishableKey);
+        request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {token}");
+        request.Content = JsonContent.Create(new { action = "online-count" });
+        using var response = await _http.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(body);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException("Could not retrieve shared connected-user count.");
+        return doc.RootElement.TryGetProperty("count", out var count) ? count.GetInt32() : 0;
+    }
+
+    private void LoadSession()
+    {
+        if (!File.Exists(_sessionPath)) return;
+        try
+        {
+            var encrypted = File.ReadAllBytes(_sessionPath);
+            var plain = ProtectedData.Unprotect(encrypted, null, DataProtectionScope.CurrentUser);
+            using var doc = JsonDocument.Parse(plain);
+            var root = doc.RootElement;
+            _accessToken = root.GetProperty("accessToken").GetString();
+            _refreshToken = root.GetProperty("refreshToken").GetString();
+            _expiresAt = DateTimeOffset.FromUnixTimeSeconds(root.GetProperty("expiresAt").GetInt64());
+        }
+        catch { ClearSession(); }
+    }
+
+    private void SaveSession()
+    {
+        var json = JsonSerializer.SerializeToUtf8Bytes(new {
+            accessToken = _accessToken, refreshToken = _refreshToken, expiresAt = _expiresAt.ToUnixTimeSeconds()
+        });
+        File.WriteAllBytes(_sessionPath, ProtectedData.Protect(json, null, DataProtectionScope.CurrentUser));
+    }
+
+    private void ClearSession()
+    {
+        _accessToken = _refreshToken = null;
+        _expiresAt = DateTimeOffset.MinValue;
+        try { if (File.Exists(_sessionPath)) File.Delete(_sessionPath); } catch { }
+    }
+
+    public async Task SignOutAsync()
+    {
+        if (IsSignedIn) { try { await SetPresenceAsync(false); } catch { } }
+        ClearSession();
+    }
+
+    public void Dispose() => _http.Dispose();
+}
