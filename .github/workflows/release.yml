@@ -1,4 +1,4 @@
-# Builds and publishes clearly named Android APK variants when a matching version tag is pushed:
+# Builds Android APKs and Windows x64 desktop packages into one GitHub Release:
 #   git tag v1.0.0 && git push origin v1.0.0
 #
 # The tag must match pubspec.yaml. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD,
@@ -255,6 +255,10 @@ jobs:
           flutter create --platforms=windows --project-name bpb .
           if (!(Test-Path "windows/runner/Runner.rc")) {
             throw "Flutter Windows runner generation failed."
+          }
+          $runner = "windows/runner/flutter_window.cpp"
+          if (Test-Path $runner) {
+            (Get-Content $runner -Raw).Replace('L"bpb"', 'L"VOIDCORE"') | Set-Content $runner -NoNewline
           }
 
       - name: Resolve Windows dependencies
