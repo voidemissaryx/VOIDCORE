@@ -116,6 +116,62 @@ public sealed class SharedPresenceClient : IDisposable
         return "Authentication failed. Please try again.";
     }
 
+    private static void ValidateGmail(string email)
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(email.Trim(),
+            @"^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@gmail\\.com$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            throw new InvalidOperationException("Enter a valid @gmail.com address.");
+    }
+
+    private async Task<JsonElement> SendAuthRequestAsync(string path, object payload, string? bearer = null, HttpMethod? method = null)
+    {
+        using var request = new HttpRequestMessage(method ?? HttpMethod.Post, $"{_baseUrl}{path}");
+        request.Headers.TryAddWithoutValidation("apikey", _publishableKey);
+        if (!string.IsNullOrEmpty(bearer)) request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {bearer}");
+        request.Content = JsonContent.Create(payload);
+        using var response = await _http.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+        if (!response.IsSuccessStatusCode) throw new InvalidOperationException(ReadAuthError(doc.RootElement));
+        return doc.RootElement.Clone();
+    }
+
+    public async Task SendSignInCodeAsync(string email)
+    {
+        ValidateGmail(email);
+        await SendAuthRequestAsync("/auth/v1/otp", new { email = email.Trim(), create_user = false });
+    }
+
+    public async Task VerifySignInCodeAsync(string email, string code)
+    {
+        ValidateGmail(email);
+        if (!System.Text.RegularExpressions.Regex.IsMatch(code.Trim(), @"^[0-9]{6}$"))
+            throw new InvalidOperationException("Enter the 6-digit sign-in code.");
+        var data = await SendAuthRequestAsync("/auth/v1/verify", new { email = email.Trim(), token = code.Trim(), type = "email" });
+        ApplySession(data);
+        SaveSession();
+    }
+
+    public async Task SendPasswordResetAsync(string email)
+    {
+        ValidateGmail(email);
+        await SendAuthRequestAsync("/auth/v1/recover?redirect_to=voidcore%3A%2F%2Fauth-callback", new { email = email.Trim() });
+    }
+
+    public async Task ResetPasswordWithCodeAsync(string email, string code, string newPassword)
+    {
+        ValidateGmail(email);
+        if (!System.Text.RegularExpressions.Regex.IsMatch(code.Trim(), @"^[0-9]{6}$"))
+            throw new InvalidOperationException("Enter the 6-digit recovery code.");
+        if (newPassword.Length < 8) throw new InvalidOperationException("Use at least 8 characters for your new password.");
+        var session = await SendAuthRequestAsync("/auth/v1/verify", new { email = email.Trim(), token = code.Trim(), type = "recovery" });
+        ApplySession(session);
+        SaveSession();
+        var token = await GetAccessTokenAsync();
+        await SendAuthRequestAsync("/auth/v1/user", new { password = newPassword }, token, HttpMethod.Put);
+    }
+
     public async Task SignInAsync(string email, string password)
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
