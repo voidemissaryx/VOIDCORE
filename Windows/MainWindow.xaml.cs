@@ -58,6 +58,31 @@ public partial class MainWindow : Window
         _countRefresh.Start();
     }
 
+    private void ResetAuthUi()
+    {
+        _creatingAccount = false;
+        _awaitingVerification = false;
+        AuthPanel.Visibility = Visibility.Visible;
+        UsernameBox.Visibility = Visibility.Collapsed;
+        ConfirmPasswordBox.Visibility = Visibility.Collapsed;
+        PasswordBox.Visibility = Visibility.Visible;
+        VerificationCodeBox.Visibility = Visibility.Collapsed;
+        SignInButton.Visibility = Visibility.Visible;
+        SignInButton.IsEnabled = true;
+        CreateAccountButton.Visibility = Visibility.Collapsed;
+        CreateAccountButton.IsEnabled = true;
+        VerifyButton.Visibility = Visibility.Collapsed;
+        ResendCodeButton.Visibility = Visibility.Collapsed;
+        SwitchAuthModeButton.Visibility = Visibility.Visible;
+        SwitchAuthModeButton.Content = "Create an account";
+        AuthTitleText.Text = "Welcome back.";
+        AuthSubtitleText.Text = "Sign in to access your VOIDCORE account.";
+        PasswordBox.Clear();
+        ConfirmPasswordBox.Clear();
+        VerificationCodeBox.Clear();
+        AccountStatusText.Text = "Use your shared VOIDCORE account on every device.";
+    }
+
     private void SwitchAuthMode_Click(object sender, RoutedEventArgs e)
     {
         _creatingAccount = !_creatingAccount;
@@ -155,11 +180,10 @@ public partial class MainWindow : Window
         await _shared.SignOutAsync();
         _heartbeat.Stop();
         _countRefresh.Stop();
-        AuthPanel.Visibility = Visibility.Visible;
         SignOutButton.IsEnabled = false;
         ConnectButton.IsEnabled = false;
         OnlineCountText.Text = "—";
-        SwitchAuthMode_Click(this, new RoutedEventArgs());
+        ResetAuthUi();
         AccountStatusText.Text = "Signed out.";
     }
 
