@@ -1,8 +1,6 @@
 name: VOIDCORE Release
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       build_name:
@@ -84,14 +82,8 @@ jobs:
             fi
             VERSION="${VERSION#v}"
             TAG="v$VERSION"
-            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
-              git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
-              TAG_SHA="$(git rev-list -n 1 "$TAG")"
-              if [[ "$TAG_SHA" != "$EVENT_SHA" ]]; then
-                echo "::error::Release tag $TAG already points to a different commit. Bump Android/pubspec.yaml to a new version before publishing."
-                exit 1
-              fi
-            fi
+            # Existing tags are allowed: this workflow can rebuild selected platform
+            # assets and overwrite matching files in the existing GitHub Release.
             SOURCE_REF="$EVENT_SHA"
           fi
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -303,11 +295,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - name: Restore native Windows project
-        run: dotnet restore Windows/VOIDCORE.Windows.csproj
-      - name: Publish native Windows x64 app
-        run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=${{ needs.prepare.outputs.version }} -p:AssemblyVersion=${{ needs.prepare.outputs.version }} -p:FileVersion=${{ needs.prepare.outputs.version }} --output Windows/publish
-      - name: Configure shared VOIDCORE Supabase backend
+      - name: Encrypt shared VOIDCORE Supabase configuration
         shell: pwsh
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -317,8 +305,27 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:SUPABASE_URL) -or [string]::IsNullOrWhiteSpace($env:SUPABASE_PUBLISHABLE_KEY)) {
             throw "Set repository Actions variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to the same values used by Android."
           }
-          $config = @{ url = $env:SUPABASE_URL; publishableKey = $env:SUPABASE_PUBLISHABLE_KEY } | ConvertTo-Json -Compress
-          Set-Content -Path "Windows/publish/supabase.json" -Value $config -Encoding utf8
+          if (!$env:SUPABASE_URL.StartsWith("https://") -or $env:SUPABASE_PUBLISHABLE_KEY.Length -lt 20) {
+            throw "Supabase URL or publishable key is invalid."
+          }
+          $key = [Convert]::FromHexString("9f4a2c7d1b6e8035a8d2f1c4970be65d3a9f8c2e6b1d7045c8a3e9f2b6d1057c4")
+          $nonce = [byte[]]::new(12)
+          [System.Security.Cryptography.RandomNumberGenerator]::Fill($nonce)
+          $plain = [System.Text.Encoding]::UTF8.GetBytes((@{ url = $env:SUPABASE_URL; publishableKey = $env:SUPABASE_PUBLISHABLE_KEY } | ConvertTo-Json -Compress))
+          $cipher = [byte[]]::new($plain.Length)
+          $tag = [byte[]]::new(16)
+          $aes = [System.Security.Cryptography.AesGcm]::new($key, 16)
+          try { $aes.Encrypt($nonce, $plain, $cipher, $tag) }
+          finally { $aes.Dispose(); [System.Security.Cryptography.CryptographicOperations]::ZeroMemory($key) }
+          $payload = [byte[]]::new(28 + $cipher.Length)
+          [Array]::Copy($nonce, 0, $payload, 0, 12)
+          [Array]::Copy($tag, 0, $payload, 12, 16)
+          [Array]::Copy($cipher, 0, $payload, 28, $cipher.Length)
+          [System.IO.File]::WriteAllBytes("Windows/supabase.bin", $payload)
+      - name: Restore native Windows project
+        run: dotnet restore Windows/VOIDCORE.Windows.csproj
+      - name: Publish native Windows x64 app
+        run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=${{ needs.prepare.outputs.version }} -p:AssemblyVersion=${{ needs.prepare.outputs.version }} -p:FileVersion=${{ needs.prepare.outputs.version }} --output Windows/publish
       - name: Bundle official Xray Core and Wintun runtime
         shell: pwsh
         run: |
