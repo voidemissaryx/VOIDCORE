@@ -374,7 +374,7 @@ jobs:
           $env:VOIDCORE_VERSION = $env:VERSION
           $env:VOIDCORE_BUILD_NAME = $env:BUILD_NAME
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "Windows/installer/voidcore.iss"
-          if (!(Test-Path "dist/$env:BUILD_NAME-$env:VERSION-Windows-Setup.exe")) {
+          if (!(Test-Path "dist/$env:BUILD_NAME-$env:VERSION-Windows-x64-Setup.exe")) {
             throw "Windows installer was not produced."
           }
       - name: Upload Windows build artifacts
@@ -432,10 +432,10 @@ jobs:
           fi
           if [[ "$PLATFORM" == Windows || "$PLATFORM" == All ]]; then
             if [[ "$OUTPUT_FORMAT" == EXE || "$OUTPUT_FORMAT" == All ]]; then
-              test -s "dist/$BUILD_NAME-$VERSION-Windows-Setup.exe"
+              test -s "dist/$BUILD_NAME-$VERSION-Windows-x64-Setup.exe"
             fi
             if [[ "$OUTPUT_FORMAT" == ZIP || "$OUTPUT_FORMAT" == All ]]; then
-              test -s "dist/$BUILD_NAME-$VERSION-Windows-Portable.zip"
+              test -s "dist/$BUILD_NAME-$VERSION-Windows-x64-Portable.zip"
             fi
           fi
           (cd dist && sha256sum "$BUILD_NAME-$VERSION"-* > SHA256SUMS)
