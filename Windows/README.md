@@ -1,18 +1,31 @@
 # VOIDCORE for Windows
 
-This is a separate **native C# / WPF** Windows project. It does not use Flutter or Android SDK files.
+This is a native **C# / WPF** Windows client. It runs the official Xray Core Windows x64 runtime with Xray's native TUN inbound and Wintun adapter.
 
-## Build
+## Build locally
 
-Install the .NET 8 SDK and run:
+Install the .NET 10 SDK, then run:
 
 ```powershell
-dotnet restore VOIDCORE.Windows.csproj
-dotnet publish VOIDCORE.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+dotnet restore Windows/VOIDCORE.Windows.csproj
+dotnet publish Windows/VOIDCORE.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o Windows/publish
 ```
 
-The unified GitHub Actions release workflow packages the published app as a portable ZIP and an Inno Setup installer.
+For a working VPN package, also place the contents of the official Xray Core Windows x64 release archive in `Windows/publish/Runtime/xray/`. That folder must contain `xray.exe` and the matching official `wintun.dll`. The GitHub Actions release workflow downloads and SHA-256 verifies the pinned upstream archive automatically.
 
-## Feature parity status
+## Connect
 
-The current commit establishes the native WPF application and release pipeline. It is **not yet a complete Windows port** of the Android VPN client. Android `VpnService`, Kotlin bridges, and Android native binaries cannot run on Windows. The Windows VPN engine, DNS integration, configuration handling, authentication, and other feature integrations must be implemented with Windows-compatible APIs and tested before those controls can be enabled. The UI intentionally keeps connection controls disabled until a real backend exists.
+1. Launch VOIDCORE and paste a complete Xray JSON profile containing at least one outbound.
+2. Select **Connect** and approve the Windows Administrator prompt.
+3. Xray creates the Wintun adapter and applies the IPv4 default route and DNS settings.
+4. Select **Disconnect** to stop Xray and let it clean up the tunnel, routes, DNS and temporary WFP rules.
+
+Profiles are saved under `%LOCALAPPDATA%\VOIDCORE\windows-config.json`; this file may contain credentials and should be treated as secret.
+
+## Current implementation scope
+
+- Xray TUN inbound, Wintun runtime, IPv4 full-tunnel routing and DNS are integrated.
+- IPv6 is protected against bypass by the TUN leak-protection option, but is not yet routed through the tunnel.
+- DNS Changer, IP Changer, live traffic counters, latency monitor, account sync and a dedicated Windows service are not part of this first backend milestone.
+- The UI process remains unelevated; only Xray is launched with the Windows Administrator consent prompt.
+- A running Xray process is shown as connected. A separate external-IP reachability check is still needed for end-to-end verification.
