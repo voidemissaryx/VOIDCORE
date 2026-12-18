@@ -16,7 +16,20 @@ public partial class MainWindow : Window
         InitializeComponent();
         _shared = new SharedPresenceClient();
         ConfigEditor.Text = _backend.LoadSavedConfig();
-        _backend.StatusChanged += (_, status) => Dispatcher.Invoke(() => DetailText.Text = status);
+        _backend.StatusChanged += (_, status) => Dispatcher.Invoke(async () =>
+        {
+            DetailText.Text = status;
+            if (status == "اتصال متوقف شد.")
+            {
+                _heartbeat.Stop();
+                StatusText.Text = "DISCONNECTED";
+                StatusText.Foreground = System.Windows.Media.Brushes.Orange;
+                DisconnectButton.IsEnabled = false;
+                ConnectButton.IsEnabled = _shared.IsSignedIn;
+                await ReportPresenceAsync(false);
+                await RefreshOnlineCountAsync();
+            }
+        });
         _heartbeat.Tick += async (_, _) => await ReportPresenceAsync(true);
         _countRefresh.Tick += async (_, _) => await RefreshOnlineCountAsync();
         if (_shared.IsSignedIn)
