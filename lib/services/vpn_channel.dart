@@ -131,25 +131,30 @@ class VpnChannel {
 
   /// The end of Xray's log for the current/last connection.
   static Future<String> readLog({String log = 'xray'}) async =>
-      await _methods.invokeMethod<String>('readLog', {'log': log}) ?? '';
+      !_isAndroid ? '' : await _methods.invokeMethod<String>('readLog', {'log': log}) ?? '';
 
   /// Bytes in each log ("xray", "tor", "psiphon") since the last connect.
   static Future<Map<String, int>> logSizes() async =>
-      (await _methods.invokeMapMethod<String, int>('logSizes')) ?? const {};
+      !_isAndroid ? const {} : (await _methods.invokeMapMethod<String, int>('logSizes')) ?? const {};
 
-  static Future<void> clearLog() => _methods.invokeMethod('clearLog');
+  static Future<void> clearLog() => _isAndroid ? _methods.invokeMethod('clearLog') : Future<void>.value();
 
   /// Saves [content] as [name] and opens the share sheet so the user picks an app.
-  static Future<void> shareFile({required String name, required String content, String title = 'Share'}) =>
-      _methods.invokeMethod('shareFile', {'name': name, 'content': content, 'title': title});
+  static Future<void> shareFile({required String name, required String content, String title = 'Share'}) {
+    if (!_isAndroid) throw _windowsVpnUnavailable();
+    return _methods.invokeMethod('shareFile', {'name': name, 'content': content, 'title': title});
+  }
 
   /// Saves [content] as [name] in Downloads (Android 7-9: a Save-as screen). Returns where
   /// it was saved, or null if the user cancelled.
-  static Future<String?> saveFile({required String name, required String content}) =>
-      _methods.invokeMethod<String>('saveFile', {'name': name, 'content': content});
+  static Future<String?> saveFile({required String name, required String content}) {
+    if (!_isAndroid) throw _windowsVpnUnavailable();
+    return _methods.invokeMethod<String>('saveFile', {'name': name, 'content': content});
+  }
 
   /// Opens the system file picker and returns the chosen file's name and text, or null if cancelled.
   static Future<({String name, String content})?> pickFile() async {
+    if (!_isAndroid) return null;
     final file = await _methods.invokeMapMethod<String, String>('pickFile');
     if (file == null) return null;
     return (name: file['name'] ?? '', content: file['content'] ?? '');
@@ -158,19 +163,25 @@ class VpnChannel {
   static Future<void> stop() => _isAndroid ? _methods.invokeMethod('stop') : Future<void>.value();
 
   /// Starts the setup wizard's Tor with [bridges]; returns its HTTP proxy port (SetupTor.kt).
-  static Future<int> startSetupTor(List<String> bridges) async =>
-      await _methods.invokeMethod<int>('startSetupTor', {'bridges': bridges}) ?? 0;
+  static Future<int> startSetupTor(List<String> bridges) async {
+    if (!_isAndroid) throw _windowsVpnUnavailable();
+    return await _methods.invokeMethod<int>('startSetupTor', {'bridges': bridges}) ?? 0;
+  }
 
   /// The setup wizard's Tor: bootstrap progress (0-100), whether it runs, and why it stopped.
   static Future<({int progress, bool running, String? error})> setupTorStatus() async {
+    if (!_isAndroid) return (progress: 0, running: false, error: 'Tor setup is not available on Windows yet.');
     final m = await _methods.invokeMapMethod<String, dynamic>('setupTorStatus') ?? const {};
     return (progress: (m['progress'] as int?) ?? 0, running: m['running'] == true, error: m['error'] as String?);
   }
 
-  static Future<void> stopSetupTor() => _methods.invokeMethod('stopSetupTor');
+  static Future<void> stopSetupTor() => _isAndroid ? _methods.invokeMethod('stopSetupTor') : Future<void>.value();
 
   /// Starts the local ECH gateway (networking/), used when Cloudflare can't be reached directly.
-  static Future<void> startEchGateway() => _methods.invokeMethod('startEchGateway');
+  static Future<void> startEchGateway() {
+    if (!_isAndroid) throw _windowsVpnUnavailable();
+    return _methods.invokeMethod('startEchGateway');
+  }
 
   /// Opens [url] in the browser; false if nothing could handle it.
   static Future<bool> openUrl(String url) async {
@@ -182,18 +193,25 @@ class VpnChannel {
   }
 
   /// Domain Fronting's CA files (bpb-cert.crt / .key) are in the app's storage.
-  static Future<bool> mitmCaExists() async => await _methods.invokeMethod<bool>('mitmCaExists') ?? false;
+  static Future<bool> mitmCaExists() async => !_isAndroid ? false : await _methods.invokeMethod<bool>('mitmCaExists') ?? false;
 
-  static Future<void> saveMitmCa(MitmCa ca) => _methods.invokeMethod('saveMitmCa', {'cert': ca.cert, 'key': ca.key});
+  static Future<void> saveMitmCa(MitmCa ca) {
+    if (!_isAndroid) throw _windowsVpnUnavailable();
+    return _methods.invokeMethod('saveMitmCa', {'cert': ca.cert, 'key': ca.key});
+  }
 
   /// Opens Android's CA install; on Android 11+ after saving bpb-cert.crt to Downloads,
   /// whose path it returns.
-  static Future<String?> installMitmCa() => _methods.invokeMethod<String>('installMitmCa');
+  static Future<String?> installMitmCa() async {
+    if (!_isAndroid) return null;
+    return _methods.invokeMethod<String>('installMitmCa');
+  }
 
   /// Replaces Xray's geo files (geoip.dat, geosite.dat) with [files], each checked against its
   /// SHA-256 (hex) first: none is replaced unless all match. Xray uses them from its next start.
-  static Future<void> saveGeoAssets(Map<String, ({Uint8List data, String sha256})> files) =>
-      _methods.invokeMethod('saveGeoAssets', {
+  static Future<void> saveGeoAssets(Map<String, ({Uint8List data, String sha256})> files) {
+    if (!_isAndroid) throw _windowsVpnUnavailable();
+    return _methods.invokeMethod('saveGeoAssets', {
         'files': {
           for (final e in files.entries) e.key: {'data': e.value.data, 'sha256': e.value.sha256},
         },
@@ -202,6 +220,7 @@ class VpnChannel {
   /// The cores' versions, from their own reports: Xray (e.g. 26.10.21) and
   /// the Psiphon (its core's module version) and Tor ("Tor version …") binaries; empty if unknown.
   static Future<({String xray, String psiphon, String tor})> versions() async {
+    if (!_isAndroid) return (xray: '', psiphon: '', tor: '');
     final m = await _methods.invokeMapMethod<String, String>('versions') ?? const {};
     return (xray: m['xray'] ?? '', psiphon: m['psiphon'] ?? '', tor: m['tor'] ?? '');
   }
