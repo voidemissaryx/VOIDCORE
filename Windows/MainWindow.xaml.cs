@@ -104,6 +104,9 @@ public partial class MainWindow : Window
         DetailText.Text = "Validating profile and starting Xray…";
         try
         {
+            // Validate/refresh the shared VOIDCORE session before starting a tunnel.
+            await RefreshOnlineCountAsync();
+            if (!_shared.IsSignedIn) throw new InvalidOperationException("Your VOIDCORE session expired. Sign in again.");
             await _backend.StartAsync(ConfigEditor.Text);
             StatusText.Text = "CONNECTED";
             StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
