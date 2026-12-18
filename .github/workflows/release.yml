@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (leave empty to use pubspec.yaml)"
+        description: "Release version (leave empty to use Android/pubspec.yaml)"
         required: false
         type: string
 
@@ -47,7 +47,7 @@ jobs:
           else
             VERSION="$(printf '%s' "${INPUT_VERSION:-}" | tr -d '[:space:]')"
             if [[ -z "$VERSION" ]]; then
-              VERSION="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml | head -n1)"
+              VERSION="$(sed -n 's/^version: *\\([^+ ]*\\).*/\\1/p' Android/pubspec.yaml | head -n1)"
             fi
             VERSION="${VERSION#v}"
             TAG="v$VERSION"
@@ -64,13 +64,13 @@ jobs:
               SOURCE_REF="$EVENT_SHA"
             fi
           fi
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          if [[ ! "$VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then
             echo "::error::Version must use X.Y.Z format, for example 2.3.4."
             exit 1
           fi
-          PUBSPEC_VERSION="$(git show "$SOURCE_REF:pubspec.yaml" | sed -n 's/^version: *\([^+ ]*\).*/\1/p' | head -n1)"
+          PUBSPEC_VERSION="$(git show "$SOURCE_REF:Android/pubspec.yaml" | sed -n 's/^version: *\\([^+ ]*\\).*/\\1/p' | head -n1)"
           if [[ "$PUBSPEC_VERSION" != "$VERSION" ]]; then
-            echo "::error::The selected source has pubspec version $PUBSPEC_VERSION, but the requested release is $VERSION. Update pubspec.yaml or select the matching tag."
+            echo "::error::The selected source has pubspec version $PUBSPEC_VERSION, but the requested release is $VERSION. Update Android/pubspec.yaml or select the matching tag."
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -81,6 +81,9 @@ jobs:
     name: Build Android APKs
     needs: prepare
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Android
     steps:
       - uses: actions/checkout@v4
         with:
@@ -121,7 +124,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
           echo "Using Android NDK: $NDK_PATH"
       - name: Validate bundled scanner CIDRs
-        working-directory: scanner
+        working-directory: Android/scanner
         run: go run ./cmd/normalize_scanner_cidrs --check ../assets/scanner
       - name: Build Psiphon exit
         run: bash scripts/build_psiphon.sh
@@ -136,7 +139,7 @@ jobs:
       - name: Fetch routing data
         run: bash scripts/fetch_geo.sh
       - name: Minify worker
-        working-directory: worker
+        working-directory: Android/worker
         run: |
           npm install --no-package-lock --no-audit --no-fund
           npm run minify
@@ -163,10 +166,10 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/keystore/release.jks
           keytool -list -keystore android/keystore/release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
           {
-            printf 'storeFile=../keystore/release.jks\n'
-            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
-            printf 'keyAlias=%s\n' "$KEY_ALIAS"
-            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+            printf 'storeFile=../keystore/release.jks\\n'
+            printf 'storePassword=%s\\n' "$KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\\n' "$KEY_ALIAS"
+            printf 'keyPassword=%s\\n' "$KEY_PASSWORD"
           } > android/key.properties
       - name: Build split APKs and universal APK
         env:
@@ -177,8 +180,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          flutter build apk --release --split-per-abi --no-pub \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+          flutter build apk --release --split-per-abi --no-pub \\
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \\
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
           declare -A ABI_NAMES=(
             [arm64-v8a]="Android-ARM64"
@@ -190,8 +193,8 @@ jobs:
             [[ -s "$source_apk" ]] || { echo "::error::Missing APK: $source_apk"; exit 1; }
             cp "$source_apk" "dist/VOIDCORE-$VERSION-${ABI_NAMES[$abi]}.apk"
           done
-          flutter build apk --release --no-pub \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+          flutter build apk --release --no-pub \\
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \\
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
           universal_apk="build/app/outputs/flutter-apk/app-release.apk"
           [[ -s "$universal_apk" ]] || { echo "::error::Universal APK was not created."; exit 1; }
@@ -203,50 +206,36 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: voidcore-android-${{ needs.prepare.outputs.version }}
-          path: dist/*.apk
+          path: Android/dist/*.apk
           if-no-files-found: error
           retention-days: 2
 
   windows:
-    name: Build Windows x64 installer and portable package
+    name: Build native Windows x64 installer and portable ZIP
     needs: prepare
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.source_ref }}
-      - uses: subosito/flutter-action@v2
+      - uses: actions/setup-dotnet@v4
         with:
-          flutter-version: 3.47.7
-          channel: stable
-          cache: true
-      - name: Generate Windows desktop runner
-        shell: pwsh
-        run: |
-          flutter config --enable-windows-desktop
-          flutter create --platforms=windows --project-name bpb .
-          if (!(Test-Path "windows/runner/Runner.rc")) {
-            throw "Flutter did not generate the Windows runner."
-          }
-      - name: Install Flutter dependencies
-        run: flutter pub get --enforce-lockfile
-      - name: Build Windows x64 application
-        env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-        run: flutter build windows --release --dart-define=SUPABASE_URL="$env:SUPABASE_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$env:SUPABASE_PUBLISHABLE_KEY"
+          dotnet-version: "8.0.x"
+      - name: Restore native Windows project
+        run: dotnet restore Windows/VOIDCORE.Windows.csproj
+      - name: Publish native Windows x64 app
+        run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output Windows/publish
       - name: Package portable ZIP
         shell: pwsh
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           $ErrorActionPreference = "Stop"
-          $source = "build/windows/x64/runner/Release"
-          if (!(Test-Path "$source/bpb.exe")) {
-            throw "Windows executable was not produced at $source/bpb.exe"
+          if (!(Test-Path "Windows/publish/VOIDCORE.exe")) {
+            throw "Native Windows executable was not produced."
           }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "$source/*" -DestinationPath "dist/VOIDCORE-$env:VERSION-Windows-x64-Portable.zip" -CompressionLevel Optimal -Force
+          Compress-Archive -Path "Windows/publish/*" -DestinationPath "dist/VOIDCORE-$env:VERSION-Windows-x64-Portable.zip" -CompressionLevel Optimal -Force
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
       - name: Build Windows Setup.exe
@@ -256,7 +245,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $env:VOIDCORE_VERSION = $env:VERSION
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "windows/installer/voidcore.iss"
+          & "${env:ProgramFiles(x86)}\\Inno Setup 6\\ISCC.exe" "Windows/installer/voidcore.iss"
           if (!(Test-Path "dist/VOIDCORE-$env:VERSION-Windows-x64-Setup.exe")) {
             throw "Windows installer was not produced."
           }
