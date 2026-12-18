@@ -38,16 +38,22 @@
                         <TextBox x:Name="EmailBox" Height="36" Width="340" HorizontalAlignment="Left" Margin="0,0,0,8" ToolTip="Email address"/>
                         <PasswordBox x:Name="PasswordBox" Height="36" Width="340" HorizontalAlignment="Left" Margin="0,0,0,8"/>
                         <PasswordBox x:Name="ConfirmPasswordBox" Height="36" Width="340" HorizontalAlignment="Left" Margin="0,0,0,8" Visibility="Collapsed"/>
-                        <TextBox x:Name="VerificationCodeBox" Height="36" Width="340" HorizontalAlignment="Left" Margin="0,0,0,8" Visibility="Collapsed" ToolTip="6-digit email verification code"/>
+                        <TextBox x:Name="VerificationCodeBox" Height="42" Width="340" HorizontalAlignment="Left" Margin="0,0,0,8" Visibility="Collapsed" ToolTip="6-digit email verification code" MaxLength="6" TextAlignment="Center" FontSize="20" CharacterCasing="Normal"/>
+                        <TextBlock x:Name="PasswordHintText" Text="Use at least 8 characters." Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,0,0,8" Visibility="Collapsed"/>
                         <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                             <Button x:Name="SignInButton" Content="Sign in" Width="150" Click="SignIn_Click" Background="#6E3DB5"/>
                             <Button x:Name="CreateAccountButton" Content="Create account" Width="150" Margin="8,0,0,0" Click="CreateAccount_Click" Background="#6E3DB5" Visibility="Collapsed"/>
                             <Button x:Name="VerifyButton" Content="Verify email" Width="150" Click="Verify_Click" Background="#6E3DB5" Visibility="Collapsed"/>
+                            <Button x:Name="SendRecoveryButton" Content="Send recovery code" Width="170" Click="SendRecovery_Click" Background="#6E3DB5" Visibility="Collapsed"/>
+                            <Button x:Name="ResetPasswordButton" Content="Reset password" Width="150" Click="ResetPassword_Click" Background="#6E3DB5" Visibility="Collapsed"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <Button x:Name="SwitchAuthModeButton" Content="Create an account" Click="SwitchAuthMode_Click" Padding="0" Background="Transparent" BorderThickness="0" Foreground="#C7A5FF"/>
                             <Button x:Name="ResendCodeButton" Content="Resend code" Click="ResendCode_Click" Padding="0" Margin="18,0,0,0" Background="Transparent" BorderThickness="0" Foreground="#C7A5FF" Visibility="Collapsed"/>
+                            <Button x:Name="ForgotPasswordButton" Content="Forgot password?" Click="ForgotPassword_Click" Padding="0" Margin="18,0,0,0" Background="Transparent" BorderThickness="0" Foreground="#C7A5FF"/>
+                            <Button x:Name="SendSignInCodeButton" Content="Email me a sign-in code" Click="SendSignInCode_Click" Padding="0" Margin="0,8,0,0" Background="Transparent" BorderThickness="0" Foreground="#C7A5FF"/>
                         </StackPanel>
+                        <Button x:Name="BackToSignInButton" Content="Back to sign in" Click="BackToSignIn_Click" Padding="0" Background="Transparent" BorderThickness="0" Foreground="#C7A5FF" Visibility="Collapsed" Margin="0,8,0,0"/>
                         <TextBlock x:Name="AccountStatusText" Text="Use the same VOIDCORE account on Android and Windows." Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap" MaxWidth="440"/>
                     </StackPanel>
                     <Border Grid.Column="1" Background="#171322" CornerRadius="12" Padding="22" MinWidth="190" VerticalAlignment="Center">
