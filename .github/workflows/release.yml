@@ -50,6 +50,11 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       tag: ${{ steps.meta.outputs.tag }}
       source_ref: ${{ steps.meta.outputs.source_ref }}
+      build_name: ${{ steps.meta.outputs.build_name }}
+      platform: ${{ steps.meta.outputs.platform }}
+      output_format: ${{ steps.meta.outputs.output_format }}
+      android_enabled: ${{ steps.meta.outputs.android_enabled }}
+      windows_enabled: ${{ steps.meta.outputs.windows_enabled }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,6 +63,9 @@ jobs:
         id: meta
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BUILD_NAME: ${{ inputs.build_name }}
+          INPUT_PLATFORM: ${{ inputs.platform }}
+          INPUT_OUTPUT_FORMAT: ${{ inputs.output_format }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_REF: ${{ github.ref }}
           EVENT_REF_NAME: ${{ github.ref_name }}
@@ -90,18 +98,49 @@ jobs:
             echo "::error::Version must use X.Y.Z format, for example 2.3.4."
             exit 1
           fi
-          PUBSPEC_VERSION="$(git show "$SOURCE_REF:Android/pubspec.yaml" | sed -n 's/^version: *\([^+ ]*\).*/\1/p' | head -n1)"
-          if [[ "$PUBSPEC_VERSION" != "$VERSION" ]]; then
-            echo "::error::The selected source has pubspec version $PUBSPEC_VERSION, but the requested release is $VERSION. Update Android/pubspec.yaml or select the matching tag."
+
+          BUILD_NAME="$(printf '%s' "${INPUT_BUILD_NAME:-VOIDCORE}" | tr '[:space:]' '-' | tr -cd 'A-Za-z0-9._-')"
+          BUILD_NAME="${BUILD_NAME#-}"
+          BUILD_NAME="${BUILD_NAME%-}"
+          if [[ -z "$BUILD_NAME" ]]; then
+            echo "::error::Build Name must contain at least one letter or number."
             exit 1
           fi
+
+          PLATFORM="${INPUT_PLATFORM:-All}"
+          OUTPUT_FORMAT="${INPUT_OUTPUT_FORMAT:-All}"
+          ANDROID_ENABLED=false
+          WINDOWS_ENABLED=false
+          case "$PLATFORM:$OUTPUT_FORMAT" in
+            Android:APK|Android:AAB|Android:All) ANDROID_ENABLED=true ;;
+            Windows:EXE|Windows:ZIP|Windows:All) WINDOWS_ENABLED=true ;;
+            All:APK|All:AAB) ANDROID_ENABLED=true ;;
+            All:EXE|All:ZIP) WINDOWS_ENABLED=true ;;
+            All:All) ANDROID_ENABLED=true; WINDOWS_ENABLED=true ;;
+            Android:EXE|Android:ZIP)
+              echo "::error::EXE and ZIP are Windows formats. Select Windows or All platforms."
+              exit 1 ;;
+            Windows:APK|Windows:AAB)
+              echo "::error::APK and AAB are Android formats. Select Android or All platforms."
+              exit 1 ;;
+            *)
+              echo "::error::Unsupported Platform/Output Format combination: $PLATFORM / $OUTPUT_FORMAT"
+              exit 1 ;;
+          esac
+
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "source_ref=$SOURCE_REF" >> "$GITHUB_OUTPUT"
+          echo "build_name=$BUILD_NAME" >> "$GITHUB_OUTPUT"
+          echo "platform=$PLATFORM" >> "$GITHUB_OUTPUT"
+          echo "output_format=$OUTPUT_FORMAT" >> "$GITHUB_OUTPUT"
+          echo "android_enabled=$ANDROID_ENABLED" >> "$GITHUB_OUTPUT"
+          echo "windows_enabled=$WINDOWS_ENABLED" >> "$GITHUB_OUTPUT"
 
   android:
-    name: Build Android APKs
+    name: Build Android packages
     needs: prepare
+    if: needs.prepare.outputs.android_enabled == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -193,16 +232,18 @@ jobs:
             printf 'keyAlias=%s\n' "$KEY_ALIAS"
             printf 'keyPassword=%s\n' "$KEY_PASSWORD"
           } > android/key.properties
-      - name: Build split APKs and universal APK
+      - name: Build Android APK packages
+        if: needs.prepare.outputs.output_format == 'APK' || needs.prepare.outputs.output_format == 'All'
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD_NAME: ${{ needs.prepare.outputs.build_name }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          flutter build apk --release --split-per-abi --no-pub \
+          flutter build apk --release --split-per-abi --no-pub --build-name="$VERSION" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
           declare -A ABI_NAMES=(
@@ -213,14 +254,32 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64; do
             source_apk="build/app/outputs/flutter-apk/app-$abi-release.apk"
             [[ -s "$source_apk" ]] || { echo "::error::Missing APK: $source_apk"; exit 1; }
-            cp "$source_apk" "dist/VOIDCORE-$VERSION-${ABI_NAMES[$abi]}.apk"
+            cp "$source_apk" "dist/$BUILD_NAME-$VERSION-${ABI_NAMES[$abi]}.apk"
           done
-          flutter build apk --release --no-pub \
+          flutter build apk --release --no-pub --build-name="$VERSION" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
           universal_apk="build/app/outputs/flutter-apk/app-release.apk"
           [[ -s "$universal_apk" ]] || { echo "::error::Universal APK was not created."; exit 1; }
-          cp "$universal_apk" "dist/VOIDCORE-$VERSION-Android-Universal.apk"
+          cp "$universal_apk" "dist/$BUILD_NAME-$VERSION-Android-Universal.apk"
+
+      - name: Build Android AAB
+        if: needs.prepare.outputs.output_format == 'AAB' || needs.prepare.outputs.output_format == 'All'
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD_NAME: ${{ needs.prepare.outputs.build_name }}
+        run: |
+          set -euo pipefail
+          flutter build appbundle --release --no-pub --build-name="$VERSION" \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          source_aab="build/app/outputs/bundle/release/app-release.aab"
+          [[ -s "$source_aab" ]] || { echo "::error::AAB was not created."; exit 1; }
+          mkdir -p dist
+          cp "$source_aab" "dist/$BUILD_NAME-$VERSION-Android.aab"
+
       - name: Remove signing material
         if: always()
         run: rm -f android/key.properties android/keystore/release.jks
@@ -228,13 +287,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: voidcore-android-${{ needs.prepare.outputs.version }}
-          path: Android/dist/*.apk
+          path: Android/dist/*
           if-no-files-found: error
           retention-days: 2
 
   windows:
-    name: Build native Windows x64 installer and portable ZIP
+    name: Build Windows packages
     needs: prepare
+    if: needs.prepare.outputs.windows_enabled == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -246,78 +306,109 @@ jobs:
       - name: Restore native Windows project
         run: dotnet restore Windows/VOIDCORE.Windows.csproj
       - name: Publish native Windows x64 app
-        run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output Windows/publish
+        run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=${{ needs.prepare.outputs.version }} -p:AssemblyVersion=${{ needs.prepare.outputs.version }} -p:FileVersion=${{ needs.prepare.outputs.version }} --output Windows/publish
       - name: Package portable ZIP
+        if: needs.prepare.outputs.output_format == 'ZIP' || needs.prepare.outputs.output_format == 'All'
         shell: pwsh
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD_NAME: ${{ needs.prepare.outputs.build_name }}
         run: |
           $ErrorActionPreference = "Stop"
           if (!(Test-Path "Windows/publish/VOIDCORE.exe")) {
             throw "Native Windows executable was not produced."
           }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "Windows/publish/*" -DestinationPath "dist/VOIDCORE-$env:VERSION-Windows-x64-Portable.zip" -CompressionLevel Optimal -Force
+          Compress-Archive -Path "Windows/publish/*" -DestinationPath "dist/$env:BUILD_NAME-$env:VERSION-Windows-Portable.zip" -CompressionLevel Optimal -Force
       - name: Install Inno Setup
+        if: needs.prepare.outputs.output_format == 'EXE' || needs.prepare.outputs.output_format == 'All'
         run: choco install innosetup --no-progress -y
       - name: Build Windows Setup.exe
+        if: needs.prepare.outputs.output_format == 'EXE' || needs.prepare.outputs.output_format == 'All'
         shell: pwsh
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD_NAME: ${{ needs.prepare.outputs.build_name }}
         run: |
           $ErrorActionPreference = "Stop"
           $env:VOIDCORE_VERSION = $env:VERSION
+          $env:VOIDCORE_BUILD_NAME = $env:BUILD_NAME
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "Windows/installer/voidcore.iss"
-          if (!(Test-Path "dist/VOIDCORE-$env:VERSION-Windows-x64-Setup.exe")) {
+          if (!(Test-Path "dist/$env:BUILD_NAME-$env:VERSION-Windows-Setup.exe")) {
             throw "Windows installer was not produced."
           }
       - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: voidcore-windows-x64-${{ needs.prepare.outputs.version }}
-          path: |
-            dist/*-Windows-x64-Setup.exe
-            dist/*-Windows-x64-Portable.zip
+          name: voidcore-windows-${{ needs.prepare.outputs.version }}
+          path: dist/*-Windows-*
           if-no-files-found: error
           retention-days: 2
 
   publish:
-    name: Publish one combined GitHub Release
+    name: Publish selected build outputs
     needs: [prepare, android, windows]
+    if: always() && !cancelled() && needs.prepare.result == 'success' && (needs.android.result == 'success' || needs.windows.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.source_ref }}
-      - name: Download Android and Windows packages
+      - name: Download Android packages
+        if: needs.android.result == 'success'
         uses: actions/download-artifact@v4
         with:
+          name: voidcore-android-${{ needs.prepare.outputs.version }}
           path: dist
-          merge-multiple: true
-      - name: Verify release assets and create checksums
+      - name: Download Windows packages
+        if: needs.windows.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: voidcore-windows-${{ needs.prepare.outputs.version }}
+          path: dist
+      - name: Verify selected assets and create checksums
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD_NAME: ${{ needs.prepare.outputs.build_name }}
+          PLATFORM: ${{ needs.prepare.outputs.platform }}
+          OUTPUT_FORMAT: ${{ needs.prepare.outputs.output_format }}
         run: |
           set -euo pipefail
-          test -s "dist/VOIDCORE-$VERSION-Android-ARM64.apk"
-          test -s "dist/VOIDCORE-$VERSION-Android-ARMv7.apk"
-          test -s "dist/VOIDCORE-$VERSION-Android-x86_64.apk"
-          test -s "dist/VOIDCORE-$VERSION-Android-Universal.apk"
-          test -s "dist/VOIDCORE-$VERSION-Windows-x64-Setup.exe"
-          test -s "dist/VOIDCORE-$VERSION-Windows-x64-Portable.zip"
-          (cd dist && sha256sum VOIDCORE-* > SHA256SUMS)
+          shopt -s nullglob
+          assets=(dist/"$BUILD_NAME"-"$VERSION"-*)
+          if (( ${#assets[@]} == 0 )); then
+            echo "::error::No build artifacts were produced."
+            exit 1
+          fi
+          if [[ "$PLATFORM" == Android || "$PLATFORM" == All ]]; then
+            if [[ "$OUTPUT_FORMAT" == APK || "$OUTPUT_FORMAT" == All ]]; then
+              for suffix in Android-ARM64.apk Android-ARMv7.apk Android-x86_64.apk Android-Universal.apk; do
+                test -s "dist/$BUILD_NAME-$VERSION-$suffix"
+              done
+            fi
+            if [[ "$OUTPUT_FORMAT" == AAB || "$OUTPUT_FORMAT" == All ]]; then
+              test -s "dist/$BUILD_NAME-$VERSION-Android.aab"
+            fi
+          fi
+          if [[ "$PLATFORM" == Windows || "$PLATFORM" == All ]]; then
+            if [[ "$OUTPUT_FORMAT" == EXE || "$OUTPUT_FORMAT" == All ]]; then
+              test -s "dist/$BUILD_NAME-$VERSION-Windows-Setup.exe"
+            fi
+            if [[ "$OUTPUT_FORMAT" == ZIP || "$OUTPUT_FORMAT" == All ]]; then
+              test -s "dist/$BUILD_NAME-$VERSION-Windows-Portable.zip"
+            fi
+          fi
+          (cd dist && sha256sum "$BUILD_NAME-$VERSION"-* > SHA256SUMS)
           ls -lh dist
-      - name: Publish all platforms in one GitHub Release
+      - name: Publish selected packages in GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           target_commitish: ${{ needs.prepare.outputs.source_ref }}
-          name: VOIDCORE ${{ needs.prepare.outputs.version }}
+          name: ${{ needs.prepare.outputs.build_name }} ${{ needs.prepare.outputs.version }}
           body_path: RELEASE_NOTES.md
           overwrite_files: true
           fail_on_unmatched_files: true
           files: |
-            dist/VOIDCORE-*.apk
-            dist/VOIDCORE-*-Windows-x64-Setup.exe
-            dist/VOIDCORE-*-Windows-x64-Portable.zip
-            dist/SHA256SUMS
+            dist/*
+
