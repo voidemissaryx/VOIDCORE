@@ -3,12 +3,6 @@ run-name: VOIDCORE · Android tests and APK build
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - default
-    paths:
-      - 'Android/**'
-      - '.github/workflows/android-ci.yml'
 
 permissions:
   contents: read
