@@ -86,7 +86,7 @@ class _DesktopHomeState extends State<DesktopHome> {
                     ),
                   ),
                 const Spacer(),
-                const Text('VOIDCORE · Windows 2.3.4',
+                const Text('VOIDCORE · Windows 2.3.3',
                   style: TextStyle(color: _muted, fontSize: 10)),
               ],
             ),
