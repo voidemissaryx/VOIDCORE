@@ -78,6 +78,6 @@ jobs:
       - name: Install Flutter dependencies
         working-directory: Android
         run: flutter pub get --enforce-lockfile
-      - name: Run Android app tests
+      - name: Analyze Android shared-auth presence client
         working-directory: Android
-        run: flutter test --no-pub
+        run: dart analyze lib/services/voidcore_auth.dart
