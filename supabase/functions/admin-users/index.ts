@@ -30,7 +30,7 @@ Deno.serve(async (req: Request) => {
   // Never authorize by username or editable user_metadata.
   const OWNER_USER_ID = "94b075d7-2d97-40d0-86d8-22a1b075d473";
   const isOwner = user.id === OWNER_USER_ID;
-  let body: { action?: string; userId?: string; username?: string; email?: string; password?: string; online?: boolean; appVersion?: string; tagName?: string | null; tagColor?: string | null; permissions?: Record<string, boolean> };
+  let body: { action?: string; userId?: string; username?: string; email?: string; password?: string; online?: boolean; deviceId?: string; platform?: string; appVersion?: string; tagName?: string | null; tagColor?: string | null; permissions?: Record<string, boolean> };
   try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
 
   const getAccountSettings = async (id: string, role?: string) => {
@@ -60,12 +60,32 @@ Deno.serve(async (req: Request) => {
     return reply({ permissions: settings.permissions, tag: settings.tag });
   }
 
-  // Any authenticated account may update only its own VPN presence.
+  // Each authenticated installation owns a separate row. This avoids one device
+  // clearing another device's presence when both use the same VOIDCORE account.
   if (body.action === "presence") {
-    const { error } = await admin.from("profiles")
-      .update({ vpn_last_seen_at: body.online === true ? new Date().toISOString() : null })
-      .eq("id", user.id);
-    if (error) return reply({ error: error.message }, 400);
+    const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
+    const platform = body.platform === "windows" ? "windows" : body.platform === "android" ? "android" : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deviceId) || !platform) {
+      return reply({ error: "A valid deviceId and platform are required" }, 400);
+    }
+    if (body.online === true) {
+      const { error } = await admin.from("vpn_presence_sessions").upsert({
+        user_id: user.id, device_id: deviceId, platform, last_seen_at: new Date().toISOString(),
+      }, { onConflict: "user_id,device_id" });
+      if (error) return reply({ error: error.message }, 400);
+    } else {
+      const { error } = await admin.from("vpn_presence_sessions")
+        .delete().eq("user_id", user.id).eq("device_id", deviceId);
+      if (error) return reply({ error: error.message }, 400);
+    }
+    const { data: latest, error: latestError } = await admin.from("vpn_presence_sessions")
+      .select("last_seen_at").eq("user_id", user.id)
+      .gt("last_seen_at", new Date(Date.now() - 90_000).toISOString())
+      .order("last_seen_at", { ascending: false }).limit(1).maybeSingle();
+    if (latestError) return reply({ error: latestError.message }, 400);
+    const { error: profileError } = await admin.from("profiles")
+      .update({ vpn_last_seen_at: latest?.last_seen_at ?? null }).eq("id", user.id);
+    if (profileError) return reply({ error: profileError.message }, 400);
     return reply({ success: true });
   }
 
@@ -81,12 +101,12 @@ Deno.serve(async (req: Request) => {
     return reply({ success: true });
   }
 
-  // Return an aggregate count only; no account details are exposed.
+  // Count distinct accounts across Android and Windows; device sessions are deduplicated.
   if (body.action === "online-count") {
     const cutoff = new Date(Date.now() - 90_000).toISOString();
-    const { data, error } = await admin.from("profiles").select("id").gt("vpn_last_seen_at", cutoff);
+    const { data, error } = await admin.from("vpn_presence_sessions").select("user_id").gt("last_seen_at", cutoff);
     if (error) return reply({ error: error.message }, 400);
-    return reply({ count: data?.length ?? 0 });
+    return reply({ count: new Set((data ?? []).map((row) => row.user_id)).size });
   }
 
   if (body.action === "list") {
