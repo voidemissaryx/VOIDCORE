@@ -10,6 +10,8 @@ public partial class MainWindow : Window
     private readonly SharedPresenceClient _shared;
     private readonly System.Windows.Threading.DispatcherTimer _heartbeat = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly System.Windows.Threading.DispatcherTimer _countRefresh = new() { Interval = TimeSpan.FromSeconds(5) };
+    private bool _creatingAccount;
+    private bool _awaitingVerification;
 
     public MainWindow()
     {
@@ -34,9 +36,7 @@ public partial class MainWindow : Window
         _countRefresh.Tick += async (_, _) => await RefreshOnlineCountAsync();
         if (_shared.IsSignedIn)
         {
-            AccountStatusText.Text = "Saved VOIDCORE session found on this Windows account.";
-            ConnectButton.IsEnabled = true;
-            SignOutButton.IsEnabled = true;
+            SetAuthenticatedUi();
             _ = RefreshOnlineCountAsync();
             _countRefresh.Start();
         }
@@ -50,6 +50,31 @@ public partial class MainWindow : Window
         };
     }
 
+    private void SetAuthenticatedUi()
+    {
+        AuthPanel.Visibility = Visibility.Collapsed;
+        SignOutButton.IsEnabled = true;
+        ConnectButton.IsEnabled = true;
+        _countRefresh.Start();
+    }
+
+    private void SwitchAuthMode_Click(object sender, RoutedEventArgs e)
+    {
+        _creatingAccount = !_creatingAccount;
+        _awaitingVerification = false;
+        UsernameBox.Visibility = _creatingAccount ? Visibility.Visible : Visibility.Collapsed;
+        ConfirmPasswordBox.Visibility = _creatingAccount ? Visibility.Visible : Visibility.Collapsed;
+        SignInButton.Visibility = _creatingAccount ? Visibility.Collapsed : Visibility.Visible;
+        CreateAccountButton.Visibility = _creatingAccount ? Visibility.Visible : Visibility.Collapsed;
+        VerifyButton.Visibility = Visibility.Collapsed;
+        VerificationCodeBox.Visibility = Visibility.Collapsed;
+        ResendCodeButton.Visibility = Visibility.Collapsed;
+        SwitchAuthModeButton.Content = _creatingAccount ? "Back to sign in" : "Create an account";
+        AuthTitleText.Text = _creatingAccount ? "Create your account." : "Welcome back.";
+        AuthSubtitleText.Text = _creatingAccount ? "Your VOIDCORE ID works across Android and Windows." : "Sign in to access your VOIDCORE account.";
+        AccountStatusText.Text = "Use your shared VOIDCORE account on every device.";
+    }
+
     private async void SignIn_Click(object sender, RoutedEventArgs e)
     {
         SignInButton.IsEnabled = false;
@@ -57,15 +82,67 @@ public partial class MainWindow : Window
         try
         {
             await _shared.SignInAsync(EmailBox.Text, PasswordBox.Password);
-            AccountStatusText.Text = "Signed in to your shared VOIDCORE account.";
             PasswordBox.Clear();
-            ConnectButton.IsEnabled = true;
-            SignOutButton.IsEnabled = true;
-            _countRefresh.Start();
+            AccountStatusText.Text = "Signed in to your shared VOIDCORE account.";
+            SetAuthenticatedUi();
             await RefreshOnlineCountAsync();
         }
         catch (Exception ex) { AccountStatusText.Text = ex.Message; }
         finally { SignInButton.IsEnabled = true; }
+    }
+
+    private async void CreateAccount_Click(object sender, RoutedEventArgs e)
+    {
+        CreateAccountButton.IsEnabled = false;
+        AccountStatusText.Text = "Creating your VOIDCORE account…";
+        try
+        {
+            if (PasswordBox.Password != ConfirmPasswordBox.Password)
+                throw new InvalidOperationException("Passwords do not match.");
+            await _shared.SignUpAsync(UsernameBox.Text, EmailBox.Text, PasswordBox.Password);
+            _awaitingVerification = true;
+            UsernameBox.Visibility = Visibility.Collapsed;
+            PasswordBox.Visibility = Visibility.Collapsed;
+            ConfirmPasswordBox.Visibility = Visibility.Collapsed;
+            VerificationCodeBox.Visibility = Visibility.Visible;
+            VerifyButton.Visibility = Visibility.Visible;
+            CreateAccountButton.Visibility = Visibility.Collapsed;
+            SignInButton.Visibility = Visibility.Collapsed;
+            ResendCodeButton.Visibility = Visibility.Visible;
+            SwitchAuthModeButton.Visibility = Visibility.Collapsed;
+            AuthTitleText.Text = "Verify your email.";
+            AuthSubtitleText.Text = "Enter the 6-digit code sent to your Gmail address.";
+            AccountStatusText.Text = "Check your inbox and Spam/Junk folder.";
+        }
+        catch (Exception ex) { AccountStatusText.Text = ex.Message; }
+        finally { CreateAccountButton.IsEnabled = true; }
+    }
+
+    private async void Verify_Click(object sender, RoutedEventArgs e)
+    {
+        VerifyButton.IsEnabled = false;
+        AccountStatusText.Text = "Verifying your email…";
+        try
+        {
+            await _shared.VerifySignUpAsync(EmailBox.Text, VerificationCodeBox.Text);
+            AccountStatusText.Text = "Email verified. Your VOIDCORE account is ready.";
+            SetAuthenticatedUi();
+            await RefreshOnlineCountAsync();
+        }
+        catch (Exception ex) { AccountStatusText.Text = ex.Message; }
+        finally { VerifyButton.IsEnabled = true; }
+    }
+
+    private async void ResendCode_Click(object sender, RoutedEventArgs e)
+    {
+        ResendCodeButton.IsEnabled = false;
+        try
+        {
+            await _shared.ResendSignUpCodeAsync(EmailBox.Text);
+            AccountStatusText.Text = "A new verification code was sent. Check Inbox and Spam/Junk.";
+        }
+        catch (Exception ex) { AccountStatusText.Text = ex.Message; }
+        finally { ResendCodeButton.IsEnabled = true; }
     }
 
     private async void SignOut_Click(object sender, RoutedEventArgs e)
@@ -78,10 +155,12 @@ public partial class MainWindow : Window
         await _shared.SignOutAsync();
         _heartbeat.Stop();
         _countRefresh.Stop();
-        AccountStatusText.Text = "Signed out.";
-        OnlineCountText.Text = "—";
-        ConnectButton.IsEnabled = false;
+        AuthPanel.Visibility = Visibility.Visible;
         SignOutButton.IsEnabled = false;
+        ConnectButton.IsEnabled = false;
+        OnlineCountText.Text = "—";
+        SwitchAuthMode_Click(this, new RoutedEventArgs());
+        AccountStatusText.Text = "Signed out.";
     }
 
     private async Task RefreshOnlineCountAsync()
@@ -99,12 +178,11 @@ public partial class MainWindow : Window
 
     private async void Connect_Click(object sender, RoutedEventArgs e)
     {
-        if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your Android VOIDCORE account first."; return; }
+        if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
         ConnectButton.IsEnabled = false;
         DetailText.Text = "Validating profile and starting Xray…";
         try
         {
-            // Validate/refresh the shared VOIDCORE session before starting a tunnel.
             await RefreshOnlineCountAsync();
             if (!_shared.IsSignedIn) throw new InvalidOperationException("Your VOIDCORE session expired. Sign in again.");
             await _backend.StartAsync(ConfigEditor.Text);
