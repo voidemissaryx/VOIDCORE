@@ -7,6 +7,7 @@ on:
     paths:
       - "Windows/**"
       - "Android/lib/services/voidcore_auth.dart"
+      - "Android/lib/ui/voidcore_account_page.dart"
       - "supabase/functions/admin-users/**"
       - "supabase/migrations/**"
       - ".github/workflows/windows-vpn-backend.yml"
@@ -80,4 +81,4 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Analyze Android shared-auth presence client
         working-directory: Android
-        run: dart analyze lib/services/voidcore_auth.dart
+        run: dart analyze lib/services/voidcore_auth.dart lib/ui/voidcore_account_page.dart
