@@ -22,6 +22,9 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,6 +91,8 @@ jobs:
 
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Resolved release: $TAG"
           grep '^version:' pubspec.yaml
 
@@ -227,3 +232,69 @@ jobs:
           files: |
             dist/*.apk
             dist/SHA256SUMS
+
+
+  windows:
+    name: Build Windows desktop packages
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+
+      - name: Generate the Flutter Windows runner
+        shell: pwsh
+        run: |
+          flutter create --platforms=windows --project-name bpb .
+          if (!(Test-Path "windows/runner/Runner.rc")) {
+            throw "Flutter Windows runner generation failed."
+          }
+
+      - name: Resolve Windows dependencies
+        run: flutter pub get
+
+      - name: Build Windows x64
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          flutter build windows --release --dart-define=SUPABASE_URL="$env:SUPABASE_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$env:SUPABASE_PUBLISHABLE_KEY"
+
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "${{ needs.release.outputs.version }}"
+          $source = "build/windows/x64/runner/Release"
+          if (!(Test-Path "$source/bpb.exe")) { throw "Windows executable was not produced." }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "$source/*" -DestinationPath "dist/VOIDCORE-$version-Windows-x64-Portable.zip" -Force
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "${{ needs.release.outputs.version }}"
+          $env:VOIDCORE_VERSION = $version
+          & "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" "windows/installer/voidcore.iss"
+          if (!(Test-Path "dist/VOIDCORE-$version-Windows-x64-Setup.exe")) { throw "Windows installer was not produced." }
+
+      - name: Upload Windows assets to the existing release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.release.outputs.tag }}
+          name: VOIDCORE ${{ needs.release.outputs.version }}
+          overwrite_files: true
+          files: |
+            dist/VOIDCORE-*-Windows-x64-Setup.exe
+            dist/VOIDCORE-*-Windows-x64-Portable.zip
