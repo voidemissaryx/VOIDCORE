@@ -118,9 +118,10 @@ public sealed class SharedPresenceClient : IDisposable
 
     private static void ValidateGmail(string email)
     {
-        if (!System.Text.RegularExpressions.Regex.IsMatch(email.Trim(),
-            @"^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@gmail\\.com$",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        var normalized = email.Trim();
+        if (!normalized.EndsWith("@gmail.com", StringComparison.OrdinalIgnoreCase) ||
+            normalized.Length <= "@gmail.com".Length ||
+            normalized.Any(char.IsWhiteSpace))
             throw new InvalidOperationException("Enter a valid @gmail.com address.");
     }
 
