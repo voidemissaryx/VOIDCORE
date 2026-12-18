@@ -55,14 +55,11 @@ jobs:
               git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
               TAG_SHA="$(git rev-list -n 1 "$TAG")"
               if [[ "$TAG_SHA" != "$EVENT_SHA" ]]; then
-                SOURCE_REF="$TAG"
-                echo "Existing tag $TAG found; building its exact commit $TAG_SHA."
-              else
-                SOURCE_REF="$EVENT_SHA"
+                echo "::error::Release tag $TAG already points to a different commit. Bump Android/pubspec.yaml to a new version before publishing."
+                exit 1
               fi
-            else
-              SOURCE_REF="$EVENT_SHA"
             fi
+            SOURCE_REF="$EVENT_SHA"
           fi
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Version must use X.Y.Z format, for example 2.3.4."
