@@ -307,6 +307,18 @@ jobs:
         run: dotnet restore Windows/VOIDCORE.Windows.csproj
       - name: Publish native Windows x64 app
         run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=${{ needs.prepare.outputs.version }} -p:AssemblyVersion=${{ needs.prepare.outputs.version }} -p:FileVersion=${{ needs.prepare.outputs.version }} --output Windows/publish
+      - name: Configure shared VOIDCORE Supabase backend
+        shell: pwsh
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ([string]::IsNullOrWhiteSpace($env:SUPABASE_URL) -or [string]::IsNullOrWhiteSpace($env:SUPABASE_PUBLISHABLE_KEY)) {
+            throw "Set repository Actions variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to the same values used by Android."
+          }
+          $config = @{ url = $env:SUPABASE_URL; publishableKey = $env:SUPABASE_PUBLISHABLE_KEY } | ConvertTo-Json -Compress
+          Set-Content -Path "Windows/publish/supabase.json" -Value $config -Encoding utf8
       - name: Bundle official Xray Core and Wintun runtime
         shell: pwsh
         run: |
