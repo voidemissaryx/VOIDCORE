@@ -1,4 +1,4 @@
-#define AppName "VOIDCORE"
+#define AppName GetEnv("VOIDCORE_BUILD_NAME")
 #define AppVersion GetEnv("VOIDCORE_VERSION")
 #define AppPublisher "VOIDCORE"
 #define AppExeName "VOIDCORE.exe"
@@ -12,7 +12,7 @@ DefaultDirName={autopf}\VOIDCORE
 DefaultGroupName=VOIDCORE
 DisableProgramGroupPage=yes
 OutputDir=..\..\dist
-OutputBaseFilename=VOIDCORE-{#AppVersion}-Windows-x64-Setup
+OutputBaseFilename={#AppName}-{#AppVersion}-Windows-Setup
 ArchitecturesInstallIn64BitMode=x64
 ArchitecturesAllowed=x64
 Compression=lzma2
