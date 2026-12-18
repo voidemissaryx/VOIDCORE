@@ -63,8 +63,8 @@ jobs:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          flutter build apk --release --no-pub \\
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \\
+          flutter build apk --release --no-pub \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
       - name: Upload release APK
         uses: actions/upload-artifact@v4
