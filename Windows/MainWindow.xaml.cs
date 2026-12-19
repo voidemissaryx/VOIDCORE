@@ -17,7 +17,8 @@ public partial class MainWindow : Window
     private bool _awaitingVerification;
     private bool _forgotPassword;
     private bool _resetCodeSent;
-    private bool _signInCodeSent;\n    private DateTime? _connectionStartedAt;
+    private bool _signInCodeSent;
+    private DateTime? _connectionStartedAt;
 
     public MainWindow()
     {
