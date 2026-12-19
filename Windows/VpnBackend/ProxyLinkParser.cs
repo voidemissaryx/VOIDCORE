@@ -283,6 +283,18 @@ public static class ProxyLinkParser
             };
         else if (network == "grpc")
             stream["grpcSettings"] = new JsonObject { ["serviceName"] = path };
+        else if (network == "http")
+            stream["httpSettings"] = new JsonObject
+            {
+                ["path"] = path.Length > 0 ? path : "/",
+                ["host"] = new JsonArray(host.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            };
+        else if (network == "kcp")
+            stream["kcpSettings"] = new JsonObject
+            {
+                ["header"] = new JsonObject { ["type"] = query.GetValueOrDefault("headerType", "none") },
+                ["seed"] = query.GetValueOrDefault("seed", "")
+            };
         else if (network == "httpupgrade")
             stream["httpupgradeSettings"] = new JsonObject { ["path"] = path, ["host"] = host };
         else if (network == "xhttp")
@@ -314,10 +326,13 @@ public static class ProxyLinkParser
     private static string NormalizeNetwork(string value) => value.ToLowerInvariant() switch
     {
         "raw" or "tcp" => "tcp",
-        "splithttp" => "xhttp",
-        "h2" => "http",
-        "mkcp" => "kcp",
-        var other => other
+        "ws" => "ws",
+        "grpc" => "grpc",
+        "httpupgrade" => "httpupgrade",
+        "xhttp" or "splithttp" => "xhttp",
+        "h2" or "http" => "http",
+        "kcp" or "mkcp" => "kcp",
+        var other => throw new FormatException($"The {other} transport is not supported by this Windows importer.")
     };
 
     private static int ParsePort(string value) =>
