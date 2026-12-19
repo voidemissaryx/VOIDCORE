@@ -1,28 +1,40 @@
 # VOIDCORE Windows VPN backend
 
-The native WPF client launches the official Xray Core Windows x64 runtime with a generated TUN inbound.
+The Windows edition is a native WPF client that launches the official Xray Core Windows x64 runtime with a generated TUN inbound.
 
 ## Runtime layout
 
-The Windows release workflow downloads the official Xray Core Windows x64 release archive and places its contents in:
+The release workflow places the official Xray Core Windows x64 runtime in:
 
 `Windows/publish/Runtime/xray/`
 
-The runtime must contain at least `xray.exe` and the official `wintun.dll`. The archive also carries the upstream license and data files. Do not replace these files with unofficial builds.
+The runtime directory must include `xray.exe` and the matching official `wintun.dll`. Keep the upstream license and data files with the runtime.
+
+## Current Windows capabilities
+
+- VOIDCORE account sign-in, email verification, recovery, and shared online presence (requires the configured Supabase project and matching Edge Function).
+- Xray TUN connection from JSON profiles and supported VLESS, VMess, Trojan, Shadowsocks, SOCKS, and HTTP share links.
+- Saved V2RayNG share-link profiles.
+- DNS resolver profiles applied inside the Xray runtime configuration.
+- User-defined Xray routing JSON, applied on the next connection.
+- Local connection history and a public-IP lookup/reconnect helper.
+- Cloudflare account setup and Worker/Pages deployment helpers.
+
+## Important limitations
+
+- Cloudflare WARP/MASQUE registration is not a live WARP/MASQUE tunnel implementation in this client.
+- DNS profiles configure Xray's DNS resolver; they do not change Windows system-wide DNS settings.
+- The IP Changer helper can reconnect the selected proxy. It cannot guarantee a different exit IP; that depends on the provider and server.
+- The routing editor currently accepts raw Xray routing JSON, not the Android structured routing interface.
+- The Windows build does not yet provide Android parity for Tor/bridges, Psiphon, WireGuard, Hysteria2, per-app VPN, chain proxy, fragment/noise tools, browser dialer, scanner tools, subscription sync, or full live network telemetry.
+- The TUN configuration currently prioritizes IPv4. IPv6 routing/leak protection must be validated on the target Windows network before relying on it.
+- Xray startup is not itself proof that traffic reaches the public internet. Validate a connection with an independent connectivity/IP check.
 
 ## Use
 
-1. Launch VOIDCORE.
-2. Paste a complete Xray JSON profile containing at least one outbound (for example VLESS, VMess, Trojan, or Shadowsocks).
-3. Select Connect and approve the Windows Administrator prompt. Elevation is needed by Xray to create the Wintun adapter and install routes.
-4. Select Disconnect to stop the Xray process. Xray removes the TUN interface, routes, DNS configuration and its temporary WFP rules on shutdown.
+1. Launch VOIDCORE and sign in.
+2. Paste an Xray JSON profile or a supported share link.
+3. Select Connect and approve the Windows Administrator prompt.
+4. Select Disconnect to stop the Xray process and remove its TUN interface and routes.
 
-The app stores the profile locally in the current Windows user's LocalAppData under `%LOCALAPPDATA%\VOIDCORE\windows-config.json`. Treat this file as a secret because profiles can contain credentials.
-
-## Current limitations
-
-- The first implementation provides full-tunnel IPv4 routing and DNS through the TUN inbound. IPv6 is blocked by the TUN leak-protection setting rather than routed.
-- The UI reports Xray process startup, not an independently verified external-IP check.
-- DNS Changer, IP Changer, account sync, and live traffic statistics are not implemented in this first Windows backend milestone.
-- If the UAC prompt is declined, no connection is started.
-- Keep the Xray runtime and Wintun DLL together in the same directory.
+Profiles may contain credentials and are stored under `%LOCALAPPDATA%\VOIDCORE\windows-config.json`. Protect access to the Windows account and local profile files.
