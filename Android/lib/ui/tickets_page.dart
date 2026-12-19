@@ -49,6 +49,46 @@ class _TicketInboxPageState extends State<TicketInboxPage> {
     }
   }
 
+  Future<void> _manageTicket(Map<String, dynamic> ticket, String action) async {
+    final id = ticket['id'].toString();
+    try {
+      if (action == 'close') {
+        await _service.updateTicket(id, {'status': 'closed'});
+      } else if (action == 'rename') {
+        final controller = TextEditingController(text: ticket['subject']?.toString() ?? '');
+        final subject = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('Rename ticket'),
+          content: TextField(controller: controller, autofocus: true, maxLength: 120),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save')),
+          ],
+        ));
+        controller.dispose();
+        if (subject == null) return;
+        if (subject.length < 3) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Subject must be at least 3 characters.')));
+          return;
+        }
+        await _service.updateTicket(id, {'subject': subject});
+      } else if (action == 'delete') {
+        final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('Delete ticket?'),
+          content: const Text('This ticket and its attachments will be removed from the support list.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+          ],
+        ));
+        if (confirmed != true) return;
+        await _service.deleteTicket(id);
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -122,7 +162,7 @@ class _TicketInboxPageState extends State<TicketInboxPage> {
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final ticket = filtered[index];
-                      return _TicketCard(ticket: ticket, admin: widget.admin, onTap: () async {
+                      return _TicketCard(ticket: ticket, admin: widget.admin, onAction: widget.admin ? (action) => _manageTicket(ticket, action) : null, onTap: () async {
                         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TicketChatPage(ticket: ticket, admin: widget.admin)));
                         _load();
                       });
@@ -353,41 +393,61 @@ class _TicketChatPageState extends State<TicketChatPage> {
     }
   }
 
-  Future<void> _ticketActions() async {
-    final choice = await showModalBottomSheet<String>(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [
-      if (widget.admin) ...[
-        for (final s in const [('open','Open'),('in_progress','In progress'),('answered','Answered'),('closed','Closed')])
-          ListTile(title: Text('Set status: ${s.$2}'), onTap: () => Navigator.pop(ctx, 'status:${s.$1}')),
-        for (final p in const [('low','Low'),('normal','Normal'),('high','High'),('urgent','Urgent')])
-          ListTile(title: Text('Set priority: ${p.$2}'), onTap: () => Navigator.pop(ctx, 'priority:${p.$1}')),
-        ListTile(leading: const Icon(Symbols.person_pin_circle_rounded), title: const Text('Assign to me'), onTap: () => Navigator.pop(ctx, 'assign')),
-        ListTile(leading: const Icon(Symbols.sticky_note_2_rounded), title: const Text('Add internal note'), onTap: () => Navigator.pop(ctx, 'note')),
-      ],
-      if (!widget.admin && _ticket!['status'] != 'closed') ListTile(leading: const Icon(Symbols.check_circle_rounded), title: const Text('Close ticket'), onTap: () => Navigator.pop(ctx, 'close')),
-      ListTile(leading: const Icon(Symbols.edit_rounded), title: const Text('Rename ticket'), onTap: () => Navigator.pop(ctx, 'rename')),
-      ListTile(leading: const Icon(Symbols.delete_outline_rounded, color: Colors.red), title: const Text('Delete ticket'), onTap: () => Navigator.pop(ctx, 'delete')),
-    ])));
-    if (choice == null) return;
-    if (choice == 'close') await _service.updateTicket('${_ticket!['id']}', {'status': 'closed'});
-    else if (choice.startsWith('status:')) await _service.updateTicket('${_ticket!['id']}', {'status': choice.substring(7)});
-    else if (choice.startsWith('priority:')) await _service.updateTicket('${_ticket!['id']}', {'priority': choice.substring(9)});
-    else if (choice == 'assign') await _service.updateTicket('${_ticket!['id']}', {'assignedTo': _userId});
-    else if (choice == 'note') {
-      final c = TextEditingController();
-      final note = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Internal note'), content: TextField(controller: c, minLines: 3, maxLines: 6), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Add note'))]));
-      c.dispose();
-      if (note != null && note.isNotEmpty) await _service.addInternalNote('${_ticket!['id']}', note);
-    } else if (choice == 'rename') {
-      final c = TextEditingController(text: _ticket!['subject'].toString());
-      final subject = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Rename ticket'), content: TextField(controller: c, maxLength: 120), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save'))]));
-      c.dispose();
-      if (subject != null && subject.length >= 3) await _service.updateTicket('${_ticket!['id']}', {'subject': subject});
-    } else if (choice == 'delete') {
-      final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: const Text('Delete ticket?'), content: const Text('This ticket will be removed from your ticket list.'), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete'))]));
-      if (ok == true) { await _service.deleteTicket('${_ticket!['id']}'); if (mounted) Navigator.pop(context); return; }
+  Future<void> _handleTicketAction(String choice) async {
+    try {
+      if (choice == 'close') await _service.updateTicket('${_ticket!['id']}', {'status': 'closed'});
+      else if (choice.startsWith('status:')) await _service.updateTicket('${_ticket!['id']}', {'status': choice.substring(7)});
+      else if (choice.startsWith('priority:')) await _service.updateTicket('${_ticket!['id']}', {'priority': choice.substring(9)});
+      else if (choice == 'assign') await _service.updateTicket('${_ticket!['id']}', {'assignedTo': _userId});
+      else if (choice == 'note') {
+        final c = TextEditingController();
+        final note = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('Internal note'), content: TextField(controller: c, minLines: 3, maxLines: 6),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Add note'))],
+        ));
+        c.dispose();
+        if (note != null && note.isNotEmpty) await _service.addInternalNote('${_ticket!['id']}', note);
+      } else if (choice == 'rename') {
+        final c = TextEditingController(text: _ticket!['subject'].toString());
+        final subject = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('Rename ticket'), content: TextField(controller: c, maxLength: 120),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save'))],
+        ));
+        c.dispose();
+        if (subject != null && subject.length >= 3) await _service.updateTicket('${_ticket!['id']}', {'subject': subject});
+      } else if (choice == 'delete') {
+        final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('Delete ticket?'), content: const Text('This ticket will be removed from your ticket list.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete'))],
+        ));
+        if (ok == true) { await _service.deleteTicket('${_ticket!['id']}'); if (mounted) Navigator.pop(context); return; }
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
     }
-    await _load();
   }
+
+  List<PopupMenuEntry<String>> _ticketMenuItems() => [
+    if (widget.admin) ...[
+      const PopupMenuItem(value: 'status:open', child: Text('Set status: Open')),
+      const PopupMenuItem(value: 'status:in_progress', child: Text('Set status: In progress')),
+      const PopupMenuItem(value: 'status:answered', child: Text('Set status: Answered')),
+      const PopupMenuItem(value: 'status:closed', child: Text('Set status: Closed')),
+      const PopupMenuDivider(),
+      const PopupMenuItem(value: 'priority:low', child: Text('Priority: Low')),
+      const PopupMenuItem(value: 'priority:normal', child: Text('Priority: Normal')),
+      const PopupMenuItem(value: 'priority:high', child: Text('Priority: High')),
+      const PopupMenuItem(value: 'priority:urgent', child: Text('Priority: Urgent')),
+      const PopupMenuDivider(),
+      const PopupMenuItem(value: 'assign', child: Text('Assign to me')),
+      const PopupMenuItem(value: 'note', child: Text('Add internal note')),
+    ] else if (_ticket!['status'] != 'closed')
+      const PopupMenuItem(value: 'close', child: Text('Close ticket')),
+    const PopupMenuDivider(),
+    const PopupMenuItem(value: 'rename', child: Text('Rename ticket')),
+    const PopupMenuItem(value: 'delete', child: Text('Delete ticket')),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -405,7 +465,12 @@ class _TicketChatPageState extends State<TicketChatPage> {
           Text(ticket['subject']?.toString() ?? 'Ticket', maxLines: 1, overflow: TextOverflow.ellipsis),
           Text('Ticket #${ticket['ticket_number']}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
         ]),
-        actions: [IconButton(onPressed: _ticketActions, icon: const Icon(Symbols.more_vert_rounded))],
+        actions: [PopupMenuButton<String>(
+          tooltip: 'Ticket options',
+          icon: const Icon(Symbols.more_vert_rounded),
+          onSelected: _handleTicketAction,
+          itemBuilder: (_) => _ticketMenuItems(),
+        )],
       ),
       body: Column(children: [
         Container(
@@ -510,10 +575,11 @@ class AdminTicketsPage extends StatelessWidget {
 }
 
 class _TicketCard extends StatelessWidget {
-  const _TicketCard({required this.ticket, required this.admin, required this.onTap});
+  const _TicketCard({required this.ticket, required this.admin, required this.onTap, this.onAction});
   final Map<String, dynamic> ticket;
   final bool admin;
   final VoidCallback onTap;
+  final ValueChanged<String>? onAction;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -526,7 +592,19 @@ class _TicketCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Text('#${ticket['ticket_number']}', style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800)),
-            const Spacer(), _StatusPill(value: ticket['status']?.toString() ?? 'open'),
+            const Spacer(),
+            _StatusPill(value: ticket['status']?.toString() ?? 'open'),
+            if (admin && onAction != null) PopupMenuButton<String>(
+              tooltip: 'Manage ticket',
+              icon: Icon(Symbols.more_vert_rounded, color: scheme.onSurfaceVariant, size: 20),
+              onSelected: onAction,
+              itemBuilder: (_) => [
+                if (ticket['status'] != 'closed') const PopupMenuItem(value: 'close', child: Text('Close ticket')),
+                const PopupMenuItem(value: 'rename', child: Text('Rename ticket')),
+                const PopupMenuDivider(),
+                const PopupMenuItem(value: 'delete', child: Text('Delete ticket')),
+              ],
+            ),
           ]),
           const SizedBox(height: 10),
           Text(ticket['subject']?.toString() ?? 'Untitled ticket', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),

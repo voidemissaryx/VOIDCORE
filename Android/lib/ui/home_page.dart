@@ -104,13 +104,14 @@ class _HomePageState extends State<HomePage> {
               ),
               ListTile(
                 selected: _selectedDrawerTool == _DrawerTool.ticket,
-                selectedTileColor: scheme.primary.withValues(alpha: .14),
+                tileColor: scheme.surfaceContainerHighest.withValues(alpha: .55),
+                selectedTileColor: scheme.primary.withValues(alpha: .16),
                 selectedColor: scheme.primary,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 leading: Icon(Symbols.confirmation_number_rounded,
-                    color: _selectedDrawerTool == _DrawerTool.ticket ? scheme.primary : null),
-                title: const Text('Ticket'),
-                subtitle: const Text('Contact VOIDCORE support'),
+                    color: _selectedDrawerTool == _DrawerTool.ticket ? scheme.primary : scheme.onSurfaceVariant),
+                title: Text('Ticket', style: TextStyle(color: _selectedDrawerTool == _DrawerTool.ticket ? scheme.primary : scheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                subtitle: Text('Contact VOIDCORE support', style: TextStyle(color: _selectedDrawerTool == _DrawerTool.ticket ? scheme.primary.withValues(alpha: .78) : scheme.onSurfaceVariant)),
                 onTap: () {
                   setState(() => _selectedDrawerTool = _DrawerTool.ticket);
                   Navigator.pop(context);
