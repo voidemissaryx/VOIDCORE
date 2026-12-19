@@ -58,6 +58,7 @@ Deno.serve(async (req: Request) => {
       if (!isStaff) query = query.eq("user_id", user.id);
       if (isStaff && typeof body.status === "string" && statuses.includes(body.status)) query = query.eq("status", body.status);
       if (isStaff && typeof body.priority === "string" && priorities.includes(body.priority)) query = query.eq("priority", body.priority);
+      if (isStaff && body.unassigned === true) query = query.is("assigned_to", null);
       const { data, error } = await query;
       if (error) throw error;
       const ids = [...new Set((data ?? []).flatMap((t) => [t.user_id, t.assigned_to].filter(Boolean)))];
@@ -166,8 +167,16 @@ Deno.serve(async (req: Request) => {
         else return reply({ error: "Only staff can change priority." }, 403);
       }
       if (body.assignedTo === null || typeof body.assignedTo === "string") {
-        if (isStaff) patch.assigned_to = body.assignedTo;
-        else return reply({ error: "Only staff can assign tickets." }, 403);
+        if (!isStaff) return reply({ error: "Only staff can assign tickets." }, 403);
+        if (typeof body.assignedTo === "string") {
+          const { data: assignee, error: assigneeError } = await supabase.auth.admin.getUserById(body.assignedTo);
+          if (assigneeError || !assignee.user) return reply({ error: "Assignee account not found." }, 404);
+          const assigneePermissions = assignee.user.app_metadata?.voidcore_admin?.permissions ?? {};
+          if (body.assignedTo !== OWNER_USER_ID && assigneePermissions.full_access !== true && assigneePermissions.manage_tickets !== true) {
+            return reply({ error: "Tickets can only be assigned to support staff." }, 400);
+          }
+        }
+        patch.assigned_to = body.assignedTo;
       }
       if (!Object.keys(patch).length) return reply({ error: "No valid ticket changes supplied." }, 400);
       patch.updated_at = new Date().toISOString();
