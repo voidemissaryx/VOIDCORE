@@ -287,7 +287,7 @@ public static class ProxyLinkParser
             stream["httpSettings"] = new JsonObject
             {
                 ["path"] = path.Length > 0 ? path : "/",
-                ["host"] = new JsonArray(host.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                ["host"] = JsonSerializer.SerializeToNode(host.Split(',', StringSplitOptions.RemoveEmptyEntries))
             };
         else if (network == "kcp")
             stream["kcpSettings"] = new JsonObject
