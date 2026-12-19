@@ -42,7 +42,8 @@
                     <TextBlock Text="WORKSPACE" Foreground="#776D88" FontSize="10" FontWeight="Bold" Margin="8,0,0,8"/>
                     <Button Content="◈   Overview" Style="{StaticResource NavButton}" Background="#39265A" Foreground="White" BorderBrush="#6E3DB5"/>
                     <Button Content="⌁   VOIDCORE VPN" Style="{StaticResource NavButton}"/>
-                    <Button Content="◇   V2RayNG" Style="{StaticResource NavButton}" Click="V2RayNG_Click"/>\n                    <Button Content="◷   Connection History" Style="{StaticResource NavButton}" Click="ConnectionHistory_Click"/>
+                    <Button Content="◇   V2RayNG" Style="{StaticResource NavButton}" Click="V2RayNG_Click"/>
+                    <Button Content="◷   Connection History" Style="{StaticResource NavButton}" Click="ConnectionHistory_Click"/>
                     <Button Content="◎   DNS Changer" Style="{StaticResource NavButton}" Click="DnsChanger_Click"/>
                     <Button Content="⌘   Routing" Style="{StaticResource NavButton}" Click="Routing_Click"/>
                     <Button Content="⇄   IP Changer" Style="{StaticResource NavButton}" Click="IpChanger_Click"/>
