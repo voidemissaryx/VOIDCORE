@@ -342,6 +342,14 @@ public sealed class AdminWindow : Window
             var details = new StackPanel();
             details.Children.Add(new TextBlock { Text = username ?? "Unknown", Foreground = Brushes.White, FontWeight = FontWeights.Bold });
             details.Children.Add(new TextBlock { Text = $"{email}   ·   {(online ? "ONLINE" : disabled ? "DISABLED" : "OFFLINE")}", Foreground = online ? Brush("#79D99A") : Muted, FontSize = 11, Margin = new Thickness(0, 4, 0, 0) });
+            if (item.TryGetProperty("tag", out var tag) && tag.ValueKind == JsonValueKind.Object &&
+                tag.TryGetProperty("name", out var tagName) && !string.IsNullOrWhiteSpace(tagName.GetString()))
+            {
+                var colorText = tag.TryGetProperty("color", out var tagColor) ? tagColor.GetString() : "#9B72F2";
+                var colorBrush = System.Text.RegularExpressions.Regex.IsMatch(colorText ?? "", "^#[0-9A-Fa-f]{6}$")
+                    ? Brush(colorText!) : Brush("#9B72F2");
+                details.Children.Add(new TextBlock { Text = tagName.GetString()!.ToUpperInvariant(), Foreground = colorBrush, FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 5, 0, 0) });
+            }
             row.Children.Add(Card(details)); _accounts.Children.Add(row);
         }
     }
