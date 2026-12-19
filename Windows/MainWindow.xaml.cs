@@ -542,7 +542,9 @@ public partial class MainWindow : Window
     private void Admin_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) return;
-        OpenEmbeddedPage(new AdminWindow(_shared), "Admin Center", () => _ = RefreshAdminAccessAsync());
+        var page = new AdminWindow(_shared);
+        OpenEmbeddedPage(page, "Admin Center", () => _ = RefreshAdminAccessAsync());
+        page.ActivateEmbedded();
     }
 
     private void SetupWizard_Click(object sender, RoutedEventArgs e)
