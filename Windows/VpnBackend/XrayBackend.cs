@@ -116,6 +116,37 @@ public sealed class XrayBackend : IDisposable
         if (routingProfile.Count > 0)
             config["routing"] = routingProfile.DeepClone();
 
+        if (appSettings.ProxyOnly)
+        {
+            var proxyOutbound = outbounds
+                .Select(node => new
+                {
+                    Protocol = node?["protocol"]?.GetValue<string>(),
+                    Tag = node?["tag"]?.GetValue<string>()
+                })
+                .FirstOrDefault(item =>
+                    !string.IsNullOrWhiteSpace(item.Tag) &&
+                    item.Protocol is not ("freedom" or "blackhole" or "dns"));
+            if (proxyOutbound?.Tag is not string proxyTag)
+                throw new InvalidOperationException("Proxy Only mode requires a tagged proxy outbound in the Xray profile.");
+
+            var routing = config["routing"] as JsonObject;
+            if (routing is null)
+            {
+                routing = new JsonObject();
+                config["routing"] = routing;
+            }
+            var proxyRule = new JsonObject
+            {
+                ["type"] = "field",
+                ["inboundTag"] = new JsonArray("voidcore-socks", "voidcore-http"),
+                ["outboundTag"] = proxyTag
+            };
+            if (routing["rules"] is JsonArray rules)
+                rules.Insert(0, proxyRule);
+            else
+                routing["rules"] = new JsonArray(proxyRule);
+        }
 
         // Keep the Android DNS profile model on Windows: Xray resolves through the
         // selected upstreams while the TUN interface keeps a local DNS interception IP.
