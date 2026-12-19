@@ -264,12 +264,21 @@ public sealed class AdminWindow : Window
 
     private async Task EditDnsAsync(JsonElement? existing)
     {
-        var name = InputDialog("DNS provider name", existing?.TryGetProperty("name", out var n) == true ? n.GetString() ?? "" : "");
+        string ExistingText(string key, string fallback = "") =>
+            existing is JsonElement item && item.TryGetProperty(key, out var value) ? value.ToString() : fallback;
+        bool ExistingFlag(string key, bool fallback) =>
+            existing is JsonElement item && item.TryGetProperty(key, out var value)
+                ? value.ValueKind == JsonValueKind.True : fallback;
+        var name = InputDialog("DNS provider name", ExistingText("name"));
         if (name is null) return;
+        var description = InputDialog("Description", ExistingText("description"));
+        if (description is null) return;
         var primary = InputDialog("Primary DNS IP", ReadIp(existing, 0) ?? "1.1.1.1");
         if (primary is null) return;
         var secondary = InputDialog("Secondary DNS IP (optional)", ReadIp(existing, 1) ?? "1.0.0.1");
         if (secondary is null) return;
+        var host = InputDialog("DNS hostname (optional)", ExistingText("host", primary));
+        if (host is null) return;
         if (!IPAddress.TryParse(primary, out _) || (!string.IsNullOrWhiteSpace(secondary) && !IPAddress.TryParse(secondary, out _)))
         { SetStatus("Enter valid DNS IP addresses.", true); return; }
         var id = existing?.TryGetProperty("id", out var idValue) == true
@@ -279,10 +288,13 @@ public sealed class AdminWindow : Window
             await _api.AdminRequestAsync("dns-catalog", new
             {
                 action = "upsert",
-                provider = new { id, name, description = "", host = primary, path = "/dns-query",
+                provider = new { id, name, description, host = string.IsNullOrWhiteSpace(host) ? primary : host,
+                    path = ExistingText("path", "/dns-query"),
                     ips = new[] { primary, secondary }.Where(v => !string.IsNullOrWhiteSpace(v)).ToArray(),
                     bootstraps = new[] { primary, secondary }.Where(v => !string.IsNullOrWhiteSpace(v)).ToArray(),
-                    udp = true, tcp = true, doh = false, doq = false, display_order = 100 }
+                    udp = ExistingFlag("udp", true), tcp = ExistingFlag("tcp", true),
+                    doh = ExistingFlag("doh", false), doq = ExistingFlag("doq", false),
+                    display_order = existing?.TryGetProperty("display_order", out var order) == true && order.TryGetInt32(out var parsedOrder) ? parsedOrder : 100 }
             });
             await LoadDnsAsync(); SetStatus("DNS provider saved.");
         }
