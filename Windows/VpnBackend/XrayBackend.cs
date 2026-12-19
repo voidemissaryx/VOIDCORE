@@ -13,7 +13,7 @@ public sealed class XrayBackend : IDisposable
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VOIDCORE");
     private readonly object _sync = new();
     private Process? _process;
-    private bool _stopRequested;
+    private Process? _stoppingProcess;
 
     public event EventHandler<string>? StatusChanged;
     public event EventHandler<int>? UnexpectedExit;
@@ -125,7 +125,6 @@ public sealed class XrayBackend : IDisposable
         {
             if (_process is { HasExited: false })
                 throw new InvalidOperationException("VPN is already running.");
-            _stopRequested = false;
         }
 
         var startInfo = new ProcessStartInfo
@@ -159,8 +158,8 @@ public sealed class XrayBackend : IDisposable
             try { exitCode = process.ExitCode; } catch { exitCode = -1; }
             lock (_sync)
             {
-                intentionalStop = _stopRequested;
-                _stopRequested = false;
+                intentionalStop = ReferenceEquals(_stoppingProcess, process);
+                if (intentionalStop) _stoppingProcess = null;
                 if (ReferenceEquals(_process, process))
                     _process = null;
             }
@@ -185,7 +184,7 @@ public sealed class XrayBackend : IDisposable
         lock (_sync)
         {
             process = _process;
-            if (process is not null) _stopRequested = true;
+            if (process is not null) _stoppingProcess = process;
         }
         if (process is null) return;
 
