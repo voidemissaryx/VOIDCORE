@@ -84,6 +84,10 @@ Deno.serve(async (req: Request) => {
       const ticket = await ticketFor(String(body.ticketId ?? ""));
       const { data, error } = await supabase.from("support_ticket_messages").select("*").eq("ticket_id", ticket.id).is("deleted_at", null).order("created_at", { ascending: true }).limit(500);
       if (error) throw error;
+      const { data: notes, error: notesError } = isStaff
+        ? await supabase.from("support_ticket_internal_notes").select("*").eq("ticket_id", ticket.id).is("deleted_at", null).order("created_at", { ascending: true })
+        : { data: [], error: null };
+      if (notesError) throw notesError;
       const senderIds = [...new Set((data ?? []).map((m) => m.sender_id))];
       const senders: Record<string, { username: string; badge: string | null }> = {};
       for (const id of senderIds) {
@@ -92,7 +96,7 @@ Deno.serve(async (req: Request) => {
         const perms = meta?.permissions && typeof meta.permissions === "object" ? meta.permissions : {};
         senders[id] = { username: await usernameFor(id), badge: id === OWNER_USER_ID ? "OWNER" : (perms.full_access === true || perms.manage_tickets === true ? "STAFF" : null) };
       }
-      return reply({ ticket, messages: (data ?? []).map((m) => ({ ...m, sender: senders[m.sender_id] })) });
+      return reply({ ticket, messages: (data ?? []).map((m) => ({ ...m, sender: senders[m.sender_id] })), notes: notes ?? [] });
     }
 
     if (action === "reply") {
@@ -145,16 +149,26 @@ Deno.serve(async (req: Request) => {
 
     if (action === "update-ticket") {
       const ticket = await ticketFor(String(body.ticketId ?? ""));
-      if (!isStaff) return reply({ error: "Manage Tickets permission required." }, 403);
+      const isTicketOwner = ticket.user_id === user.id;
       const patch: Record<string, unknown> = {};
+      if (!isStaff && !isTicketOwner) return reply({ error: "You cannot update this ticket." }, 403);
       if (typeof body.subject === "string") {
         const subject = body.subject.trim();
         if (subject.length < 3 || subject.length > 120) return reply({ error: "Subject must be 3–120 characters." }, 400);
         patch.subject = subject;
       }
-      if (typeof body.status === "string" && statuses.includes(body.status)) patch.status = body.status;
-      if (typeof body.priority === "string" && priorities.includes(body.priority)) patch.priority = body.priority;
-      if (body.assignedTo === null || typeof body.assignedTo === "string") patch.assigned_to = body.assignedTo;
+      if (typeof body.status === "string" && statuses.includes(body.status)) {
+        if (isStaff || (isTicketOwner && body.status === "closed")) patch.status = body.status;
+        else return reply({ error: "Only staff can change the ticket status." }, 403);
+      }
+      if (typeof body.priority === "string" && priorities.includes(body.priority)) {
+        if (isStaff) patch.priority = body.priority;
+        else return reply({ error: "Only staff can change priority." }, 403);
+      }
+      if (body.assignedTo === null || typeof body.assignedTo === "string") {
+        if (isStaff) patch.assigned_to = body.assignedTo;
+        else return reply({ error: "Only staff can assign tickets." }, 403);
+      }
       if (!Object.keys(patch).length) return reply({ error: "No valid ticket changes supplied." }, 400);
       patch.updated_at = new Date().toISOString();
       const { data, error } = await supabase.from("support_tickets").update(patch).eq("id", ticket.id).select("*").single();
@@ -186,6 +200,39 @@ Deno.serve(async (req: Request) => {
       }
       await supabase.from("support_ticket_messages").update({ deleted_at: new Date().toISOString(), deleted_by: user.id, body: "", attachments: [] }).eq("id", messageId);
       await log(ticket.id, "message_deleted", { messageId });
+      return reply({ success: true });
+    }
+
+    if (action === "update-message") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      const messageId = String(body.messageId ?? "");
+      const messageText = String(body.message ?? "").trim();
+      if (messageText.length > 10000) return reply({ error: "Message is too long." }, 400);
+      const { data: message, error } = await supabase.from("support_ticket_messages").select("*").eq("id", messageId).eq("ticket_id", ticket.id).maybeSingle();
+      if (error) throw error;
+      if (!message || (!isStaff && message.sender_id !== user.id)) return reply({ error: "You cannot edit this message." }, 403);
+      const { error: updateError } = await supabase.from("support_ticket_messages").update({ body: messageText, edited_at: new Date().toISOString() }).eq("id", messageId);
+      if (updateError) throw updateError;
+      await log(ticket.id, "message_edited", { messageId });
+      return reply({ success: true });
+    }
+
+    if (action === "delete-attachment") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      const messageId = String(body.messageId ?? "");
+      const index = Number(body.index);
+      const { data: message, error } = await supabase.from("support_ticket_messages").select("*").eq("id", messageId).eq("ticket_id", ticket.id).maybeSingle();
+      if (error) throw error;
+      if (!message || (!isStaff && message.sender_id !== user.id)) return reply({ error: "You cannot delete this attachment." }, 403);
+      const attachments = Array.isArray(message.attachments) ? [...message.attachments] : [];
+      if (!Number.isInteger(index) || !attachments[index]) return reply({ error: "Attachment not found." }, 404);
+      const [removed] = attachments.splice(index, 1);
+      if (removed?.path) await supabase.storage.from(BUCKET).remove([removed.path]);
+      const { error: updateError } = await supabase.from("support_ticket_messages").update({
+        attachments, message_type: message.body ? "text" : attachments.length ? "attachment" : "text",
+      }).eq("id", messageId);
+      if (updateError) throw updateError;
+      await log(ticket.id, "attachment_deleted", { messageId, index });
       return reply({ success: true });
     }
 
