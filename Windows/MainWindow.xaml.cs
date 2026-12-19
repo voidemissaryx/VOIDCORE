@@ -486,6 +486,10 @@ public partial class MainWindow : Window
             }
             await _backend.StartAsync(profileInput, DnsProfileStore.Load());
             _connectionStartedAt = attemptStarted;
+            var appSettings = WindowsAppSettingsStore.Load();
+            DetailText.Text = appSettings.ProxyOnly
+                ? "Proxy Only is active: SOCKS5 127.0.0.1:10808 · HTTP 127.0.0.1:10809"
+                : $"VOIDCORE TUN is active (MTU {appSettings.TunMtu}).";
             StatusText.Text = "CONNECTED";
             StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
             DisconnectButton.IsEnabled = true;
