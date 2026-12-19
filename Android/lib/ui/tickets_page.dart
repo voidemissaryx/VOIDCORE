@@ -12,8 +12,9 @@ import '../services/ticket_service.dart';
 import '../services/voidcore_auth.dart';
 
 class TicketInboxPage extends StatefulWidget {
-  const TicketInboxPage({super.key, this.admin = false});
+  const TicketInboxPage({super.key, this.admin = false, this.showAppBar = true});
   final bool admin;
+  final bool showAppBar;
   @override
   State<TicketInboxPage> createState() => _TicketInboxPageState();
 }
@@ -97,7 +98,7 @@ class _TicketInboxPageState extends State<TicketInboxPage> {
       return q.isEmpty || [t['subject'], t['ticket_number'], t['username']].any((v) => '$v'.toLowerCase().contains(q));
     }).toList();
     return Scaffold(
-      appBar: widget.admin ? null : AppBar(title: const Text('Support Tickets'), actions: [IconButton(onPressed: _load, icon: const Icon(Symbols.refresh_rounded))]),
+      appBar: widget.admin || !widget.showAppBar ? null : AppBar(title: const Text('Support Tickets'), actions: [IconButton(onPressed: _load, icon: const Icon(Symbols.refresh_rounded))]),
       floatingActionButton: widget.admin ? null : FloatingActionButton.extended(
         onPressed: () async {
           final created = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const CreateTicketPage()));

@@ -27,7 +27,7 @@ import 'connected_users_card.dart';
 import '../services/voidcore_auth.dart';
 import '../services/ticket_service.dart';
 
-enum _AppSection { voidCore, v2rayNg, dnsChanger }
+enum _AppSection { voidCore, v2rayNg, dnsChanger, ticket }
 enum _DrawerTool { ticket, ipChanger }
 
 class HomePage extends StatefulWidget {
@@ -140,7 +140,7 @@ class _HomePageState extends State<HomePage> {
                 title: 'Ticket',
                 subtitle: 'Contact VOIDCORE support',
                 icon: Symbols.confirmation_number_rounded,
-                selected: _selectedDrawerTool == _DrawerTool.ticket,
+                selected: _section == _AppSection.ticket,
                 trailing: _unreadTicketMessages > 0
                     ? Container(
                         constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
@@ -161,10 +161,9 @@ class _HomePageState extends State<HomePage> {
                       )
                     : null,
                 onTap: () async {
-                  setState(() => _selectedDrawerTool = _DrawerTool.ticket);
+                  setState(() { _section = _AppSection.ticket; _selectedDrawerTool = null; });
                   Navigator.pop(context);
-                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TicketInboxPage()));
-                  if (mounted) _refreshUnreadTicketCount();
+                  _refreshUnreadTicketCount();
                 },
               ),
               ListTile(
@@ -262,8 +261,8 @@ class _HomePageState extends State<HomePage> {
         centerTitle: _section != _AppSection.voidCore,
         title: _section == _AppSection.voidCore
           ? const Text('VOIDCORE', maxLines: 1, overflow: TextOverflow.ellipsis)
-          : Text(_section == _AppSection.v2rayNg ? 'V2RayNG' : 'DNS Changer', maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: _section == _AppSection.voidCore ? [
+          : Text(_section == _AppSection.v2rayNg ? 'V2RayNG' : _section == _AppSection.dnsChanger ? 'DNS Changer' : 'Support Tickets', maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: _section == _AppSection.ticket ? [] : _section == _AppSection.voidCore ? [
           ChipMenu(values: AppMode.values, selected: state.device.appMode, label: (v) => v == AppMode.proxy ? 'Proxy mode' : 'VPN mode', onSelected: state.setAppMode, enabled: !state.isBusy),
           const SizedBox(width: 4),
           IconButton(tooltip: state.appearanceText('navigation', 'connectionHistory', 'Connection history'), icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
@@ -297,7 +296,9 @@ class _HomePageState extends State<HomePage> {
             child: child,
           ),
         ),
-        child: _section == _AppSection.v2rayNg
+        child: _section == _AppSection.ticket
+            ? const TicketInboxPage(key: ValueKey('workspace-ticket'), showAppBar: false)
+            : _section == _AppSection.v2rayNg
             ? const V2rayNgPage(key: ValueKey('workspace-v2ray'))
             : _section == _AppSection.dnsChanger
                 ? const DnsPage(key: ValueKey('workspace-dns'), showAppBar: false)
