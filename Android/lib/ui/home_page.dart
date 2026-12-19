@@ -262,7 +262,7 @@ class _HomePageState extends State<HomePage> {
         title: _section == _AppSection.voidCore
           ? const Text('VOIDCORE', maxLines: 1, overflow: TextOverflow.ellipsis)
           : Text(_section == _AppSection.v2rayNg ? 'V2RayNG' : _section == _AppSection.dnsChanger ? 'DNS Changer' : 'Support Tickets', maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: _section == _AppSection.ticket ? [IconButton(onPressed: () { final messenger = ScaffoldMessenger.of(context); _refreshUnreadTicketCount(); messenger.hideCurrentSnackBar(); }, icon: const Icon(Symbols.refresh_rounded))] : _section == _AppSection.voidCore ? [
+        actions: _section == _AppSection.ticket ? [] : _section == _AppSection.voidCore ? [
           ChipMenu(values: AppMode.values, selected: state.device.appMode, label: (v) => v == AppMode.proxy ? 'Proxy mode' : 'VPN mode', onSelected: state.setAppMode, enabled: !state.isBusy),
           const SizedBox(width: 4),
           IconButton(tooltip: state.appearanceText('navigation', 'connectionHistory', 'Connection history'), icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
