@@ -311,9 +311,15 @@ public sealed class AdminWindow : Window
             toggle.Margin = new Thickness(5, 0, 0, 0);
             toggle.Click += async (_, _) => await SetAccountStateAsync(id, disabled);
             actions.Children.Add(toggle);
+            var edit = ActionButton("Edit", false); edit.Margin = new Thickness(5, 0, 0, 0);
+            edit.Click += async (_, _) => await EditAccountAsync(item);
+            actions.Children.Add(edit);
             var access = ActionButton("Access", false); access.Margin = new Thickness(5, 0, 0, 0);
             access.Click += async (_, _) => await EditAccessAsync(item);
             actions.Children.Add(access);
+            var delete = ActionButton("Delete", false); delete.Margin = new Thickness(5, 0, 0, 0);
+            delete.Click += async (_, _) => await DeleteAccountAsync(id, username);
+            actions.Children.Add(delete);
             DockPanel.SetDock(actions, Dock.Right); row.Children.Add(actions);
             var details = new StackPanel();
             details.Children.Add(new TextBlock { Text = username ?? "Unknown", Foreground = Brushes.White, FontWeight = FontWeights.Bold });
@@ -331,31 +337,112 @@ public sealed class AdminWindow : Window
         catch (Exception ex) { SetStatus(ex.Message, true); }
     }
 
+    private async Task EditAccountAsync(JsonElement user)
+    {
+        var id = user.TryGetProperty("id", out var uid) ? uid.GetString() : null;
+        if (id is null) return;
+        var username = InputDialog("Username", user.TryGetProperty("username", out var un) ? un.GetString() ?? "" : "");
+        if (username is null) return;
+        var email = InputDialog("Email address", user.TryGetProperty("email", out var em) ? em.GetString() ?? "" : "");
+        if (email is null) return;
+        var password = InputDialog("New password (leave blank to keep current)", "");
+        if (password is null) return;
+        if (password.Length > 0 && password.Length < 8) { SetStatus("Password must contain at least 8 characters.", true); return; }
+        try
+        {
+            await _api.AdminRequestAsync("admin-users", new
+            {
+                action = "update", userId = id, username, email,
+                password = string.IsNullOrWhiteSpace(password) ? null : password
+            });
+            await LoadAccountsAsync(); SetStatus("Account updated. Email changes may require confirmation.");
+        }
+        catch (Exception ex) { SetStatus(ex.Message, true); }
+    }
+
+    private async Task DeleteAccountAsync(string? id, string? username)
+    {
+        if (string.IsNullOrWhiteSpace(id) ||
+            MessageBox.Show($"Permanently delete {username ?? "this account"} and its authentication account?",
+                "Delete VOIDCORE account", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try
+        {
+            await _api.AdminRequestAsync("admin-users", new { action = "delete", userId = id });
+            await LoadAccountsAsync(); SetStatus("Account deleted.");
+        }
+        catch (Exception ex) { SetStatus(ex.Message, true); }
+    }
+
     private async Task EditAccessAsync(JsonElement user)
     {
         var id = user.TryGetProperty("id", out var uid) ? uid.GetString() : null;
         if (id is null) return;
+        var own = await _api.AdminRequestAsync("admin-users", new { action = "my-access" });
+        var ownPermissions = own.TryGetProperty("permissions", out var op) ? op : default;
+        var canGrant = ownPermissions.ValueKind == JsonValueKind.Object &&
+            ownPermissions.TryGetProperty("full_access", out var ownFull) && ownFull.ValueKind == JsonValueKind.True;
+
         var current = user.TryGetProperty("permissions", out var p) ? p : default;
-        bool Read(string key) => current.ValueKind == JsonValueKind.Object && current.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.True;
-        var full = new CheckBox { Content = "Full Access", IsChecked = Read("full_access"), Margin = new Thickness(0, 8, 0, 8) };
-        var show = new CheckBox { Content = "Show admin panel", IsChecked = Read("show_admin_panel"), Margin = new Thickness(0, 8, 0, 8) };
-        var accounts = new CheckBox { Content = "Manage accounts", IsChecked = Read("manage_accounts"), Margin = new Thickness(0, 8, 0, 8) };
-        var services = new CheckBox { Content = "Manage services", IsChecked = Read("manage_services"), Margin = new Thickness(0, 8, 0, 8) };
-        var dns = new CheckBox { Content = "Manage DNS", IsChecked = Read("manage_dns"), Margin = new Thickness(0, 8, 0, 8) };
-        var stack = new StackPanel { Margin = new Thickness(12) };
-        foreach (var box in new[] { full, show, accounts, services, dns }) { box.Foreground = Brushes.White; stack.Children.Add(box); }
-        full.Checked += (_, _) => { show.IsChecked = accounts.IsChecked = services.IsChecked = dns.IsChecked = true; };
-        full.Unchecked += (_, _) => { show.IsChecked = accounts.IsChecked = services.IsChecked = dns.IsChecked = false; };
-        var dialog = new Window { Title = "Manage account permissions", Owner = this, Width = 360, Height = 340, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Bg, Content = stack, ResizeMode = ResizeMode.NoResize };
-        var save = ActionButton("Save permissions", true); save.Margin = new Thickness(0, 16, 0, 0);
+        bool Read(string key) => current.ValueKind == JsonValueKind.Object &&
+            current.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.True;
+        var tag = user.TryGetProperty("tag", out var tagValue) && tagValue.ValueKind == JsonValueKind.Object ? tagValue : default;
+        var tagName = new TextBox { Text = tag.ValueKind == JsonValueKind.Object && tag.TryGetProperty("name", out var tn) ? tn.GetString() ?? "" : "", Margin = new Thickness(0, 4, 0, 10) };
+        var tagColor = new TextBox { Text = tag.ValueKind == JsonValueKind.Object && tag.TryGetProperty("color", out var tc) ? tc.GetString() ?? "#9B72F2" : "#9B72F2", Margin = new Thickness(0, 4, 0, 10) };
+        StyleInput(tagName); StyleInput(tagColor);
+        var stack = new StackPanel { Margin = new Thickness(14) };
+        stack.Children.Add(new TextBlock { Text = "ACCOUNT TAG", Foreground = Brush("#C7A5FF"), FontWeight = FontWeights.Bold });
+        stack.Children.Add(new TextBlock { Text = "Tag name", Foreground = Muted, FontSize = 11 }); stack.Children.Add(tagName);
+        stack.Children.Add(new TextBlock { Text = "Tag color (HEX)", Foreground = Muted, FontSize = 11 }); stack.Children.Add(tagColor);
+
+        var boxes = new Dictionary<string, CheckBox>();
+        if (canGrant)
+        {
+            stack.Children.Add(new TextBlock { Text = "ADMIN PERMISSIONS", Foreground = Brush("#C7A5FF"), FontWeight = FontWeights.Bold, Margin = new Thickness(0, 12, 0, 4) });
+            foreach (var (key, label) in new[] {
+                ("full_access", "Full Access"), ("show_admin_panel", "Show admin panel"),
+                ("manage_accounts", "Manage accounts"), ("manage_services", "Manage services"),
+                ("manage_dns", "Manage DNS"), ("manage_appearance", "Manage appearance")
+            })
+            {
+                var check = new CheckBox { Content = label, IsChecked = Read(key), Foreground = Brushes.White, Margin = new Thickness(2, 6, 2, 6) };
+                boxes[key] = check; stack.Children.Add(check);
+            }
+            boxes["full_access"].Checked += (_, _) => { foreach (var pair in boxes.Where(x => x.Key != "full_access")) pair.Value.IsChecked = true; };
+            boxes["full_access"].Unchecked += (_, _) => { foreach (var pair in boxes.Where(x => x.Key != "full_access")) pair.Value.IsChecked = false; };
+        }
+        else
+        {
+            stack.Children.Add(new TextBlock { Text = "Only a Full Access administrator can change permissions. You can still update this account tag.", Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
+        }
+
+        var dialog = new Window { Title = "Manage account", Owner = this, Width = 420, Height = canGrant ? 560 : 300, MinHeight = 280, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Bg, Content = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
+        var save = ActionButton("Save changes", true); save.Margin = new Thickness(0, 12, 0, 0);
         save.Click += (_, _) => dialog.DialogResult = true; stack.Children.Add(save);
         if (dialog.ShowDialog() != true) return;
+        var color = tagColor.Text.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}$"))
+        { SetStatus("Tag color must use #RRGGBB format.", true); return; }
+        var name = tagName.Text.Trim();
         try
         {
-            await _api.AdminRequestAsync("admin-users", new { action = "set-access", userId = id,
-                permissions = new { full_access = full.IsChecked == true, show_admin_panel = show.IsChecked == true,
-                    manage_accounts = accounts.IsChecked == true, manage_services = services.IsChecked == true, manage_dns = dns.IsChecked == true } });
-            await LoadAccountsAsync(); SetStatus("Account permissions saved.");
+            if (canGrant)
+            {
+                await _api.AdminRequestAsync("admin-users", new {
+                    action = "set-access", userId = id,
+                    tagName = name.Length == 0 ? null : name,
+                    tagColor = name.Length == 0 ? null : color.ToUpperInvariant(),
+                    permissions = boxes.ToDictionary(x => x.Key, x => x.Value.IsChecked == true)
+                });
+            }
+            else
+            {
+                await _api.AdminRequestAsync("admin-users", new {
+                    action = "set-tag", userId = id,
+                    tagName = name.Length == 0 ? null : name,
+                    tagColor = name.Length == 0 ? null : color.ToUpperInvariant()
+                });
+            }
+            await LoadAccountsAsync(); SetStatus("Account tag and permissions saved.");
         }
         catch (Exception ex) { SetStatus(ex.Message, true); }
     }
