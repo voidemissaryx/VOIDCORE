@@ -14,7 +14,7 @@ class TicketService {
     if (user == null || user['_offline_session'] == true) {
       throw Exception('Sign in with an active internet connection to use Support Tickets.');
     }
-    final accessToken = await _auth.accessTokenForApi();
+    final token = await _auth.accessTokenForApi();
     if (token == null || token.isEmpty) throw Exception('Your session expired. Sign in again.');
     final response = await http.post(
       Uri.parse('$_base/functions/v1/support-tickets'),
@@ -48,7 +48,7 @@ class TicketService {
     final uploadToken = (init['token'] ?? '').toString();
     final bucket = (init['bucket'] ?? 'support-ticket-files').toString();
     final url = Uri.parse('$_base/storage/v1/object/upload/sign/$bucket/${path.split('/').map(Uri.encodeComponent).join('/')}?token=${Uri.encodeQueryComponent(uploadToken)}');
-    final token = await _auth.accessTokenForApi();
+    final accessToken = await _auth.accessTokenForApi();
     if (accessToken == null || accessToken.isEmpty) throw Exception('Your session expired. Sign in again.');
     final response = await http.put(url, headers: {
       'apikey': _key, 'Authorization': 'Bearer $accessToken',
