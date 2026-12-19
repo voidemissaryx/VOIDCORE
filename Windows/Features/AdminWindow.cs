@@ -48,7 +48,7 @@ public sealed class AdminWindow : Window
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 18) };
         var titleStack = new StackPanel();
-        titleStack.Children.Add(new TextBlock { Text = "ADMIN CENTER", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brush("#C7A5FF"), CharacterSpacing = 2 });
+        titleStack.Children.Add(new TextBlock { Text = "ADMIN CENTER", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brush("#C7A5FF") });
         titleStack.Children.Add(new TextBlock { Text = "Manage your VOIDCORE network", FontSize = 25, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 5, 0, 0) });
         DockPanel.SetDock(titleStack, Dock.Left); header.Children.Add(titleStack);
         var refresh = ActionButton("↻  Refresh", false);
