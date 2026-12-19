@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace VOIDCORE.Windows.Auth;
 
-public sealed class SharedPresenceClient : IDisposable
+public sealed partial class SharedPresenceClient : IDisposable
 {
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
     private readonly string _baseUrl;
