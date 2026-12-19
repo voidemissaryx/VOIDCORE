@@ -39,6 +39,13 @@ create table if not exists public.support_ticket_internal_notes (
   deleted_at timestamptz
 );
 
+create table if not exists public.support_ticket_reads (
+  ticket_id uuid not null references public.support_tickets(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  last_read_at timestamptz not null default now(),
+  primary key (ticket_id, user_id)
+);
+
 create table if not exists public.support_ticket_audit_logs (
   id bigint generated always as identity primary key,
   ticket_id uuid not null references public.support_tickets(id) on delete cascade,
@@ -56,9 +63,10 @@ alter table public.support_tickets enable row level security;
 alter table public.support_ticket_messages enable row level security;
 alter table public.support_ticket_internal_notes enable row level security;
 alter table public.support_ticket_audit_logs enable row level security;
+alter table public.support_ticket_reads enable row level security;
 
-revoke all on public.support_tickets, public.support_ticket_messages, public.support_ticket_internal_notes, public.support_ticket_audit_logs from anon, authenticated;
-grant all on public.support_tickets, public.support_ticket_messages, public.support_ticket_internal_notes, public.support_ticket_audit_logs to service_role;
+revoke all on public.support_tickets, public.support_ticket_messages, public.support_ticket_internal_notes, public.support_ticket_audit_logs, public.support_ticket_reads from anon, authenticated;
+grant all on public.support_tickets, public.support_ticket_messages, public.support_ticket_internal_notes, public.support_ticket_audit_logs, public.support_ticket_reads to service_role;
 grant usage, select on sequence public.support_ticket_number_seq to service_role;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
