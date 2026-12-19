@@ -45,7 +45,7 @@ public static class ProxyLinkParser
             throw new FormatException("VMess link is missing its server or UUID.");
 
         var network = NormalizeNetwork(Get("net", "tcp"));
-        var stream = BuildStream(network, Get("tls"), Get("sni", Get("host")), Get("host"), Get("path"), Get("fp"));
+        var stream = BuildStream(network, Get("tls"), Get("sni", Get("host")), Get("host"), Get("path"), Get("fp"), new Dictionary<string, string>());
         var user = new JsonObject
         {
             ["id"] = id,
@@ -71,7 +71,7 @@ public static class ProxyLinkParser
             query.GetValueOrDefault("sni", query.GetValueOrDefault("host", "")),
             query.GetValueOrDefault("host", ""),
             query.GetValueOrDefault("path", query.GetValueOrDefault("serviceName", "")),
-            query.GetValueOrDefault("fp", ""));
+            query.GetValueOrDefault("fp", ""), query);
 
         JsonObject user;
         string protocol;
@@ -184,7 +184,7 @@ public static class ProxyLinkParser
         return config.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 
-    private static JsonObject BuildStream(string network, string security, string sni, string host, string path, string fingerprint)
+    private static JsonObject BuildStream(string network, string security, string sni, string host, string path, string fingerprint, IReadOnlyDictionary<string, string> query)
     {
         var stream = new JsonObject { ["network"] = network, ["security"] = "none" };
         if (security.Equals("tls", StringComparison.OrdinalIgnoreCase))
@@ -199,14 +199,19 @@ public static class ProxyLinkParser
         }
         else if (security.Equals("reality", StringComparison.OrdinalIgnoreCase))
         {
+            var publicKey = query.GetValueOrDefault("pbk", query.GetValueOrDefault("publicKey", ""));
+            var shortId = query.GetValueOrDefault("sid", query.GetValueOrDefault("shortId", ""));
+            if (publicKey.Length == 0)
+                throw new FormatException("Reality link is missing its public key (pbk).");
             stream["security"] = "reality";
             stream["realitySettings"] = new JsonObject
             {
                 ["serverName"] = sni,
                 ["fingerprint"] = fingerprint.Length > 0 ? fingerprint : "chrome",
-                ["publicKey"] = "", ["shortId"] = ""
+                ["publicKey"] = publicKey,
+                ["shortId"] = shortId,
+                ["spiderX"] = query.GetValueOrDefault("spx", "/")
             };
-            // Reality parameters are required; populated below from the original query in a follow-up parser revision.
         }
 
         if (network == "ws")
