@@ -27,6 +27,7 @@ class _TicketInboxPageState extends State<TicketInboxPage> {
   bool _loading = true;
   String _status = 'all';
   String _priority = 'all';
+  bool _unassignedOnly = false;
   String? _error;
   Timer? _refreshTimer;
 
@@ -42,6 +43,7 @@ class _TicketInboxPageState extends State<TicketInboxPage> {
         admin: widget.admin,
         status: widget.admin && _status != 'all' ? _status : null,
         priority: widget.admin && _priority != 'all' ? _priority : null,
+        unassigned: widget.admin && _unassignedOnly,
       );
       if (mounted) setState(() { _tickets = values; _loading = false; });
     } catch (e) {
@@ -106,6 +108,7 @@ class _TicketInboxPageState extends State<TicketInboxPage> {
               )),
             ]),
           ),
+          if (widget.admin) Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), child: FilterChip(label: const Text('Unassigned only'), selected: _unassignedOnly, onSelected: (v) { setState(() => _unassignedOnly = v); _load(); }))),
           const SizedBox(height: 8),
           Expanded(child: _loading
             ? const Center(child: CircularProgressIndicator())
