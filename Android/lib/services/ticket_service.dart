@@ -14,9 +14,11 @@ class TicketService {
     if (user == null || user['_offline_session'] == true) {
       throw Exception('Sign in with an active internet connection to use Support Tickets.');
     }
+    final token = await _auth.accessTokenForApi();
+    if (token == null || token.isEmpty) throw Exception('Your session expired. Sign in again.');
     final response = await http.post(
       Uri.parse('$_base/functions/v1/support-tickets'),
-      headers: {'apikey': _key, 'Authorization': 'Bearer ${await _auth.accessTokenForApi()}', 'Content-Type': 'application/json'},
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
       body: jsonEncode(body),
     ).timeout(const Duration(seconds: 25));
     final data = jsonDecode(response.body);
@@ -27,8 +29,8 @@ class TicketService {
     return Map<String, dynamic>.from(data);
   }
 
-  Future<List<Map<String, dynamic>>> list({bool admin = false, String? status, String? priority}) async {
-    final data = await request({'action': 'list', if (admin && status != null) 'status': status, if (admin && priority != null) 'priority': priority});
+  Future<List<Map<String, dynamic>>> list({bool admin = false, String? status, String? priority, bool unassigned = false}) async {
+    final data = await request({'action': 'list', if (admin && status != null) 'status': status, if (admin && priority != null) 'priority': priority, if (admin && unassigned) 'unassigned': true});
     return (data['tickets'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
@@ -46,8 +48,10 @@ class TicketService {
     final token = (init['token'] ?? '').toString();
     final bucket = (init['bucket'] ?? 'support-ticket-files').toString();
     final url = Uri.parse('$_base/storage/v1/object/upload/sign/$bucket/${path.split('/').map(Uri.encodeComponent).join('/')}?token=${Uri.encodeQueryComponent(token)}');
+    final token = await _auth.accessTokenForApi();
+    if (token == null || token.isEmpty) throw Exception('Your session expired. Sign in again.');
     final response = await http.put(url, headers: {
-      'apikey': _key, 'Authorization': 'Bearer ${await _auth.accessTokenForApi()}',
+      'apikey': _key, 'Authorization': 'Bearer $token',
       'Content-Type': mime, 'x-upsert': 'false',
     }, body: bytes).timeout(const Duration(minutes: 2));
     if (response.statusCode < 200 || response.statusCode >= 300) {
