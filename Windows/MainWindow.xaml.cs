@@ -431,12 +431,14 @@ public partial class MainWindow : Window
         var settings = WindowsAppSettingsStore.Load();
         if (!settings.AutoReconnect || !_shared.IsSignedIn) return;
 
+        ConnectButton.IsEnabled = false;
         DetailText.Text = "Xray stopped unexpectedly. Automatic reconnect is enabled.";
         for (var attempt = 1; attempt <= settings.MaxReconnectAttempts; attempt++)
         {
             if (_backend.IsRunning) return;
             DetailText.Text = $"Reconnect attempt {attempt}/{settings.MaxReconnectAttempts}…";
             await Task.Delay(TimeSpan.FromSeconds(settings.RetryDelaySeconds));
+            if (_backend.IsRunning) return;
             try
             {
                 var savedConfig = _backend.LoadSavedConfig();
@@ -458,6 +460,7 @@ public partial class MainWindow : Window
                 DetailText.Text = $"Reconnect attempt failed: {ex.Message}";
             }
         }
+        ConnectButton.IsEnabled = _shared.IsSignedIn;
         DetailText.Text = "Automatic reconnect stopped after the configured retry limit.";
     }
 
