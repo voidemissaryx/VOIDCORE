@@ -509,7 +509,9 @@ public partial class MainWindow : Window
     private void Admin_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) return;
-        new AdminWindow(_shared) { Owner = this }.ShowDialog();
+        var window = new AdminWindow(_shared) { Owner = this };
+        window.Closed += async (_, _) => await RefreshAdminAccessAsync();
+        window.ShowDialog();
     }
 
     private void SetupWizard_Click(object sender, RoutedEventArgs e)
