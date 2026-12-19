@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -20,21 +22,28 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
   bool _saving = false;
   String? _error;
   DateTime? _updatedAt;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted && !_saving && !FocusScope.of(context).hasFocus) {
+        _load(silent: true);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _message.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) setState(() { _loading = true; _error = null; });
     try {
       final result = await _auth.adminServicesRequest({'action': 'get'});
       final service = Map<String, dynamic>.from(result['service'] as Map? ?? {});

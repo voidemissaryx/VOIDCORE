@@ -30,7 +30,7 @@ class _TicketInboxPageState extends State<TicketInboxPage> {
   Timer? _refreshTimer;
 
   @override
-  void initState() { super.initState(); _load(); _refreshTimer = Timer.periodic(const Duration(seconds: 20), (_) => _load(silent: true)); }
+  void initState() { super.initState(); _load(); _refreshTimer = Timer.periodic(const Duration(seconds: 3), (_) => _load(silent: true)); }
   @override
   void dispose() { _refreshTimer?.cancel(); _search.dispose(); super.dispose(); }
 
@@ -226,7 +226,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
     super.initState();
     _ticket = Map<String, dynamic>.from(widget.ticket);
     _load();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 8), (_) => _load(silent: true));
+    _refreshTimer = Timer.periodic(const Duration(seconds: 2), (_) => _load(silent: true));
   }
   @override
   void dispose() { _refreshTimer?.cancel(); _composer.dispose(); _scroll.dispose(); _recorder.dispose(); _player.dispose(); super.dispose(); }

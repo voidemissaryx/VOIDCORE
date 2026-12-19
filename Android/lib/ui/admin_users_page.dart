@@ -22,7 +22,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   void initState() {
     super.initState();
     _load();
-    _presenceRefresh = Timer.periodic(const Duration(seconds: 30), (_) => _load(silent: true));
+    _presenceRefresh = Timer.periodic(const Duration(seconds: 5), (_) => _load(silent: true));
   }
 
   @override
