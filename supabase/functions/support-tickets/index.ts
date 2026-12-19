@@ -83,6 +83,14 @@ Deno.serve(async (req: Request) => {
 
     if (action === "messages") {
       const ticket = await ticketFor(String(body.ticketId ?? ""));
+      const now = new Date().toISOString();
+      const { error: readError } = await supabase.from("support_ticket_reads").upsert({
+        ticket_id: ticket.id, user_id: user.id, last_read_at: now,
+      }, { onConflict: "ticket_id,user_id" });
+      if (readError) throw readError;
+      const { data: readRows, error: readRowsError } = await supabase.from("support_ticket_reads")
+        .select("user_id,last_read_at").eq("ticket_id", ticket.id);
+      if (readRowsError) throw readRowsError;
       const { data, error } = await supabase.from("support_ticket_messages").select("*").eq("ticket_id", ticket.id).is("deleted_at", null).order("created_at", { ascending: true }).limit(500);
       if (error) throw error;
       const { data: notes, error: notesError } = isStaff
@@ -97,7 +105,15 @@ Deno.serve(async (req: Request) => {
         const perms = meta?.permissions && typeof meta.permissions === "object" ? meta.permissions : {};
         senders[id] = { username: await usernameFor(id), badge: id === OWNER_USER_ID ? "OWNER" : (perms.full_access === true || perms.manage_tickets === true ? "STAFF" : null) };
       }
-      return reply({ ticket, messages: (data ?? []).map((m) => ({ ...m, sender: senders[m.sender_id] })), notes: notes ?? [] });
+      const reads = readRows ?? [];
+      const messages = (data ?? []).map((m) => {
+        const reader = m.sender_id === ticket.user_id
+          ? reads.find((row) => row.user_id !== ticket.user_id)
+          : reads.find((row) => row.user_id === ticket.user_id);
+        const readByOther = Boolean(reader && Date.parse(reader.last_read_at) >= Date.parse(m.created_at));
+        return { ...m, sender: senders[m.sender_id], read_by_other: readByOther };
+      });
+      return reply({ ticket, messages, notes: notes ?? [] });
     }
 
     if (action === "reply") {
