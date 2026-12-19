@@ -45,7 +45,7 @@ class TicketService {
     final path = (init['path'] ?? '').toString();
     final token = (init['token'] ?? '').toString();
     final bucket = (init['bucket'] ?? 'support-ticket-files').toString();
-    final url = Uri.parse('$_base/storage/v1/object/upload/sign/$bucket/${Uri.encodeComponent(path)}?token=${Uri.encodeQueryComponent(token)}');
+    final url = Uri.parse('$_base/storage/v1/object/upload/sign/$bucket/${path.split('/').map(Uri.encodeComponent).join('/')}?token=${Uri.encodeQueryComponent(token)}');
     final response = await http.put(url, headers: {
       'apikey': _key, 'Authorization': 'Bearer ${await _auth.accessTokenForApi()}',
       'Content-Type': mime, 'x-upsert': 'false',
