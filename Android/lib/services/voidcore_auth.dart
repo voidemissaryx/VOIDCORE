@@ -314,6 +314,8 @@ class VoidcoreAuthService {
     return (data['count'] as num?)?.toInt() ?? 0;
   }
 
+  Future<String?> accessTokenForApi() => _getAccessToken();
+
   Future<Map<String, dynamic>> adminRequest(Map<String, dynamic> body) async {
     final token = await _getAccessToken();
     if (token == null) throw Exception('Sign in to continue.');
