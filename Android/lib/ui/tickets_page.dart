@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
@@ -27,14 +28,15 @@ class _TicketInboxPageState extends State<TicketInboxPage> {
   String _status = 'all';
   String _priority = 'all';
   String? _error;
+  Timer? _refreshTimer;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _load(); _refreshTimer = Timer.periodic(const Duration(seconds: 20), (_) => _load(silent: true)); }
   @override
-  void dispose() { _search.dispose(); super.dispose(); }
+  void dispose() { _refreshTimer?.cancel(); _search.dispose(); super.dispose(); }
 
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) setState(() { _loading = true; _error = null; });
     try {
       final values = await _service.list(
         admin: widget.admin,
@@ -212,6 +214,8 @@ class _TicketChatPageState extends State<TicketChatPage> {
   bool _loading = true;
   bool _sending = false;
   bool _recording = false;
+  bool _hasLoadedMessages = false;
+  Timer? _refreshTimer;
   String? _error;
 
   @override
@@ -219,23 +223,29 @@ class _TicketChatPageState extends State<TicketChatPage> {
     super.initState();
     _ticket = Map<String, dynamic>.from(widget.ticket);
     _load();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 8), (_) => _load(silent: true));
   }
   @override
-  void dispose() { _composer.dispose(); _scroll.dispose(); _recorder.dispose(); _player.dispose(); super.dispose(); }
+  void dispose() { _refreshTimer?.cancel(); _composer.dispose(); _scroll.dispose(); _recorder.dispose(); _player.dispose(); super.dispose(); }
 
-  Future<void> _load() async {
+  Future<void> _load({bool silent = false}) async {
     try {
       final user = await _auth.currentUser();
       final data = await _service.messages('${_ticket!['id']}');
       if (!mounted) return;
+      final nextMessages = (data['messages'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      final previousIds = _messages.map((m) => m['id']).toSet();
+      final hasIncoming = _hasLoadedMessages && nextMessages.any((m) => !previousIds.contains(m['id']) && m['sender_id'] != _userId);
       setState(() {
         _userId = user?['id']?.toString();
         _ticket = Map<String, dynamic>.from(data['ticket'] as Map);
-        _messages = (data['messages'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _messages = nextMessages;
+        _hasLoadedMessages = true;
         _notes = (data['notes'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _loading = false; _error = null;
       });
-      WidgetsBinding.instance.addPostFrameCallback((_) { if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent); });
+      if (hasIncoming && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('New support reply received.')));
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (_scroll.hasClients && !silent) _scroll.jumpTo(_scroll.position.maxScrollExtent); });
     } catch (e) { if (mounted) setState(() { _error = e.toString().replaceFirst('Exception: ', ''); _loading = false; }); }
   }
 
