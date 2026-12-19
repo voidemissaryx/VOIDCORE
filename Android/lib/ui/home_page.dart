@@ -136,46 +136,30 @@ class _HomePageState extends State<HomePage> {
                 selected: _section == _AppSection.dnsChanger,
                 onTap: () { setState(() => _section = _AppSection.dnsChanger); Navigator.pop(context); },
               ),
-              ListTile(
+              _WorkspaceButton(
+                title: 'Ticket',
+                subtitle: 'Contact VOIDCORE support',
+                icon: Symbols.confirmation_number_rounded,
                 selected: _selectedDrawerTool == _DrawerTool.ticket,
-                tileColor: scheme.surfaceContainerHighest.withValues(alpha: .55),
-                selectedTileColor: scheme.primary.withValues(alpha: .16),
-                selectedColor: scheme.primary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                leading: SizedBox(
-                  width: 44,
-                  height: 40,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned(
-                        left: 0,
-                        bottom: 2,
-                        child: Icon(
-                          Symbols.confirmation_number_rounded,
-                          color: _selectedDrawerTool == _DrawerTool.ticket ? scheme.primary : scheme.onSurfaceVariant,
+                trailing: _unreadTicketMessages > 0
+                    ? Container(
+                        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        decoration: const BoxDecoration(
+                          color: Colors.red,
+                          shape: BoxShape.circle,
                         ),
-                      ),
-                      if (_unreadTicketMessages > 0)
-                        Positioned(
-                          top: -3,
-                          right: -2,
-                          child: Container(
-                            constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                            decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                            alignment: Alignment.center,
-                            child: Text(
-                              _unreadTicketMessages > 99 ? '99+' : '$_unreadTicketMessages',
-                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-                            ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          _unreadTicketMessages > 99 ? '+99' : '$_unreadTicketMessages',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                    ],
-                  ),
-                ),
-                title: Text('Ticket', style: TextStyle(color: _selectedDrawerTool == _DrawerTool.ticket ? scheme.primary : scheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
-                subtitle: Text('Contact VOIDCORE support', style: TextStyle(color: _selectedDrawerTool == _DrawerTool.ticket ? scheme.primary.withValues(alpha: .78) : scheme.onSurfaceVariant)),
+                      )
+                    : null,
                 onTap: () async {
                   setState(() => _selectedDrawerTool = _DrawerTool.ticket);
                   Navigator.pop(context);
@@ -349,8 +333,9 @@ class _WorkspaceButton extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final bool selected;
+  final Widget? trailing;
   final VoidCallback onTap;
-  const _WorkspaceButton({required this.title, required this.subtitle, required this.icon, required this.selected, required this.onTap});
+  const _WorkspaceButton({required this.title, required this.subtitle, required this.icon, required this.selected, this.trailing, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -380,7 +365,8 @@ class _WorkspaceButton extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: foreground.withValues(alpha: .78))),
               ])),
-              if (selected) Icon(Symbols.check_circle_rounded, color: foreground, size: 20),
+              if (trailing != null) ...[const SizedBox(width: 8), trailing!]
+              else if (selected) Icon(Symbols.check_circle_rounded, color: foreground, size: 20),
             ]),
           ),
         ),
