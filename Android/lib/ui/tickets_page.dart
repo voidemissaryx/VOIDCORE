@@ -11,8 +11,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/ticket_service.dart';
 import '../services/voidcore_auth.dart';
 
-const _ticketOwnerId = '94b075d7-2d97-40d0-86d8-22a1b075d473';
-
 class TicketInboxPage extends StatefulWidget {
   const TicketInboxPage({super.key, this.admin = false});
   final bool admin;
@@ -76,6 +74,8 @@ class _TicketInboxPageState extends State<TicketInboxPage> {
               Expanded(child: _MetricCard(label: 'TOTAL', value: '${_tickets.length}', icon: Symbols.confirmation_number_rounded)),
               const SizedBox(width: 8),
               Expanded(child: _MetricCard(label: 'OPEN', value: '${_tickets.where((t) => t['status'] == 'open').length}', icon: Symbols.mark_email_unread_rounded)),
+              const SizedBox(width: 8),
+              Expanded(child: _MetricCard(label: 'IN PROGRESS', value: '${_tickets.where((t) => t['status'] == 'in_progress').length}', icon: Symbols.pending_actions_rounded)),
               const SizedBox(width: 8),
               Expanded(child: _MetricCard(label: 'URGENT', value: '${_tickets.where((t) => t['priority'] == 'urgent').length}', icon: Symbols.priority_high_rounded)),
             ]),
@@ -591,7 +591,9 @@ class _AttachmentTile extends StatelessWidget {
             future: resolveUrl(),
             builder: (context, snapshot) => snapshot.hasData
               ? Image.network(snapshot.data.toString(), width: 220, height: 150, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 220, height: 70, child: Center(child: Icon(Symbols.broken_image_rounded))))
-              : const SizedBox(width: 220, height: 70, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+              : snapshot.hasError
+                ? const SizedBox(width: 220, height: 70, child: Center(child: Icon(Symbols.broken_image_rounded)))
+                : const SizedBox(width: 220, height: 70, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
           )),
           if (isVideo) Row(children: [Icon(Symbols.play_circle_rounded, color: own ? scheme.onPrimary : scheme.primary), const SizedBox(width: 8), Text('Video attachment', style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface))]),
           if (!isImage && !isVideo) Row(mainAxisSize: MainAxisSize.min, children: [
