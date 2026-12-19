@@ -38,7 +38,7 @@ public sealed class AdminWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = Bg; Foreground = Brushes.White;
         BuildUi();
-        Loaded += async (_, _) => await RefreshAllAsync();
+
     }
 
     private static SolidColorBrush Brush(string value) => new((Color)ColorConverter.ConvertFromString(value)!);
@@ -81,6 +81,8 @@ public sealed class AdminWindow : Window
         Grid.SetRow(_status, 2); root.Children.Add(_status);
         Content = root;
     }
+
+    public void ActivateEmbedded() => _ = RefreshAllAsync();
 
     private UIElement BuildServicesTab()
     {
