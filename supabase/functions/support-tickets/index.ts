@@ -267,9 +267,18 @@ Deno.serve(async (req: Request) => {
       const ticket = await ticketFor(String(body.ticketId ?? ""));
       if (!isStaff && ticket.user_id !== user.id) return reply({ error: "You cannot delete this ticket." }, 403);
       if (!isStaff && ticket.status !== "closed") return reply({ error: "Close the ticket before deleting it." }, 409);
+      const { data: ticketMessages, error: messagesError } = await supabase.from("support_ticket_messages").select("attachments").eq("ticket_id", ticket.id);
+      if (messagesError) throw messagesError;
+      const storedPaths = (ticketMessages ?? []).flatMap((message) =>
+        Array.isArray(message.attachments) ? message.attachments.map((file) => file?.path).filter((path): path is string => typeof path === "string" && path.startsWith(ticket.id + "/")) : []
+      );
+      if (storedPaths.length) {
+        const { error: storageError } = await supabase.storage.from(BUCKET).remove(storedPaths);
+        if (storageError) throw storageError;
+      }
       const { error } = await supabase.from("support_tickets").update({ deleted_at: new Date().toISOString(), deleted_by: user.id }).eq("id", ticket.id);
       if (error) throw error;
-      await log(ticket.id, "ticket_deleted");
+      await log(ticket.id, "ticket_deleted", { filesRemoved: storedPaths.length });
       return reply({ success: true });
     }
 
