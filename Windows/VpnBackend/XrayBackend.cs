@@ -163,11 +163,15 @@ public sealed class XrayBackend : IDisposable
             .ToArray();
         if (dnsServers.Length > 0)
         {
-            config["dns"] = new JsonObject
+            var dnsConfig = config["dns"] as JsonObject;
+            if (dnsConfig is null)
             {
-                ["servers"] = new JsonArray(dnsServers.Select(server => (JsonNode?)JsonValue.Create(server)).ToArray()),
-                ["queryStrategy"] = "UseIP"
-            };
+                dnsConfig = new JsonObject();
+                config["dns"] = dnsConfig;
+            }
+            dnsConfig["servers"] = new JsonArray(
+                dnsServers.Select(server => (JsonNode?)JsonValue.Create(server)).ToArray());
+            dnsConfig["queryStrategy"] = "UseIP";
         }
 
         Directory.CreateDirectory(_dataDirectory);
