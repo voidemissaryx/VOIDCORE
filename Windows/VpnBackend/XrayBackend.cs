@@ -13,8 +13,10 @@ public sealed class XrayBackend : IDisposable
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VOIDCORE");
     private readonly object _sync = new();
     private Process? _process;
+    private bool _stopRequested;
 
     public event EventHandler<string>? StatusChanged;
+    public event EventHandler<int>? UnexpectedExit;
     public bool IsRunning
     {
         get { lock (_sync) return _process is { HasExited: false }; }
@@ -123,6 +125,7 @@ public sealed class XrayBackend : IDisposable
         {
             if (_process is { HasExited: false })
                 throw new InvalidOperationException("VPN is already running.");
+            _stopRequested = false;
         }
 
         var startInfo = new ProcessStartInfo
@@ -151,12 +154,19 @@ public sealed class XrayBackend : IDisposable
         process.EnableRaisingEvents = true;
         process.Exited += (_, _) =>
         {
+            bool intentionalStop;
+            int exitCode;
+            try { exitCode = process.ExitCode; } catch { exitCode = -1; }
             lock (_sync)
             {
+                intentionalStop = _stopRequested;
+                _stopRequested = false;
                 if (ReferenceEquals(_process, process))
                     _process = null;
             }
             StatusChanged?.Invoke(this, "اتصال متوقف شد.");
+            if (!intentionalStop)
+                UnexpectedExit?.Invoke(this, exitCode);
         };
 
         await Task.Delay(1800);
@@ -172,7 +182,11 @@ public sealed class XrayBackend : IDisposable
     public void Stop()
     {
         Process? process;
-        lock (_sync) process = _process;
+        lock (_sync)
+        {
+            process = _process;
+            if (process is not null) _stopRequested = true;
+        }
         if (process is null) return;
 
         try
