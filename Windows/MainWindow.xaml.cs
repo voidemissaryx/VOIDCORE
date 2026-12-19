@@ -578,8 +578,11 @@ public partial class MainWindow : Window
     private void V2RayNG_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
-        OpenEmbeddedPage(new V2RayProfilesWindow(link => ConfigEditor.Text = link), "V2RayNG");
-        DetailText.Text = "Select a profile, then connect to start the tunnel.";
+        OpenEmbeddedPage(new V2RayProfilesWindow(link =>
+        {
+            ConfigEditor.Text = link;
+            DetailText.Text = "Profile selected. Press Connect to start the tunnel.";
+        }), "V2RayNG");
     }
 
     private void ConnectionHistory_Click(object sender, RoutedEventArgs e)
