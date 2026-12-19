@@ -467,7 +467,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                         },
                       ),
                       const SizedBox(height: 4),
-                      Text('${_time(message['created_at'])}${message['edited_at'] != null ? '  •  edited' : ''}${own ? '  ✓' : ''}', style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : scheme.onSurfaceVariant)),
+                      Text('${_time(message['created_at'])}${message['edited_at'] != null ? '  •  edited' : ''}${own ? (message['read_by_other'] == true ? '  ✓✓' : '  ✓') : ''}', style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : scheme.onSurfaceVariant)),
                     ]),
                   ),
                 ),
