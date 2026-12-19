@@ -29,9 +29,10 @@ The runtime directory must include `xray.exe` and the matching official `wintun.
 - DNS profiles configure Xray's DNS resolver; they do not change Windows system-wide DNS settings.
 - The IP Changer helper can reconnect the selected proxy. It cannot guarantee a different exit IP; that depends on the provider and server.
 - The routing editor currently accepts raw Xray routing JSON, not the Android structured routing interface.
-- The Windows build does not yet provide Android parity for Tor/bridges, Psiphon, WireGuard, Hysteria2, per-app VPN, chain proxy, fragment/noise tools, browser dialer, scanner tools, subscription sync, or full live network telemetry.
+- The Windows build does not yet provide Android parity for Tor/bridges, Psiphon, WireGuard, Hysteria2, per-app VPN, chain proxy, fragment/noise tools, browser dialer, scanner tools, subscription sync, or full Android telemetry such as session-duration and per-flow statistics.
 - The TUN configuration currently routes IPv4 only. This Windows implementation does not yet guarantee that IPv6 traffic is blocked; IPv6 may bypass the tunnel on dual-stack networks. Do not treat it as a kill switch or IPv6 leak protection.
 - Proxy Only mode does not modify Windows system proxy settings; configure each application to use the displayed local SOCKS5 or HTTP endpoint. It requires a tagged proxy outbound in the Xray profile. TUN ping and adapter throughput metrics are unavailable in Proxy Only mode.
+- Ping telemetry uses ICMP to 1.1.1.1; firewalls or networks that block ICMP can show missing replies even when application traffic works.
 - Xray startup is not itself proof that traffic reaches the public internet. Validate a connection with an independent connectivity/IP check.
 
 ## Use
