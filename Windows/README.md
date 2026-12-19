@@ -41,3 +41,20 @@ The Windows app runs the official Xray Core Windows x64 runtime with Xray's nati
 - IPv4 full-tunnel routing and DNS are configured by Xray TUN. IPv6 is protected against bypass but not routed.
 - DNS Changer, IP Changer, live traffic counters, latency checks, and account sync beyond shared authentication/presence remain separate implementation work.
 - A running Xray process is not yet a full external-IP reachability check.
+
+
+## Windows feature port status
+
+The Windows client is a native WPF/.NET 10 application. Android Flutter/Dart code is used as the behavioral reference; it is not executed inside the Windows process.
+
+### Implemented in the Windows client
+- Shared VOIDCORE account sign-in, sign-up, email verification, sign-in code and password recovery.
+- Shared online-presence heartbeat.
+- Xray Core Windows x64 TUN runtime with Wintun.
+- Local Xray JSON profile editing and persistence.
+- Import of one VLESS, VMess, Trojan, Shadowsocks, SOCKS or HTTP share link into an Xray profile. Common TCP, WebSocket, gRPC, HTTPUpgrade, XHTTP, TLS and Reality parameters are mapped where supplied.
+
+### Not yet ported
+The following Android areas still require dedicated Windows implementations and validation: WARP account enrollment and WireGuard runtime, MASQUE, Psiphon, Tor/bridges, Chain Proxy management, Cloudflare account/Worker deployment, DNS catalog and system DNS switching, public-IP/reconnect workflow, scanner, connection history, routing/per-app controls, settings/theme persistence, update flow, and administration pages.
+
+The share-link importer is intentionally limited to one profile at a time. WireGuard and Hysteria2 share links are not yet accepted by the Windows importer. A visible UI entry must not be treated as implemented until its Windows service is connected and tested.
