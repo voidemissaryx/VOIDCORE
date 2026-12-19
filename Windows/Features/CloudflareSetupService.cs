@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.IO;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -92,8 +93,9 @@ public sealed class CloudflareSetupService : IDisposable
         });
         using (var form = new MultipartFormDataContent())
         {
-            var meta = new StringContent(metadata, Encoding.UTF8, "application/json");
-            var js = new StringContent(script, Encoding.UTF8);
+            var meta = new StringContent(metadata);
+            meta.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            var js = new StringContent(script);
             js.Headers.ContentType = new MediaTypeHeaderValue("application/javascript+module");
             form.Add(meta, "metadata");
             form.Add(js, "worker.js", "worker.js");
@@ -120,7 +122,7 @@ public sealed class CloudflareSetupService : IDisposable
         {
             form.Add(new StringContent("{}"), "manifest");
             form.Add(new StringContent("main"), "branch");
-            var js = new StringContent(script, Encoding.UTF8);
+            var js = new StringContent(script);
             js.Headers.ContentType = new MediaTypeHeaderValue("application/javascript");
             form.Add(js, "_worker.js", "_worker.js");
             using var req = new HttpRequestMessage(HttpMethod.Post, $"{Api}/accounts/{accountId}/pages/projects/{pagesName}/deployments") { Content = form };
