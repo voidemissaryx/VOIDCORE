@@ -80,7 +80,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     final current = user['permissions'] is Map
         ? Map<String, dynamic>.from(user['permissions'] as Map)
         : <String, dynamic>{};
-    const permissionKeys = ['show_admin_panel', 'manage_accounts', 'manage_services', 'manage_dns'];
+    const permissionKeys = ['show_admin_panel', 'manage_accounts', 'manage_services', 'manage_dns', 'manage_tickets'];
     final permissions = <String, bool>{
       for (final key in permissionKeys) key: current[key] == true,
     };
@@ -161,6 +161,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                       ('manage_accounts', 'Manage accounts', 'View and manage user accounts.'),
                       ('manage_services', 'Manage services', 'Change VPN service settings.'),
                       ('manage_dns', 'Manage DNS', 'Manage the shared DNS catalog.'),
+                      ('manage_tickets', 'Manage Tickets', 'View, reply to and manage support tickets.'),
                     ])
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
