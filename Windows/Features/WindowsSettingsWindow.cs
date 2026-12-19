@@ -19,8 +19,12 @@ public static class WindowsAppSettingsStore
         try
         {
             if (!File.Exists(FilePath)) return new WindowsAppSettings();
-            return JsonSerializer.Deserialize<WindowsAppSettings>(File.ReadAllText(FilePath))
+            var settings = JsonSerializer.Deserialize<WindowsAppSettings>(File.ReadAllText(FilePath))
                 ?? new WindowsAppSettings();
+            return new WindowsAppSettings(
+                settings.AutoReconnect,
+                Math.Clamp(settings.MaxReconnectAttempts, 1, 5),
+                Math.Clamp(settings.RetryDelaySeconds, 2, 10));
         }
         catch { return new WindowsAppSettings(); }
     }
