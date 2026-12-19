@@ -394,6 +394,12 @@ class _TicketChatPageState extends State<TicketChatPage> {
   Widget build(BuildContext context) {
     final ticket = _ticket!;
     final scheme = Theme.of(context).colorScheme;
+    final incomingBubbleColor = scheme.brightness == Brightness.dark
+        ? const Color(0xFF34363B)
+        : const Color(0xFFE5E7EB);
+    final incomingTextColor = scheme.brightness == Brightness.dark
+        ? Colors.white
+        : const Color(0xFF202124);
     return Scaffold(
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -439,7 +445,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: own ? scheme.primary : scheme.surfaceContainerHighest,
+                      color: own ? scheme.primary : incomingBubbleColor,
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(18), topRight: const Radius.circular(18),
                         bottomLeft: Radius.circular(own ? 18 : 4), bottomRight: Radius.circular(own ? 4 : 18),
@@ -447,7 +453,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(mainAxisSize: MainAxisSize.min, children: [
-                        Flexible(child: Text(own ? 'You' : (sender['username'] ?? 'VOIDCORE User').toString(), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: own ? scheme.onPrimary : scheme.onSurface))),
+                        Flexible(child: Text(own ? 'You' : (sender['username'] ?? 'VOIDCORE User').toString(), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: own ? scheme.onPrimary : incomingTextColor))),
                         if (sender['badge'] != null) ...[
                           const SizedBox(width: 7),
                           Text(sender['badge'].toString(), style: const TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .7)),
@@ -455,7 +461,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                       ]),
                       if ((message['body'] ?? '').toString().isNotEmpty) Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Text(message['body'].toString(), style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface, height: 1.35)),
+                        child: Text(message['body'].toString(), style: TextStyle(color: own ? scheme.onPrimary : incomingTextColor, height: 1.35)),
                       ),
                       for (var j = 0; j < attachments.length; j++) _AttachmentTile(
                         file: attachments[j], own: own,
@@ -467,7 +473,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                         },
                       ),
                       const SizedBox(height: 4),
-                      Text('${_time(message['created_at'])}${message['edited_at'] != null ? '  •  edited' : ''}${own ? (message['read_by_other'] == true ? '  ✓✓' : '  ✓') : ''}', style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : scheme.onSurfaceVariant)),
+                      Text('${_time(message['created_at'])}${message['edited_at'] != null ? '  •  edited' : ''}${own ? (message['read_by_other'] == true ? '  ✓✓' : '  ✓') : ''}', style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : incomingTextColor.withValues(alpha: .65))),
                     ]),
                   ),
                 ),
