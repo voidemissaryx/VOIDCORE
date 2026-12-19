@@ -381,6 +381,63 @@ class _TicketChatPageState extends State<TicketChatPage> {
     }
   }
 
+  Future<void> _openMedia(Map<String, dynamic> file) async {
+    final mime = file['mime']?.toString() ?? '';
+    final uri = await _service.downloadUrl('${_ticket!['id']}', file['path'].toString());
+    if (!mounted) return;
+    if (mime.startsWith('image/')) {
+      await showDialog<void>(
+        context: context,
+        barrierColor: Colors.black,
+        builder: (ctx) => Dialog(
+          backgroundColor: Colors.black,
+          insetPadding: EdgeInsets.zero,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: InteractiveViewer(
+                  minScale: 0.8,
+                  maxScale: 5,
+                  child: Center(
+                    child: Image.network(
+                      uri.toString(),
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Symbols.broken_image_rounded,
+                        color: Colors.white,
+                        size: 48,
+                      ),
+                      loadingBuilder: (context, child, progress) => progress == null
+                          ? child
+                          : const Center(child: CircularProgressIndicator()),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 12,
+                right: 12,
+                child: SafeArea(
+                  child: IconButton.filledTonal(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Symbols.close_rounded),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else if (mime.startsWith('video/')) {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open this video.')),
+        );
+      }
+    }
+  }
+
   Future<void> _attachmentAction(Map<String, dynamic> message, int index, Map<String, dynamic> file) async {
     final own = message['sender_id'] == _userId;
     final canManage = widget.admin || own;
@@ -562,6 +619,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                       for (var j = 0; j < attachments.length; j++) _AttachmentTile(
                         file: attachments[j], own: own,
                         onTap: () => _attachmentAction(message, j, attachments[j]),
+                        onOpenMedia: () => _openMedia(attachments[j]),
                         resolveUrl: () => _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString()),
                         onPlay: () async {
                           final uri = await _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString());
@@ -724,8 +782,8 @@ class _PriorityPill extends StatelessWidget {
 }
 
 class _AttachmentTile extends StatelessWidget {
-  const _AttachmentTile({required this.file, required this.own, required this.onTap, required this.onPlay, required this.resolveUrl});
-  final Map<String, dynamic> file; final bool own; final VoidCallback onTap, onPlay; final Future<Uri> Function() resolveUrl;
+  const _AttachmentTile({required this.file, required this.own, required this.onTap, required this.onOpenMedia, required this.onPlay, required this.resolveUrl});
+  final Map<String, dynamic> file; final bool own; final VoidCallback onTap, onOpenMedia, onPlay; final Future<Uri> Function() resolveUrl;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -736,7 +794,7 @@ class _AttachmentTile extends StatelessWidget {
     return Padding(padding: const EdgeInsets.only(top: 9), child: Material(
       color: own ? scheme.onPrimary.withValues(alpha: .12) : scheme.surface,
       borderRadius: BorderRadius.circular(12),
-      child: InkWell(onTap: isAudio ? onPlay : onTap, onLongPress: onTap, borderRadius: BorderRadius.circular(12), child: Padding(
+      child: InkWell(onTap: isAudio ? onPlay : (isImage || isVideo) ? onOpenMedia : onTap, onLongPress: onTap, borderRadius: BorderRadius.circular(12), child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           if (isImage) ClipRRect(borderRadius: BorderRadius.circular(9), child: FutureBuilder<Uri>(
