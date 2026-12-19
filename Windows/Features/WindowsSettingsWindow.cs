@@ -66,7 +66,6 @@ public sealed class WindowsSettingsWindow : Window
         header.Children.Add(new TextBlock { Text = "Configure how VOIDCORE behaves when the Xray process unexpectedly exits.", Foreground = Brush("#A49AAF"), TextWrapping = TextWrapping.Wrap });
 
         var body = new StackPanel();
-        root.Children.Add(body);
         _autoReconnect = new CheckBox
         {
             Content = "Automatically reconnect after an unexpected disconnect",
@@ -91,6 +90,7 @@ public sealed class WindowsSettingsWindow : Window
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
+        root.Children.Add(body);
         var save = new Button { Content = "Save settings", Padding = new Thickness(18, 9, 18, 9), Background = Brush("#7B42C8"), Foreground = Brushes.White, BorderThickness = new Thickness(0) };
         save.Click += (_, _) => SaveSettings();
         footer.Children.Add(save);
