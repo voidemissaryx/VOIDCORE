@@ -98,6 +98,7 @@ public partial class MainWindow : Window
     private void SetAuthenticatedUi()
     {
         AuthPanel.Visibility = Visibility.Collapsed;
+        _ = RefreshAdminAccessAsync();
         SignOutButton.IsEnabled = true;
         ConnectButton.IsEnabled = true;
         _countRefresh.Start();
@@ -109,6 +110,7 @@ public partial class MainWindow : Window
         _signInCodeSent = false;
         PasswordBox.ToolTip = "Password";
         ConfirmPasswordBox.ToolTip = "Confirm password";
+        AdminButton.Visibility = Visibility.Collapsed;
         AuthPanel.Visibility = Visibility.Visible;
         UsernameBox.Visibility = Visibility.Collapsed;
         ConfirmPasswordBox.Visibility = Visibility.Collapsed;
@@ -484,6 +486,30 @@ public partial class MainWindow : Window
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
         new WindowsSettingsWindow { Owner = this }.ShowDialog();
+    }
+
+    private async Task RefreshAdminAccessAsync()
+    {
+        AdminButton.Visibility = Visibility.Collapsed;
+        if (!_shared.IsSignedIn) return;
+        try
+        {
+            var access = await _shared.AdminRequestAsync("admin-users", new { action = "my-access" });
+            if (!access.TryGetProperty("permissions", out var permissions)) return;
+            var full = permissions.TryGetProperty("full_access", out var fullAccess) && fullAccess.ValueKind == System.Text.Json.JsonValueKind.True;
+            var show = permissions.TryGetProperty("show_admin_panel", out var showPanel) && showPanel.ValueKind == System.Text.Json.JsonValueKind.True;
+            AdminButton.Visibility = full || show ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch
+        {
+            AdminButton.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void Admin_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_shared.IsSignedIn) return;
+        new AdminWindow(_shared) { Owner = this }.ShowDialog();
     }
 
     private void SetupWizard_Click(object sender, RoutedEventArgs e)
