@@ -420,7 +420,8 @@ public partial class MainWindow : Window
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
         ConnectButton.IsEnabled = false;
-        DetailText.Text = "Validating profile and starting Xray…";\n        var attemptStarted = DateTime.UtcNow;
+        DetailText.Text = "Validating profile and starting Xray…";
+        var attemptStarted = DateTime.UtcNow;
         try
         {
             await RefreshOnlineCountAsync();
@@ -431,7 +432,8 @@ public partial class MainWindow : Window
                 profileInput = ProxyLinkParser.ToXrayJson(profileInput);
                 ConfigEditor.Text = profileInput;
             }
-            await _backend.StartAsync(profileInput, DnsProfileStore.Load());\n            _connectionStartedAt = attemptStarted;
+            await _backend.StartAsync(profileInput, DnsProfileStore.Load());
+            _connectionStartedAt = attemptStarted;
             StatusText.Text = "CONNECTED";
             StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
             DisconnectButton.IsEnabled = true;
