@@ -106,6 +106,9 @@ public partial class MainWindow : Window
     private void ResetAuthUi()
     {
         _creatingAccount = false;
+        _signInCodeSent = false;
+        PasswordBox.ToolTip = "Password";
+        ConfirmPasswordBox.ToolTip = "Confirm password";
         AuthPanel.Visibility = Visibility.Visible;
         UsernameBox.Visibility = Visibility.Collapsed;
         ConfirmPasswordBox.Visibility = Visibility.Collapsed;
