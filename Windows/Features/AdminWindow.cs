@@ -1,0 +1,386 @@
+using System.Net;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
+using VOIDCORE.Windows.Auth;
+
+namespace VOIDCORE.Windows.Features;
+
+public sealed class AdminWindow : Window
+{
+    private static readonly Brush Bg = Brush("#0D0B14");
+    private static readonly Brush Panel = Brush("#171321");
+    private static readonly Brush Accent = Brush("#9B5CFF");
+    private static readonly Brush Muted = Brush("#A49AAF");
+    private readonly SharedPresenceClient _api;
+    private readonly TabControl _tabs = new();
+    private readonly TextBlock _status = new();
+    private readonly StackPanel _services = new();
+    private readonly StackPanel _dns = new();
+    private readonly StackPanel _accounts = new();
+    private readonly TextBox _notice = new();
+    private readonly CheckBox _enabled = new() { Content = "Enable VPN service" };
+    private readonly CheckBox _maintenance = new() { Content = "Maintenance mode" };
+    private readonly CheckBox _forceUpdate = new() { Content = "Force update" };
+    private bool _busy;
+
+    public AdminWindow(SharedPresenceClient api)
+    {
+        _api = api;
+        Title = "VOIDCORE · Admin Center";
+        Width = 1120; Height = 780; MinWidth = 900; MinHeight = 620;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = Bg; Foreground = Brushes.White;
+        BuildUi();
+        Loaded += async (_, _) => await RefreshAllAsync();
+    }
+
+    private static SolidColorBrush Brush(string value) => new((Color)ColorConverter.ConvertFromString(value)!);
+
+    private void BuildUi()
+    {
+        var root = new Grid { Margin = new Thickness(24) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 18) };
+        var titleStack = new StackPanel();
+        titleStack.Children.Add(new TextBlock { Text = "ADMIN CENTER", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brush("#C7A5FF"), CharacterSpacing = 2 });
+        titleStack.Children.Add(new TextBlock { Text = "Manage your VOIDCORE network", FontSize = 25, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 5, 0, 0) });
+        DockPanel.SetDock(titleStack, Dock.Left); header.Children.Add(titleStack);
+        var refresh = ActionButton("↻  Refresh", false);
+        refresh.Click += async (_, _) => await RefreshAllAsync();
+        DockPanel.SetDock(refresh, Dock.Right); header.Children.Add(refresh);
+        root.Children.Add(header);
+
+        _tabs.Background = Panel;
+        _tabs.BorderBrush = Brush("#30263F");
+        _tabs.SelectionChanged += (_, _) =>
+        {
+            if (_tabs.SelectedContent is FrameworkElement element)
+            {
+                element.Opacity = 0;
+                var animation = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180));
+                element.BeginAnimation(OpacityProperty, animation);
+            }
+        };
+        _tabs.Items.Add(new TabItem { Header = "  Services  ", Content = BuildServicesTab() });
+        _tabs.Items.Add(new TabItem { Header = "  DNS  ", Content = BuildDnsTab() });
+        _tabs.Items.Add(new TabItem { Header = "  Accounts  ", Content = BuildAccountsTab() });
+        Grid.SetRow(_tabs, 1); root.Children.Add(_tabs);
+
+        _status.Foreground = Muted;
+        _status.FontSize = 11;
+        _status.Margin = new Thickness(2, 12, 0, 0);
+        Grid.SetRow(_status, 2); root.Children.Add(_status);
+        Content = root;
+    }
+
+    private UIElement BuildServicesTab()
+    {
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(SectionTitle("VPN SERVICE CONTROL", "Control service availability and maintenance notices."));
+        panel.Children.Add(Card(_services));
+        _services.Children.Add(CheckRow(_enabled, "Allow users to start new VPN connections."));
+        _services.Children.Add(CheckRow(_forceUpdate, "Require users to install the latest release."));
+        _services.Children.Add(CheckRow(_maintenance, "Temporarily block new connections and show maintenance status."));
+        var noticeLabel = new TextBlock { Text = "USER NOTICE", Foreground = Brush("#C7A5FF"), FontWeight = FontWeights.Bold, Margin = new Thickness(0, 20, 0, 8) };
+        panel.Children.Add(noticeLabel);
+        _notice.AcceptsReturn = true; _notice.TextWrapping = TextWrapping.Wrap;
+        _notice.MinHeight = 100; _notice.MaxLength = 500;
+        StyleInput(_notice);
+        panel.Children.Add(_notice);
+        var save = ActionButton("Save service settings", true);
+        save.Margin = new Thickness(0, 16, 0, 0);
+        save.Click += async (_, _) => await SaveServicesAsync();
+        panel.Children.Add(save);
+        return new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    }
+
+    private UIElement BuildDnsTab()
+    {
+        var panel = new DockPanel { Margin = new Thickness(20) };
+        var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
+        top.Children.Add(SectionTitle("DNS CATALOG", "Publish DNS providers to Android and Windows DNS menus."));
+        var add = ActionButton("+  Add provider", true);
+        add.Margin = new Thickness(18, 0, 0, 0);
+        add.Click += async (_, _) => await EditDnsAsync(null);
+        top.Children.Add(add); DockPanel.SetDock(top, Dock.Top); panel.Children.Add(top);
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _dns };
+        panel.Children.Add(scroll);
+        return panel;
+    }
+
+    private UIElement BuildAccountsTab()
+    {
+        var panel = new DockPanel { Margin = new Thickness(20) };
+        var top = SectionTitle("ACCOUNT DIRECTORY", "Review account status and administer user access.");
+        DockPanel.SetDock(top, Dock.Top); panel.Children.Add(top);
+        panel.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _accounts });
+        return panel;
+    }
+
+    private static UIElement SectionTitle(string title, string subtitle)
+    {
+        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
+        stack.Children.Add(new TextBlock { Text = title, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Brush("#C7A5FF") });
+        stack.Children.Add(new TextBlock { Text = subtitle, FontSize = 12, Foreground = Muted, Margin = new Thickness(0, 5, 0, 0) });
+        return stack;
+    }
+
+    private static Border Card(UIElement child) => new()
+    {
+        Background = Panel, BorderBrush = Brush("#30263F"), BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(15), Padding = new Thickness(18), Child = child
+    };
+
+    private static UIElement CheckRow(CheckBox check, string description)
+    {
+        var row = new StackPanel { Margin = new Thickness(0, 8, 0, 8) };
+        check.Foreground = Brushes.White; check.FontWeight = FontWeights.SemiBold;
+        row.Children.Add(check);
+        row.Children.Add(new TextBlock { Text = description, Foreground = Muted, FontSize = 11, Margin = new Thickness(24, 3, 0, 0) });
+        return row;
+    }
+
+    private static void StyleInput(Control control)
+    {
+        control.Foreground = Brushes.White; control.Background = Brush("#100D18");
+        control.BorderBrush = Brush("#49365F"); control.BorderThickness = new Thickness(1);
+        control.Padding = new Thickness(10);
+    }
+
+    private static Button ActionButton(string label, bool primary)
+    {
+        var button = new Button
+        {
+            Content = label, Padding = new Thickness(16, 10, 16, 10), Cursor = System.Windows.Input.Cursors.Hand,
+            Foreground = Brushes.White, Background = primary ? Accent : Brush("#292238"),
+            BorderBrush = primary ? Accent : Brush("#49365F"), BorderThickness = new Thickness(1),
+            FontWeight = FontWeights.SemiBold
+        };
+        var normal = button.Background;
+        button.MouseEnter += (_, _) =>
+        {
+            button.Background = Brush("#B17BFF");
+            button.RenderTransform = new TranslateTransform(0, -1);
+            button.BeginAnimation(OpacityProperty, new DoubleAnimation(1, .88, TimeSpan.FromMilliseconds(90)));
+        };
+        button.MouseLeave += (_, _) =>
+        {
+            button.Background = normal;
+            button.RenderTransform = new TranslateTransform(0, 0);
+            button.BeginAnimation(OpacityProperty, new DoubleAnimation(.88, 1, TimeSpan.FromMilliseconds(100)));
+        };
+        return button;
+    }
+
+    private async Task RefreshAllAsync()
+    {
+        if (_busy) return;
+        _busy = true; SetStatus("Refreshing admin data…");
+        try
+        {
+            var access = await _api.AdminRequestAsync("admin-users", new { action = "my-access" });
+            var permissions = access.TryGetProperty("permissions", out var p) ? p : default;
+            bool Can(string key) => permissions.ValueKind == JsonValueKind.Object &&
+                ((permissions.TryGetProperty("full_access", out var full) && full.ValueKind == JsonValueKind.True) ||
+                 (permissions.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.True));
+            if (!Can("show_admin_panel")) throw new UnauthorizedAccessException("Your account does not have permission to open the admin panel.");
+            var tasks = new List<Task>();
+            if (Can("manage_services")) tasks.Add(LoadServicesAsync());
+            if (Can("manage_dns")) tasks.Add(LoadDnsAsync());
+            if (Can("manage_accounts")) tasks.Add(LoadAccountsAsync());
+            await Task.WhenAll(tasks);
+            SetStatus("Admin data updated · " + DateTime.Now.ToString("HH:mm:ss"));
+        }
+        catch (Exception ex) { SetStatus(ex.Message, true); }
+        finally { _busy = false; }
+    }
+
+    private async Task LoadServicesAsync()
+    {
+        var data = await _api.AdminRequestAsync("admin-services", new { action = "get" });
+        var service = data.TryGetProperty("service", out var s) ? s : default;
+        _enabled.IsChecked = !service.TryGetProperty("enabled", out var enabled) || enabled.ValueKind != JsonValueKind.False;
+        _maintenance.IsChecked = service.TryGetProperty("maintenance", out var maintenance) && maintenance.ValueKind == JsonValueKind.True;
+        _forceUpdate.IsChecked = !service.TryGetProperty("force_update_enabled", out var force) || force.ValueKind != JsonValueKind.False;
+        _notice.Text = service.TryGetProperty("message", out var message) ? message.GetString() ?? "" : "";
+    }
+
+    private async Task SaveServicesAsync()
+    {
+        try
+        {
+            SetStatus("Saving service settings…");
+            await _api.AdminRequestAsync("admin-services", new
+            {
+                action = "update", enabled = _enabled.IsChecked == true,
+                maintenance = _maintenance.IsChecked == true,
+                force_update_enabled = _forceUpdate.IsChecked == true,
+                message = _notice.Text.Trim()
+            });
+            SetStatus("Service settings saved.");
+        }
+        catch (Exception ex) { SetStatus(ex.Message, true); }
+    }
+
+    private async Task LoadDnsAsync()
+    {
+        var data = await _api.AdminRequestAsync("dns-catalog", new { action = "admin-get" });
+        _dns.Children.Clear();
+        if (!data.TryGetProperty("providers", out var providers) || providers.ValueKind != JsonValueKind.Array) return;
+        foreach (var provider in providers.EnumerateArray())
+        {
+            var item = provider.Clone();
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 10), LastChildFill = true };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal };
+            var edit = ActionButton("Edit", false);
+            edit.Margin = new Thickness(5, 0, 0, 0);
+            edit.Click += async (_, _) => await EditDnsAsync(item);
+            var delete = ActionButton("Delete", false);
+            delete.Margin = new Thickness(5, 0, 0, 0);
+            delete.Click += async (_, _) => await DeleteDnsAsync(item);
+            actions.Children.Add(edit); actions.Children.Add(delete);
+            DockPanel.SetDock(actions, Dock.Right); row.Children.Add(actions);
+            var text = new StackPanel();
+            var name = item.TryGetProperty("name", out var n) ? n.GetString() : "DNS provider";
+            var ips = item.TryGetProperty("ips", out var ip) && ip.ValueKind == JsonValueKind.Array
+                ? string.Join(" · ", ip.EnumerateArray().Select(v => v.ToString())) : "";
+            text.Children.Add(new TextBlock { Text = name ?? "DNS provider", FontWeight = FontWeights.Bold, Foreground = Brushes.White });
+            text.Children.Add(new TextBlock { Text = ips, Foreground = Muted, FontSize = 11, Margin = new Thickness(0, 4, 0, 0) });
+            row.Children.Add(Card(text)); _dns.Children.Add(row);
+        }
+    }
+
+    private async Task EditDnsAsync(JsonElement? existing)
+    {
+        var name = InputDialog("DNS provider name", existing?.TryGetProperty("name", out var n) == true ? n.GetString() ?? "" : "");
+        if (name is null) return;
+        var primary = InputDialog("Primary DNS IP", ReadIp(existing, 0) ?? "1.1.1.1");
+        if (primary is null) return;
+        var secondary = InputDialog("Secondary DNS IP (optional)", ReadIp(existing, 1) ?? "1.0.0.1");
+        if (secondary is null) return;
+        if (!IPAddress.TryParse(primary, out _) || (!string.IsNullOrWhiteSpace(secondary) && !IPAddress.TryParse(secondary, out _)))
+        { SetStatus("Enter valid DNS IP addresses.", true); return; }
+        var id = existing?.TryGetProperty("id", out var idValue) == true
+            ? idValue.GetString() ?? Slug(name) : Slug(name);
+        try
+        {
+            await _api.AdminRequestAsync("dns-catalog", new
+            {
+                action = "upsert",
+                provider = new { id, name, description = "", host = primary, path = "/dns-query",
+                    ips = new[] { primary, secondary }.Where(v => !string.IsNullOrWhiteSpace(v)).ToArray(),
+                    bootstraps = new[] { primary, secondary }.Where(v => !string.IsNullOrWhiteSpace(v)).ToArray(),
+                    udp = true, tcp = true, doh = false, doq = false, display_order = 100 }
+            });
+            await LoadDnsAsync(); SetStatus("DNS provider saved.");
+        }
+        catch (Exception ex) { SetStatus(ex.Message, true); }
+    }
+
+    private async Task DeleteDnsAsync(JsonElement provider)
+    {
+        var id = provider.TryGetProperty("id", out var value) ? value.GetString() : null;
+        var name = provider.TryGetProperty("name", out var n) ? n.GetString() : "this provider";
+        if (id is null || MessageBox.Show($"Delete {name} from the shared DNS catalog?", "VOIDCORE Admin", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try { await _api.AdminRequestAsync("dns-catalog", new { action = "delete", id }); await LoadDnsAsync(); SetStatus("DNS provider deleted."); }
+        catch (Exception ex) { SetStatus(ex.Message, true); }
+    }
+
+    private async Task LoadAccountsAsync()
+    {
+        var data = await _api.AdminRequestAsync("admin-users", new { action = "list" });
+        _accounts.Children.Clear();
+        if (!data.TryGetProperty("users", out var users) || users.ValueKind != JsonValueKind.Array) return;
+        foreach (var user in users.EnumerateArray())
+        {
+            var item = user.Clone();
+            var id = item.TryGetProperty("id", out var uid) ? uid.GetString() : null;
+            var username = item.TryGetProperty("username", out var un) ? un.GetString() : "Unknown";
+            var email = item.TryGetProperty("email", out var em) ? em.GetString() : "";
+            var disabled = item.TryGetProperty("disabled", out var dis) && dis.ValueKind == JsonValueKind.True;
+            var online = item.TryGetProperty("online", out var on) && on.ValueKind == JsonValueKind.True;
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 9) };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal };
+            var toggle = ActionButton(disabled ? "Enable" : "Disable", !disabled);
+            toggle.Margin = new Thickness(5, 0, 0, 0);
+            toggle.Click += async (_, _) => await SetAccountStateAsync(id, disabled);
+            actions.Children.Add(toggle);
+            var access = ActionButton("Access", false); access.Margin = new Thickness(5, 0, 0, 0);
+            access.Click += async (_, _) => await EditAccessAsync(item);
+            actions.Children.Add(access);
+            DockPanel.SetDock(actions, Dock.Right); row.Children.Add(actions);
+            var details = new StackPanel();
+            details.Children.Add(new TextBlock { Text = username ?? "Unknown", Foreground = Brushes.White, FontWeight = FontWeights.Bold });
+            details.Children.Add(new TextBlock { Text = $"{email}   ·   {(online ? "ONLINE" : disabled ? "DISABLED" : "OFFLINE")}", Foreground = online ? Brush("#79D99A") : Muted, FontSize = 11, Margin = new Thickness(0, 4, 0, 0) });
+            row.Children.Add(Card(details)); _accounts.Children.Add(row);
+        }
+    }
+
+    private async Task SetAccountStateAsync(string? id, bool currentlyDisabled)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return;
+        var action = currentlyDisabled ? "enable" : "disable";
+        if (!currentlyDisabled && MessageBox.Show("Disable this VOIDCORE account?", "VOIDCORE Admin", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try { await _api.AdminRequestAsync("admin-users", new { action, userId = id }); await LoadAccountsAsync(); SetStatus("Account status updated."); }
+        catch (Exception ex) { SetStatus(ex.Message, true); }
+    }
+
+    private async Task EditAccessAsync(JsonElement user)
+    {
+        var id = user.TryGetProperty("id", out var uid) ? uid.GetString() : null;
+        if (id is null) return;
+        var current = user.TryGetProperty("permissions", out var p) ? p : default;
+        bool Read(string key) => current.ValueKind == JsonValueKind.Object && current.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.True;
+        var full = new CheckBox { Content = "Full Access", IsChecked = Read("full_access"), Margin = new Thickness(0, 8, 0, 8) };
+        var show = new CheckBox { Content = "Show admin panel", IsChecked = Read("show_admin_panel"), Margin = new Thickness(0, 8, 0, 8) };
+        var accounts = new CheckBox { Content = "Manage accounts", IsChecked = Read("manage_accounts"), Margin = new Thickness(0, 8, 0, 8) };
+        var services = new CheckBox { Content = "Manage services", IsChecked = Read("manage_services"), Margin = new Thickness(0, 8, 0, 8) };
+        var dns = new CheckBox { Content = "Manage DNS", IsChecked = Read("manage_dns"), Margin = new Thickness(0, 8, 0, 8) };
+        var stack = new StackPanel { Margin = new Thickness(12) };
+        foreach (var box in new[] { full, show, accounts, services, dns }) { box.Foreground = Brushes.White; stack.Children.Add(box); }
+        full.Checked += (_, _) => { show.IsChecked = accounts.IsChecked = services.IsChecked = dns.IsChecked = true; };
+        full.Unchecked += (_, _) => { show.IsChecked = accounts.IsChecked = services.IsChecked = dns.IsChecked = false; };
+        var dialog = new Window { Title = "Manage account permissions", Owner = this, Width = 360, Height = 340, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Bg, Content = stack, ResizeMode = ResizeMode.NoResize };
+        var save = ActionButton("Save permissions", true); save.Margin = new Thickness(0, 16, 0, 0);
+        save.Click += (_, _) => dialog.DialogResult = true; stack.Children.Add(save);
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            await _api.AdminRequestAsync("admin-users", new { action = "set-access", userId = id,
+                permissions = new { full_access = full.IsChecked == true, show_admin_panel = show.IsChecked == true,
+                    manage_accounts = accounts.IsChecked == true, manage_services = services.IsChecked == true, manage_dns = dns.IsChecked == true } });
+            await LoadAccountsAsync(); SetStatus("Account permissions saved.");
+        }
+        catch (Exception ex) { SetStatus(ex.Message, true); }
+    }
+
+    private static string? ReadIp(JsonElement? provider, int index)
+    {
+        if (provider is not JsonElement item || !item.TryGetProperty("ips", out var ips) || ips.ValueKind != JsonValueKind.Array || ips.GetArrayLength() <= index) return null;
+        return ips[index].GetString();
+    }
+
+    private static string Slug(string value) => System.Text.RegularExpressions.Regex.Replace(value.ToLowerInvariant(), "[^a-z0-9_-]+", "-").Trim('-');
+
+    private string? InputDialog(string title, string initial)
+    {
+        var box = new TextBox { Text = initial, Margin = new Thickness(14), Padding = new Thickness(9), Background = Brush("#100D18"), Foreground = Brushes.White, BorderBrush = Brush("#49365F") };
+        var stack = new StackPanel(); stack.Children.Add(new TextBlock { Text = title, Foreground = Brushes.White, Margin = new Thickness(14, 14, 14, 0) }); stack.Children.Add(box);
+        var ok = ActionButton("Save", true); ok.Margin = new Thickness(14);
+        var dialog = new Window { Title = "VOIDCORE", Owner = this, Width = 390, Height = 170, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Bg, Content = stack, ResizeMode = ResizeMode.NoResize };
+        ok.Click += (_, _) => dialog.DialogResult = true; stack.Children.Add(ok);
+        return dialog.ShowDialog() == true ? box.Text.Trim() : null;
+    }
+
+    private void SetStatus(string message, bool error = false)
+    {
+        _status.Text = message;
+        _status.Foreground = error ? Brush("#FF9B9B") : Muted;
+    }
+}
