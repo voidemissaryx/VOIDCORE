@@ -6,7 +6,7 @@ using System.Windows.Media;
 
 namespace VOIDCORE.Windows.Features;
 
-public sealed record WindowsAppSettings(bool AutoReconnect = false, int MaxReconnectAttempts = 3, int RetryDelaySeconds = 4);
+public sealed record WindowsAppSettings(bool AutoReconnect = false, int MaxReconnectAttempts = 3, int RetryDelaySeconds = 4, bool ProxyOnly = false, int TunMtu = 1500);
 
 public static class WindowsAppSettingsStore
 {
@@ -24,7 +24,9 @@ public static class WindowsAppSettingsStore
             return new WindowsAppSettings(
                 settings.AutoReconnect,
                 Math.Clamp(settings.MaxReconnectAttempts, 1, 5),
-                Math.Clamp(settings.RetryDelaySeconds, 2, 10));
+                Math.Clamp(settings.RetryDelaySeconds, 2, 10),
+                settings.ProxyOnly,
+                settings.TunMtu is 1280 or 1400 or 1500 or 9000 ? settings.TunMtu : 1500);
         }
         catch { return new WindowsAppSettings(); }
     }
@@ -41,13 +43,15 @@ public sealed class WindowsSettingsWindow : Window
     private readonly CheckBox _autoReconnect;
     private readonly ComboBox _attempts;
     private readonly ComboBox _delay;
+    private readonly CheckBox _proxyOnly;
+    private readonly ComboBox _mtu;
 
     public WindowsSettingsWindow()
     {
         var current = WindowsAppSettingsStore.Load();
         Title = "VOIDCORE • Settings";
         Width = 560;
-        Height = 430;
+        Height = 560;
         MinWidth = 500;
         MinHeight = 380;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -66,6 +70,23 @@ public sealed class WindowsSettingsWindow : Window
         header.Children.Add(new TextBlock { Text = "Configure how VOIDCORE behaves when the Xray process unexpectedly exits.", Foreground = Brush("#A49AAF"), TextWrapping = TextWrapping.Wrap });
 
         var body = new StackPanel();
+        _proxyOnly = new CheckBox
+        {
+            Content = "Proxy Only mode (no system-wide TUN)",
+            IsChecked = current.ProxyOnly,
+            Foreground = Brushes.White,
+            FontSize = 14,
+            Margin = new Thickness(0, 0, 0, 8)
+        };
+        body.Children.Add(_proxyOnly);
+        body.Children.Add(new TextBlock
+        {
+            Text = "Proxy Only exposes local SOCKS5 at 127.0.0.1:10808 and HTTP at 127.0.0.1:10809. Configure individual apps to use one of these proxies.",
+            Foreground = Brush("#A49AAF"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 18)
+        });
+        body.Children.Add(new TextBlock { Text = "TUN MTU (ignored in Proxy Only mode)", Foreground = Brush("#C7A5FF"), FontWeight = FontWeights.SemiBold });
+        _mtu = MakeCombo(["1280", "1400", "1500", "9000"], current.TunMtu.ToString());
+        body.Children.Add(_mtu);
         _autoReconnect = new CheckBox
         {
             Content = "Automatically reconnect after an unexpected disconnect",
@@ -113,7 +134,13 @@ public sealed class WindowsSettingsWindow : Window
             MessageBox.Show(this, "Select valid retry settings.", "VOIDCORE", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        WindowsAppSettingsStore.Save(new WindowsAppSettings(_autoReconnect.IsChecked == true, attempts, delay));
+        if (!int.TryParse(_mtu.SelectedItem?.ToString(), out var mtu))
+        {
+            MessageBox.Show(this, "Select a valid TUN MTU.", "VOIDCORE", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        WindowsAppSettingsStore.Save(new WindowsAppSettings(
+            _autoReconnect.IsChecked == true, attempts, delay, _proxyOnly.IsChecked == true, mtu));
         MessageBox.Show(this, "Settings saved.", "VOIDCORE", MessageBoxButton.OK, MessageBoxImage.Information);
         Close();
     }
