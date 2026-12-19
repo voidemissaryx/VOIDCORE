@@ -107,7 +107,7 @@ public sealed class AdminWindow : Window
     {
         var panel = new DockPanel { Margin = new Thickness(20) };
         var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
-        top.Children.Add(SectionTitle("DNS CATALOG", "Publish DNS providers to Android and Windows DNS menus."));
+        top.Children.Add(SectionTitle("DNS CATALOG", "Publish DNS providers to the DNS menu."));
         var add = ActionButton("+  Add provider", true);
         add.Margin = new Thickness(18, 0, 0, 0);
         add.Click += async (_, _) => await EditDnsAsync(null);
