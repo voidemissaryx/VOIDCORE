@@ -19,6 +19,7 @@ The runtime directory must include `xray.exe` and the matching official `wintun.
 - User-defined Xray routing JSON, applied on the next connection.
 - Local connection history and a public-IP lookup/reconnect helper.
 - Configurable automatic reconnect after unexpected Xray exits, with bounded retry count and delay.
+- Proxy Only mode with local SOCKS5 (`127.0.0.1:10808`) and HTTP (`127.0.0.1:10809`) listeners, plus configurable TUN MTU.
 - Cloudflare account setup and Worker/Pages deployment helpers.
 
 ## Important limitations
@@ -29,6 +30,7 @@ The runtime directory must include `xray.exe` and the matching official `wintun.
 - The routing editor currently accepts raw Xray routing JSON, not the Android structured routing interface.
 - The Windows build does not yet provide Android parity for Tor/bridges, Psiphon, WireGuard, Hysteria2, per-app VPN, chain proxy, fragment/noise tools, browser dialer, scanner tools, subscription sync, or full live network telemetry.
 - The TUN configuration currently prioritizes IPv4. IPv6 routing/leak protection must be validated on the target Windows network before relying on it.
+- Proxy Only mode does not modify Windows system proxy settings; configure each application to use the displayed local SOCKS5 or HTTP endpoint.
 - Xray startup is not itself proof that traffic reaches the public internet. Validate a connection with an independent connectivity/IP check.
 
 ## Use
