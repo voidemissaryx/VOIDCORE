@@ -284,7 +284,7 @@ jobs:
           retention-days: 2
 
   windows:
-    name: Build Windows packages
+    name: Build Windows x86 then x64 packages
     needs: prepare
     if: needs.prepare.outputs.windows_enabled == 'true'
     runs-on: windows-latest
@@ -322,39 +322,35 @@ jobs:
           [Array]::Copy($tag, 0, $payload, 12, 16)
           [Array]::Copy($cipher, 0, $payload, 28, $cipher.Length)
           [System.IO.File]::WriteAllBytes("Windows/supabase.bin", $payload)
-      - name: Restore native Windows project
-        run: dotnet restore Windows/VOIDCORE.Windows.csproj
-      - name: Publish native Windows x64 app
-        run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=${{ needs.prepare.outputs.version }} -p:AssemblyVersion=${{ needs.prepare.outputs.version }} -p:FileVersion=${{ needs.prepare.outputs.version }} --output Windows/publish
-      - name: Bundle official Xray Core and Wintun runtime
+
+      # 32-bit build is intentionally completed before starting the 64-bit build.
+      - name: Restore Windows x86
+        run: dotnet restore Windows/VOIDCORE.Windows.csproj -r win-x86
+      - name: Publish Windows x86 application
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x86 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=$env:VERSION -p:AssemblyVersion=$env:VERSION -p:FileVersion=$env:VERSION --output Windows/publish/win-x86
+      - name: Bundle Xray Core and Wintun for x86
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $version = "26.11.9"
-          $url = "https://github.com/XTLS/Xray-core/releases/download/v$version/Xray-windows-64.zip"
-          $archive = Join-Path $env:RUNNER_TEMP "Xray-windows-64.zip"
-          Invoke-WebRequest -Uri $url -OutFile $archive
-          $expected = "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d"
+          $archive = Join-Path $env:RUNNER_TEMP "Xray-windows-32.zip"
+          Invoke-WebRequest -Uri "https://github.com/XTLS/Xray-core/releases/download/v$version/Xray-windows-32.zip" -OutFile $archive
+          $expected = "a5b6d456688612b678d2d528626d192972c96e645ae4e1e7fbb2566421f60bce"
           $actual = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actual -ne $expected) {
-            throw "Xray archive SHA256 mismatch. Expected $expected, got $actual"
-          }
-          $extract = Join-Path $env:RUNNER_TEMP "xray-runtime"
+          if ($actual -ne $expected) { throw "Xray x86 archive SHA256 mismatch." }
+          $extract = Join-Path $env:RUNNER_TEMP "xray-x86"
           Expand-Archive -Path $archive -DestinationPath $extract -Force
           $xray = Get-ChildItem -Path $extract -Filter "xray.exe" -Recurse | Select-Object -First 1
           $wintun = Get-ChildItem -Path $extract -Filter "wintun.dll" -Recurse | Select-Object -First 1
-          if (!$xray -or !$wintun) {
-            throw "Official Xray archive did not contain xray.exe and wintun.dll."
-          }
-          $runtime = "Windows/publish/Runtime/xray"
+          if (!$xray -or !$wintun) { throw "Xray x86 archive is missing xray.exe or wintun.dll." }
+          $runtime = "Windows/publish/win-x86/Runtime/xray"
           New-Item -ItemType Directory -Force -Path $runtime | Out-Null
           Copy-Item -Path (Join-Path $extract "*") -Destination $runtime -Recurse -Force
-          if (!(Test-Path (Join-Path $runtime "xray.exe")) -or !(Test-Path (Join-Path $runtime "wintun.dll"))) {
-            throw "Xray runtime packaging verification failed."
-          }
           & (Join-Path $runtime "xray.exe") version
-          if ($LASTEXITCODE -ne 0) { throw "Bundled Xray executable failed its version check." }
-      - name: Package portable ZIP
+          if ($LASTEXITCODE -ne 0) { throw "Bundled Xray x86 executable failed its version check." }
+      - name: Package Windows x86 portable ZIP
         if: needs.prepare.outputs.output_format == 'ZIP' || needs.prepare.outputs.output_format == 'All'
         shell: pwsh
         env:
@@ -362,15 +358,13 @@ jobs:
           BUILD_NAME: ${{ needs.prepare.outputs.build_name }}
         run: |
           $ErrorActionPreference = "Stop"
-          if (!(Test-Path "Windows/publish/VOIDCORE.exe")) {
-            throw "Native Windows executable was not produced."
-          }
+          if (!(Test-Path "Windows/publish/win-x86/VOIDCORE.exe")) { throw "Windows x86 executable was not produced." }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "Windows/publish/*" -DestinationPath "dist/$env:BUILD_NAME-$env:VERSION-Windows-x64-Portable.zip" -CompressionLevel Optimal -Force
-      - name: Install Inno Setup
+          Compress-Archive -Path "Windows/publish/win-x86/*" -DestinationPath "dist/$env:BUILD_NAME-$env:VERSION-Windows-x86-Portable.zip" -CompressionLevel Optimal -Force
+      - name: Install Inno Setup for x86
         if: needs.prepare.outputs.output_format == 'EXE' || needs.prepare.outputs.output_format == 'All'
         run: choco install innosetup --no-progress -y
-      - name: Build Windows Setup.exe
+      - name: Build Windows x86 Setup.exe
         if: needs.prepare.outputs.output_format == 'EXE' || needs.prepare.outputs.output_format == 'All'
         shell: pwsh
         env:
@@ -380,10 +374,62 @@ jobs:
           $ErrorActionPreference = "Stop"
           $env:VOIDCORE_VERSION = $env:VERSION
           $env:VOIDCORE_BUILD_NAME = $env:BUILD_NAME
+          $env:VOIDCORE_ARCH = "x86"
+          $env:VOIDCORE_PUBLISH_DIR = (Resolve-Path "Windows/publish/win-x86").Path
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "Windows/installer/voidcore.iss"
-          if (!(Test-Path "dist/$env:BUILD_NAME-$env:VERSION-Windows-x64-Setup.exe")) {
-            throw "Windows installer was not produced."
-          }
+          if (!(Test-Path "dist/$env:BUILD_NAME-$env:VERSION-Windows-x86-Setup.exe")) { throw "Windows x86 installer was not produced." }
+
+      - name: Restore Windows x64
+        run: dotnet restore Windows/VOIDCORE.Windows.csproj -r win-x64
+      - name: Publish Windows x64 application
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=$env:VERSION -p:AssemblyVersion=$env:VERSION -p:FileVersion=$env:VERSION --output Windows/publish/win-x64
+      - name: Bundle Xray Core and Wintun for x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "26.11.9"
+          $archive = Join-Path $env:RUNNER_TEMP "Xray-windows-64.zip"
+          Invoke-WebRequest -Uri "https://github.com/XTLS/Xray-core/releases/download/v$version/Xray-windows-64.zip" -OutFile $archive
+          $expected = "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d"
+          $actual = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "Xray x64 archive SHA256 mismatch." }
+          $extract = Join-Path $env:RUNNER_TEMP "xray-x64"
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          $xray = Get-ChildItem -Path $extract -Filter "xray.exe" -Recurse | Select-Object -First 1
+          $wintun = Get-ChildItem -Path $extract -Filter "wintun.dll" -Recurse | Select-Object -First 1
+          if (!$xray -or !$wintun) { throw "Xray x64 archive is missing xray.exe or wintun.dll." }
+          $runtime = "Windows/publish/win-x64/Runtime/xray"
+          New-Item -ItemType Directory -Force -Path $runtime | Out-Null
+          Copy-Item -Path (Join-Path $extract "*") -Destination $runtime -Recurse -Force
+          & (Join-Path $runtime "xray.exe") version
+          if ($LASTEXITCODE -ne 0) { throw "Bundled Xray x64 executable failed its version check." }
+      - name: Package Windows x64 portable ZIP
+        if: needs.prepare.outputs.output_format == 'ZIP' || needs.prepare.outputs.output_format == 'All'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD_NAME: ${{ needs.prepare.outputs.build_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (!(Test-Path "Windows/publish/win-x64/VOIDCORE.exe")) { throw "Windows x64 executable was not produced." }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "Windows/publish/win-x64/*" -DestinationPath "dist/$env:BUILD_NAME-$env:VERSION-Windows-x64-Portable.zip" -CompressionLevel Optimal -Force
+      - name: Build Windows x64 Setup.exe
+        if: needs.prepare.outputs.output_format == 'EXE' || needs.prepare.outputs.output_format == 'All'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD_NAME: ${{ needs.prepare.outputs.build_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:VOIDCORE_VERSION = $env:VERSION
+          $env:VOIDCORE_BUILD_NAME = $env:BUILD_NAME
+          $env:VOIDCORE_ARCH = "x64"
+          $env:VOIDCORE_PUBLISH_DIR = (Resolve-Path "Windows/publish/win-x64").Path
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "Windows/installer/voidcore.iss"
+          if (!(Test-Path "dist/$env:BUILD_NAME-$env:VERSION-Windows-x64-Setup.exe")) { throw "Windows x64 installer was not produced." }
       - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4
         with:
