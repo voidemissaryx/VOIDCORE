@@ -533,9 +533,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
             final own = message['sender_id'] == _userId;
             final sender = message['sender'] is Map ? Map<String, dynamic>.from(message['sender']) : <String, dynamic>{};
             final attachments = (message['attachments'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-            return GestureDetector(
-              onLongPress: () => _messageMenu(message),
-              child: Align(
+            final bubble = Align(
                 alignment: own ? Alignment.centerRight : Alignment.centerLeft,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .82),
@@ -585,7 +583,25 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     ]),
                   ),
                 ),
-              ),
+              ),;
+            return GestureDetector(
+              key: ValueKey(message['id']),
+              onLongPress: () => _messageMenu(message),
+              child: message['local_pending'] == true
+                  ? TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: const Duration(milliseconds: 320),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, value, child) => Opacity(
+                        opacity: value,
+                        child: Transform.translate(
+                          offset: Offset(18 * (1 - value), 14 * (1 - value)),
+                          child: child,
+                        ),
+                      ),
+                      child: bubble,
+                    )
+                  : bubble,
             );
           },
         )),
