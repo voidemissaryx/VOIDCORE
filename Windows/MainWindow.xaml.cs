@@ -351,7 +351,7 @@ public partial class MainWindow : Window
     }
 
 
-    private void IpChanger_Click(object sender, RoutedEventArgs e)
+    private void SetupWizard_Click(object sender, RoutedEventArgs e)\n    {\n        if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account before setup."; return; }\n        var window = new CloudflareSetupWindow { Owner = this };\n        window.ShowDialog();\n    }\n\n    private void IpChanger_Click(object sender, RoutedEventArgs e)
     {
         var window = new IpChangerWindow(_backend, ReconnectVpnAsync) { Owner = this };
         window.ShowDialog();
