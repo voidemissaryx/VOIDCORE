@@ -9,7 +9,7 @@ namespace VOIDCORE.Windows;
 
 public sealed class CloudflareSetupWindow : Window
 {
-    private readonly CloudflareSetupService _service = new();
+    private readonly CloudflareSetupService _service = new();\n    private readonly CloudflareTunnelRegistrar _registrar = new();
     private readonly PasswordBox _token = new();
     private readonly ComboBox _accounts = new();
     private readonly TextBlock _status = new();
