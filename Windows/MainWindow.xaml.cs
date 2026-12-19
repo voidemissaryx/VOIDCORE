@@ -14,9 +14,6 @@ public partial class MainWindow : Window
     private readonly System.Windows.Threading.DispatcherTimer _heartbeat = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly System.Windows.Threading.DispatcherTimer _countRefresh = new() { Interval = TimeSpan.FromSeconds(5) };
     private bool _creatingAccount;
-    private bool _awaitingVerification;
-    private bool _forgotPassword;
-    private bool _resetCodeSent;
     private bool _signInCodeSent;
     private DateTime? _connectionStartedAt;
 
@@ -99,7 +96,6 @@ public partial class MainWindow : Window
     private void ResetAuthUi()
     {
         _creatingAccount = false;
-        _awaitingVerification = false;
         AuthPanel.Visibility = Visibility.Visible;
         UsernameBox.Visibility = Visibility.Collapsed;
         ConfirmPasswordBox.Visibility = Visibility.Collapsed;
@@ -132,9 +128,6 @@ public partial class MainWindow : Window
     private void SwitchAuthMode_Click(object sender, RoutedEventArgs e)
     {
         _creatingAccount = !_creatingAccount;
-        _awaitingVerification = false;
-        _forgotPassword = false;
-        _resetCodeSent = false;
         _signInCodeSent = false;
         ForgotPasswordButton.Visibility = _creatingAccount ? Visibility.Collapsed : Visibility.Visible;
         SendSignInCodeButton.Visibility = _creatingAccount ? Visibility.Collapsed : Visibility.Visible;
@@ -157,8 +150,6 @@ public partial class MainWindow : Window
 
     private void ForgotPassword_Click(object sender, RoutedEventArgs e)
     {
-        _forgotPassword = true;
-        _resetCodeSent = false;
         _creatingAccount = false;
         PasswordBox.Clear(); ConfirmPasswordBox.Clear(); VerificationCodeBox.Clear();
         UsernameBox.Visibility = Visibility.Collapsed;
@@ -188,7 +179,6 @@ public partial class MainWindow : Window
         try
         {
             await _shared.SendPasswordResetAsync(EmailBox.Text);
-            _resetCodeSent = true;
             VerificationCodeBox.Visibility = Visibility.Visible;
             PasswordBox.Visibility = Visibility.Visible;
             ConfirmPasswordBox.Visibility = Visibility.Visible;
@@ -271,8 +261,7 @@ public partial class MainWindow : Window
             if (PasswordBox.Password != ConfirmPasswordBox.Password)
                 throw new InvalidOperationException("Passwords do not match.");
             await _shared.SignUpAsync(UsernameBox.Text, EmailBox.Text, PasswordBox.Password);
-            _awaitingVerification = true;
-            UsernameBox.Visibility = Visibility.Collapsed;
+                UsernameBox.Visibility = Visibility.Collapsed;
             PasswordBox.Visibility = Visibility.Collapsed;
             ConfirmPasswordBox.Visibility = Visibility.Collapsed;
             VerificationCodeBox.Visibility = Visibility.Visible;
