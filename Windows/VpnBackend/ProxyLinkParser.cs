@@ -67,7 +67,7 @@ public static class ProxyLinkParser
         var fragment = Uri.UnescapeDataString(uri.Fragment.TrimStart('#'));
         var stream = BuildStream(
             NormalizeNetwork(query.GetValueOrDefault("type", "tcp")),
-            query.GetValueOrDefault("security", ""),
+            query.GetValueOrDefault("security", scheme == "trojan" ? "tls" : ""),
             query.GetValueOrDefault("sni", query.GetValueOrDefault("host", "")),
             query.GetValueOrDefault("host", ""),
             query.GetValueOrDefault("path", query.GetValueOrDefault("serviceName", "")),
@@ -138,21 +138,51 @@ public static class ProxyLinkParser
 
     private static string BuildConfig(string protocol, string server, int port, JsonObject user, JsonObject stream, string tag)
     {
-        var settings = new JsonObject
+        JsonObject settings;
+        if (protocol is "vless" or "vmess")
         {
-            ["servers"] = new JsonArray(new JsonObject
+            settings = new JsonObject
             {
-                ["address"] = server, ["port"] = port,
-                ["users"] = protocol switch
+                ["vnext"] = new JsonArray(new JsonObject
                 {
-                    "vless" => new JsonArray(user),
-                    "vmess" => new JsonArray(user),
-                    "trojan" => new JsonArray(user),
-                    "shadowsocks" => new JsonArray(user),
-                    _ => new JsonArray()
-                }
-            })
-        };
+                    ["address"] = server, ["port"] = port,
+                    ["users"] = new JsonArray(user)
+                })
+            };
+        }
+        else if (protocol == "trojan")
+        {
+            settings = new JsonObject
+            {
+                ["servers"] = new JsonArray(new JsonObject
+                {
+                    ["address"] = server, ["port"] = port,
+                    ["password"] = user["password"]?.DeepClone()
+                })
+            };
+        }
+        else if (protocol == "shadowsocks")
+        {
+            settings = new JsonObject
+            {
+                ["servers"] = new JsonArray(new JsonObject
+                {
+                    ["address"] = server, ["port"] = port,
+                    ["method"] = user["method"]?.DeepClone(),
+                    ["password"] = user["password"]?.DeepClone()
+                })
+            };
+        }
+        else
+        {
+            settings = new JsonObject
+            {
+                ["servers"] = new JsonArray(new JsonObject
+                {
+                    ["address"] = server, ["port"] = port
+                })
+            };
+        }
         return BuildConfigWithServer(protocol, server, port, settings, stream, tag);
     }
 
