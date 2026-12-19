@@ -34,7 +34,7 @@ public sealed class XrayBackend : IDisposable
         File.WriteAllText(SavedConfigPath, json);
     }
 
-    public async Task StartAsync(string sourceConfig)
+    public async Task StartAsync(string sourceConfig, Features.DnsProfile? dnsProfile = null)
     {
         if (string.IsNullOrWhiteSpace(sourceConfig))
             throw new InvalidOperationException("ابتدا کانفیگ JSON مربوط به Xray را وارد کن.");
@@ -82,6 +82,22 @@ public sealed class XrayBackend : IDisposable
             }
         });
         config["inbounds"] = inbounds;
+
+        // Keep the Android DNS profile model on Windows: Xray resolves through the
+        // selected upstreams while the TUN interface keeps a local DNS interception IP.
+        dnsProfile ??= Features.DnsProfile.Default;
+        var dnsServers = dnsProfile.Servers
+            .Where(server => !string.IsNullOrWhiteSpace(server))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (dnsServers.Length > 0)
+        {
+            config["dns"] = new JsonObject
+            {
+                ["servers"] = new JsonArray(dnsServers.Select(server => (JsonNode?)JsonValue.Create(server)).ToArray()),
+                ["queryStrategy"] = "UseIP"
+            };
+        }
 
         Directory.CreateDirectory(_dataDirectory);
         var logDirectory = Path.Combine(_dataDirectory, "logs");
