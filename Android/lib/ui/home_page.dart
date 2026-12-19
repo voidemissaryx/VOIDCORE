@@ -20,11 +20,12 @@ import 'v2rayng_page.dart';
 import 'voidcore_account_page.dart';
 import 'cf_accounts_page.dart';
 import 'admin_dashboard_page.dart';
+import 'tickets_page.dart';
 import 'connected_users_card.dart';
 import '../services/voidcore_auth.dart';
 
 enum _AppSection { voidCore, v2rayNg, dnsChanger }
-enum _DrawerTool { ipChanger }
+enum _DrawerTool { ticket, ipChanger }
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -100,6 +101,21 @@ class _HomePageState extends State<HomePage> {
                 icon: Symbols.dns_rounded,
                 selected: _section == _AppSection.dnsChanger,
                 onTap: () { setState(() => _section = _AppSection.dnsChanger); Navigator.pop(context); },
+              ),
+              ListTile(
+                selected: _selectedDrawerTool == _DrawerTool.ticket,
+                selectedTileColor: scheme.primary.withValues(alpha: .14),
+                selectedColor: scheme.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                leading: Icon(Symbols.confirmation_number_rounded,
+                    color: _selectedDrawerTool == _DrawerTool.ticket ? scheme.primary : null),
+                title: const Text('Ticket'),
+                subtitle: const Text('Contact VOIDCORE support'),
+                onTap: () {
+                  setState(() => _selectedDrawerTool = _DrawerTool.ticket);
+                  Navigator.pop(context);
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TicketInboxPage()));
+                },
               ),
               ListTile(
                 selected: _selectedDrawerTool == _DrawerTool.ipChanger,

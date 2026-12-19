@@ -5,6 +5,7 @@ import '../services/voidcore_auth.dart';
 import 'admin_users_page.dart';
 import 'admin_services_page.dart';
 import 'admin_dns_page.dart';
+import 'tickets_page.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   const AdminDashboardPage({super.key});
@@ -91,6 +92,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         'DNS',
         Symbols.dns_rounded,
         const AdminDnsPage(),
+      ));
+    }
+    if (_can('manage_tickets')) {
+      sections.add(_AdminSection(
+        'Tickets',
+        Symbols.confirmation_number_rounded,
+        const AdminTicketsPage(),
       ));
     }
     if (_can('manage_accounts')) {

@@ -1,0 +1,653 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:record/record.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../services/ticket_service.dart';
+import '../services/voidcore_auth.dart';
+
+class TicketInboxPage extends StatefulWidget {
+  const TicketInboxPage({super.key, this.admin = false});
+  final bool admin;
+  @override
+  State<TicketInboxPage> createState() => _TicketInboxPageState();
+}
+
+class _TicketInboxPageState extends State<TicketInboxPage> {
+  final _service = TicketService();
+  final _search = TextEditingController();
+  List<Map<String, dynamic>> _tickets = [];
+  bool _loading = true;
+  String _status = 'all';
+  String _priority = 'all';
+  bool _unassignedOnly = false;
+  String? _error;
+  Timer? _refreshTimer;
+
+  @override
+  void initState() { super.initState(); _load(); _refreshTimer = Timer.periodic(const Duration(seconds: 20), (_) => _load(silent: true)); }
+  @override
+  void dispose() { _refreshTimer?.cancel(); _search.dispose(); super.dispose(); }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) setState(() { _loading = true; _error = null; });
+    try {
+      final values = await _service.list(
+        admin: widget.admin,
+        status: widget.admin && _status != 'all' ? _status : null,
+        priority: widget.admin && _priority != 'all' ? _priority : null,
+        unassigned: widget.admin && _unassignedOnly,
+      );
+      if (mounted) setState(() { _tickets = values; _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _error = e.toString().replaceFirst('Exception: ', ''); _loading = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final filtered = _tickets.where((t) {
+      final q = _search.text.trim().toLowerCase();
+      return q.isEmpty || [t['subject'], t['ticket_number'], t['username']].any((v) => '$v'.toLowerCase().contains(q));
+    }).toList();
+    return Scaffold(
+      appBar: widget.admin ? null : AppBar(title: const Text('Support Tickets'), actions: [IconButton(onPressed: _load, icon: const Icon(Symbols.refresh_rounded))]),
+      floatingActionButton: widget.admin ? null : FloatingActionButton.extended(
+        onPressed: () async {
+          final created = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const CreateTicketPage()));
+          if (created == true) _load();
+        },
+        icon: const Icon(Symbols.add_rounded), label: const Text('New Ticket'),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: Column(children: [
+          if (widget.admin) Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Row(children: [
+              Expanded(child: _MetricCard(label: 'TOTAL', value: '${_tickets.length}', icon: Symbols.confirmation_number_rounded)),
+              const SizedBox(width: 8),
+              Expanded(child: _MetricCard(label: 'OPEN', value: '${_tickets.where((t) => t['status'] == 'open').length}', icon: Symbols.mark_email_unread_rounded)),
+              const SizedBox(width: 8),
+              Expanded(child: _MetricCard(label: 'IN PROGRESS', value: '${_tickets.where((t) => t['status'] == 'in_progress').length}', icon: Symbols.pending_actions_rounded)),
+              const SizedBox(width: 8),
+              Expanded(child: _MetricCard(label: 'URGENT', value: '${_tickets.where((t) => t['priority'] == 'urgent').length}', icon: Symbols.priority_high_rounded)),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Search tickets...', prefixIcon: const Icon(Symbols.search_rounded),
+                suffixIcon: _search.text.isEmpty ? null : IconButton(onPressed: () { _search.clear(); setState(() {}); }, icon: const Icon(Symbols.close_rounded)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+            ),
+          ),
+          if (widget.admin) Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: [
+              Expanded(child: DropdownButtonFormField<String>(
+                value: _status, isExpanded: true, decoration: const InputDecoration(labelText: 'Status', isDense: true),
+                items: const [DropdownMenuItem(value: 'all', child: Text('All statuses')), DropdownMenuItem(value: 'open', child: Text('Open')), DropdownMenuItem(value: 'in_progress', child: Text('In progress')), DropdownMenuItem(value: 'answered', child: Text('Answered')), DropdownMenuItem(value: 'closed', child: Text('Closed'))],
+                onChanged: (v) { setState(() => _status = v ?? 'all'); _load(); },
+              )),
+              const SizedBox(width: 12),
+              Expanded(child: DropdownButtonFormField<String>(
+                value: _priority, isExpanded: true, decoration: const InputDecoration(labelText: 'Priority', isDense: true),
+                items: const [DropdownMenuItem(value: 'all', child: Text('All priorities')), DropdownMenuItem(value: 'low', child: Text('Low')), DropdownMenuItem(value: 'normal', child: Text('Normal')), DropdownMenuItem(value: 'high', child: Text('High')), DropdownMenuItem(value: 'urgent', child: Text('Urgent'))],
+                onChanged: (v) { setState(() => _priority = v ?? 'all'); _load(); },
+              )),
+            ]),
+          ),
+          if (widget.admin) Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), child: FilterChip(label: const Text('Unassigned only'), selected: _unassignedOnly, onSelected: (v) { setState(() => _unassignedOnly = v); _load(); }))),
+          const SizedBox(height: 8),
+          Expanded(child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+              ? _ErrorState(message: _error!, onRetry: _load)
+              : filtered.isEmpty
+                ? _EmptyTickets(admin: widget.admin)
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final ticket = filtered[index];
+                      return _TicketCard(ticket: ticket, admin: widget.admin, onTap: () async {
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TicketChatPage(ticket: ticket, admin: widget.admin)));
+                        _load();
+                      });
+                    },
+                  )),
+        ]),
+      ),
+    );
+  }
+}
+
+class CreateTicketPage extends StatefulWidget {
+  const CreateTicketPage({super.key});
+  @override
+  State<CreateTicketPage> createState() => _CreateTicketPageState();
+}
+
+class _CreateTicketPageState extends State<CreateTicketPage> {
+  final _subject = TextEditingController();
+  final _description = TextEditingController();
+  String _category = 'General';
+  String _priority = 'normal';
+  bool _saving = false;
+  final _service = TicketService();
+
+  @override
+  void dispose() { _subject.dispose(); _description.dispose(); super.dispose(); }
+
+  Future<void> _create() async {
+    if (_subject.text.trim().length < 3 || _description.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a subject and describe your issue.')));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await _service.create(subject: _subject.text.trim(), category: _category, priority: _priority, description: _description.text.trim());
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    } finally { if (mounted) setState(() => _saving = false); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Create Ticket')),
+      body: ListView(padding: const EdgeInsets.all(18), children: [
+        const _SectionHeading(icon: Symbols.support_agent_rounded, title: 'How can we help?'),
+        const SizedBox(height: 18),
+        TextField(controller: _subject, maxLength: 120, decoration: const InputDecoration(labelText: 'Subject', hintText: 'Briefly describe your issue', border: OutlineInputBorder())),
+        const SizedBox(height: 14),
+        DropdownButtonFormField<String>(
+          value: _category, decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
+          items: const ['General','Account','Payment','Connection','Bug report','Feature request','Other'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+          onChanged: (v) => setState(() => _category = v ?? 'General'),
+        ),
+        const SizedBox(height: 14),
+        DropdownButtonFormField<String>(
+          value: _priority, decoration: const InputDecoration(labelText: 'Priority', border: OutlineInputBorder()),
+          items: const [('low','Low'),('normal','Normal'),('high','High'),('urgent','Urgent')].map((v) => DropdownMenuItem(value: v.$1, child: Text(v.$2))).toList(),
+          onChanged: (v) => setState(() => _priority = v ?? 'normal'),
+        ),
+        const SizedBox(height: 14),
+        TextField(controller: _description, minLines: 5, maxLines: 9, maxLength: 10000, decoration: const InputDecoration(labelText: 'Description', hintText: 'Explain what happened and what you need help with...', alignLabelWithHint: true, border: OutlineInputBorder())),
+        const SizedBox(height: 20),
+        FilledButton.icon(onPressed: _saving ? null : _create, icon: _saving ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Symbols.send_rounded), label: Text(_saving ? 'Creating...' : 'Create Ticket')),
+      ]),
+    );
+  }
+}
+
+class TicketChatPage extends StatefulWidget {
+  const TicketChatPage({super.key, required this.ticket, this.admin = false});
+  final Map<String, dynamic> ticket;
+  final bool admin;
+  @override
+  State<TicketChatPage> createState() => _TicketChatPageState();
+}
+
+class _TicketChatPageState extends State<TicketChatPage> {
+  final _service = TicketService();
+  final _auth = VoidcoreAuthService();
+  final _composer = TextEditingController();
+  final _scroll = ScrollController();
+  final _recorder = AudioRecorder();
+  final _player = AudioPlayer();
+  List<Map<String, dynamic>> _messages = [];
+  List<Map<String, dynamic>> _notes = [];
+  List<Map<String, dynamic>> _pending = [];
+  Map<String, dynamic>? _ticket;
+  String? _userId;
+  bool _loading = true;
+  bool _sending = false;
+  bool _recording = false;
+  bool _hasLoadedMessages = false;
+  Timer? _refreshTimer;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticket = Map<String, dynamic>.from(widget.ticket);
+    _load();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 8), (_) => _load(silent: true));
+  }
+  @override
+  void dispose() { _refreshTimer?.cancel(); _composer.dispose(); _scroll.dispose(); _recorder.dispose(); _player.dispose(); super.dispose(); }
+
+  Future<void> _load({bool silent = false}) async {
+    try {
+      final user = await _auth.currentUser();
+      final data = await _service.messages('${_ticket!['id']}');
+      if (!mounted) return;
+      final nextMessages = (data['messages'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      final previousIds = _messages.map((m) => m['id']).toSet();
+      final hasIncoming = _hasLoadedMessages && nextMessages.any((m) => !previousIds.contains(m['id']) && m['sender_id'] != _userId);
+      setState(() {
+        _userId = user?['id']?.toString();
+        _ticket = Map<String, dynamic>.from(data['ticket'] as Map);
+        _messages = nextMessages;
+        _hasLoadedMessages = true;
+        _notes = (data['notes'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _loading = false; _error = null;
+      });
+      if (hasIncoming && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('New support reply received.')));
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (_scroll.hasClients && !silent) _scroll.jumpTo(_scroll.position.maxScrollExtent); });
+    } catch (e) { if (mounted) setState(() { _error = e.toString().replaceFirst('Exception: ', ''); _loading = false; }); }
+  }
+
+  Future<void> _pickFiles() async {
+    final result = await FilePicker.platform.pickFiles(allowMultiple: true, withData: true, type: FileType.any);
+    if (result == null) return;
+    for (final file in result.files) {
+      final bytes = file.bytes ?? (file.path != null ? await File(file.path!).readAsBytes() : null);
+      if (bytes == null) continue;
+      final mime = _mimeFor(file.name);
+      setState(() => _pending.add({'name': file.name, 'mime': mime, 'size': bytes.length, 'bytes': bytes}));
+    }
+  }
+
+  String _mimeFor(String name) {
+    final ext = name.split('.').last.toLowerCase();
+    const map = {'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','gif':'image/gif','mp4':'video/mp4','mov':'video/quicktime','mp3':'audio/mpeg','m4a':'audio/mp4','aac':'audio/aac','ogg':'audio/ogg','wav':'audio/wav','pdf':'application/pdf','txt':'text/plain','zip':'application/zip','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+    return map[ext] ?? 'application/octet-stream';
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      setState(() => _recording = false);
+      if (path != null) {
+        final file = File(path);
+        final bytes = await file.readAsBytes();
+        setState(() => _pending.add({'name': 'Voice message.m4a', 'mime': 'audio/mp4', 'size': bytes.length, 'bytes': bytes}));
+        try { await file.delete(); } catch (_) {}
+      }
+      return;
+    }
+    if (!await _recorder.hasPermission()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Microphone permission is required.')));
+      return;
+    }
+    final path = '${Directory.systemTemp.path}/voidcore-ticket-${DateTime.now().millisecondsSinceEpoch}.m4a';
+    await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 96000, sampleRate: 44100), path: path);
+    if (mounted) setState(() => _recording = true);
+  }
+
+  Future<void> _send() async {
+    if (_sending || (_composer.text.trim().isEmpty && _pending.isEmpty)) return;
+    setState(() => _sending = true);
+    try {
+      final attachments = <Map<String, dynamic>>[];
+      for (final file in _pending) {
+        final bytes = file['bytes'] as Uint8List;
+        attachments.add(await _service.upload('${_ticket!['id']}', file['name'].toString(), file['mime'].toString(), bytes));
+      }
+      await _service.reply('${_ticket!['id']}', _composer.text.trim(), attachments);
+      _composer.clear();
+      setState(() => _pending.clear());
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    } finally { if (mounted) setState(() => _sending = false); }
+  }
+
+  Future<void> _attachmentAction(Map<String, dynamic> message, int index, Map<String, dynamic> file) async {
+    final own = message['sender_id'] == _userId;
+    final canManage = widget.admin || own;
+    final action = await showModalBottomSheet<String>(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [
+      ListTile(leading: const Icon(Symbols.download_rounded), title: const Text('Open / Download'), onTap: () => Navigator.pop(ctx, 'download')),
+      if (canManage) ListTile(leading: const Icon(Symbols.edit_rounded), title: const Text('Rename'), onTap: () => Navigator.pop(ctx, 'rename')),
+      if (canManage) ListTile(leading: const Icon(Symbols.delete_outline_rounded, color: Colors.red), title: const Text('Delete attachment'), onTap: () => Navigator.pop(ctx, 'delete')),
+    ])));
+    if (action == 'download') {
+      final uri = await _service.downloadUrl('${_ticket!['id']}', file['path'].toString());
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else if (action == 'delete') {
+      await _service.deleteAttachment('${_ticket!['id']}', message['id'].toString(), index);
+      await _load();
+    } else if (action == 'rename') {
+      final controller = TextEditingController(text: file['name'].toString());
+      final name = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Rename attachment'), content: TextField(controller: controller, autofocus: true), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save'))]));
+      controller.dispose();
+      if (name != null && name.isNotEmpty) {
+        await _service.renameAttachment('${_ticket!['id']}', message['id'].toString(), index, name);
+        _load();
+      }
+    }
+  }
+
+  Future<void> _messageMenu(Map<String, dynamic> message) async {
+    final own = message['sender_id'] == _userId;
+    final action = await showModalBottomSheet<String>(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [
+      ListTile(leading: const Icon(Symbols.content_copy_rounded), title: const Text('Copy message'), onTap: () => Navigator.pop(ctx, 'copy')),
+      if (own || widget.admin) ListTile(leading: const Icon(Symbols.edit_rounded), title: const Text('Edit message'), onTap: () => Navigator.pop(ctx, 'edit')),
+      if (own || widget.admin) ListTile(leading: const Icon(Symbols.delete_outline_rounded, color: Colors.red), title: const Text('Delete message'), onTap: () => Navigator.pop(ctx, 'delete')),
+    ])));
+    if (action == 'edit') {
+      final controller = TextEditingController(text: message['body']?.toString() ?? '');
+      final updated = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Edit message'), content: TextField(controller: controller, minLines: 2, maxLines: 7, maxLength: 10000), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save'))]));
+      controller.dispose();
+      if (updated != null) { await _service.updateMessage('${_ticket!['id']}', message['id'].toString(), updated); await _load(); }
+    } else if (action == 'copy') {
+      // Clipboard support is provided by Flutter's built-in services.
+      await Clipboard.setData(ClipboardData(text: message['body']?.toString() ?? ''));
+    } else if (action == 'delete') {
+      await _service.deleteMessage('${_ticket!['id']}', message['id'].toString());
+      _load();
+    }
+  }
+
+  Future<void> _ticketActions() async {
+    final choice = await showModalBottomSheet<String>(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [
+      if (widget.admin) ...[
+        for (final s in const [('open','Open'),('in_progress','In progress'),('answered','Answered'),('closed','Closed')])
+          ListTile(title: Text('Set status: ${s.$2}'), onTap: () => Navigator.pop(ctx, 'status:${s.$1}')),
+        for (final p in const [('low','Low'),('normal','Normal'),('high','High'),('urgent','Urgent')])
+          ListTile(title: Text('Set priority: ${p.$2}'), onTap: () => Navigator.pop(ctx, 'priority:${p.$1}')),
+        ListTile(leading: const Icon(Symbols.person_pin_circle_rounded), title: const Text('Assign to me'), onTap: () => Navigator.pop(ctx, 'assign')),
+        ListTile(leading: const Icon(Symbols.sticky_note_2_rounded), title: const Text('Add internal note'), onTap: () => Navigator.pop(ctx, 'note')),
+      ],
+      if (!widget.admin && _ticket!['status'] != 'closed') ListTile(leading: const Icon(Symbols.check_circle_rounded), title: const Text('Close ticket'), onTap: () => Navigator.pop(ctx, 'close')),
+      ListTile(leading: const Icon(Symbols.edit_rounded), title: const Text('Rename ticket'), onTap: () => Navigator.pop(ctx, 'rename')),
+      ListTile(leading: const Icon(Symbols.delete_outline_rounded, color: Colors.red), title: const Text('Delete ticket'), onTap: () => Navigator.pop(ctx, 'delete')),
+    ])));
+    if (choice == null) return;
+    if (choice == 'close') await _service.updateTicket('${_ticket!['id']}', {'status': 'closed'});
+    else if (choice.startsWith('status:')) await _service.updateTicket('${_ticket!['id']}', {'status': choice.substring(7)});
+    else if (choice.startsWith('priority:')) await _service.updateTicket('${_ticket!['id']}', {'priority': choice.substring(9)});
+    else if (choice == 'assign') await _service.updateTicket('${_ticket!['id']}', {'assignedTo': _userId});
+    else if (choice == 'note') {
+      final c = TextEditingController();
+      final note = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Internal note'), content: TextField(controller: c, minLines: 3, maxLines: 6), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Add note'))]));
+      c.dispose();
+      if (note != null && note.isNotEmpty) await _service.addInternalNote('${_ticket!['id']}', note);
+    } else if (choice == 'rename') {
+      final c = TextEditingController(text: _ticket!['subject'].toString());
+      final subject = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Rename ticket'), content: TextField(controller: c, maxLength: 120), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save'))]));
+      c.dispose();
+      if (subject != null && subject.length >= 3) await _service.updateTicket('${_ticket!['id']}', {'subject': subject});
+    } else if (choice == 'delete') {
+      final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: const Text('Delete ticket?'), content: const Text('This ticket will be removed from your ticket list.'), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete'))]));
+      if (ok == true) { await _service.deleteTicket('${_ticket!['id']}'); if (mounted) Navigator.pop(context); return; }
+    }
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ticket = _ticket!;
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(ticket['subject']?.toString() ?? 'Ticket', maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text('Ticket #${ticket['ticket_number']}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+        ]),
+        actions: [IconButton(onPressed: _ticketActions, icon: const Icon(Symbols.more_vert_rounded))],
+      ),
+      body: Column(children: [
+        Container(
+          width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          color: scheme.surfaceContainerLow,
+          child: Row(children: [
+            _StatusPill(value: ticket['status']?.toString() ?? 'open'),
+            const SizedBox(width: 8), _PriorityPill(value: ticket['priority']?.toString() ?? 'normal'),
+            const Spacer(), if (ticket['assigned_to'] != null) Text('Assigned: ${ticket['assignee'] ?? 'Staff'}', style: Theme.of(context).textTheme.labelSmall),
+          ]),
+        ),
+        if (widget.admin && _notes.isNotEmpty) Container(
+          constraints: const BoxConstraints(maxHeight: 112),
+          width: double.infinity,
+          color: Colors.amber.withValues(alpha: .10),
+          child: ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7), itemCount: _notes.length, itemBuilder: (context, i) => Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Text('INTERNAL NOTE  •  ${_notes[i]['body']}', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface)),
+          )),
+        ),
+        Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? _ErrorState(message: _error!, onRetry: _load) : ListView.builder(
+          controller: _scroll, padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
+          itemCount: _messages.length,
+          itemBuilder: (context, i) {
+            final message = _messages[i];
+            final own = message['sender_id'] == _userId;
+            final sender = message['sender'] is Map ? Map<String, dynamic>.from(message['sender']) : <String, dynamic>{};
+            final attachments = (message['attachments'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+            return GestureDetector(
+              onLongPress: () => _messageMenu(message),
+              child: Align(
+                alignment: own ? Alignment.centerRight : Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .82),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: own ? scheme.primary : scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.only(
+                        topLeft: const Radius.circular(18), topRight: const Radius.circular(18),
+                        bottomLeft: Radius.circular(own ? 18 : 4), bottomRight: Radius.circular(own ? 4 : 18),
+                      ),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        Flexible(child: Text(own ? 'You' : (sender['username'] ?? 'VOIDCORE User').toString(), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: own ? scheme.onPrimary : scheme.onSurface))),
+                        if (sender['badge'] != null) ...[
+                          const SizedBox(width: 7),
+                          Text(sender['badge'].toString(), style: const TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                        ],
+                      ]),
+                      if ((message['body'] ?? '').toString().isNotEmpty) Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(message['body'].toString(), style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface, height: 1.35)),
+                      ),
+                      for (var j = 0; j < attachments.length; j++) _AttachmentTile(
+                        file: attachments[j], own: own,
+                        onTap: () => _attachmentAction(message, j, attachments[j]),
+                        resolveUrl: () => _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString()),
+                        onPlay: () async {
+                          final uri = await _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString());
+                          await _player.stop(); await _player.play(UrlSource(uri.toString()));
+                        },
+                      ),
+                      const SizedBox(height: 4),
+                      Text('${_time(message['created_at'])}${message['edited_at'] != null ? '  •  edited' : ''}${own ? (message['read_by_other'] == true ? '  ✓✓' : '  ✓') : ''}', style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : scheme.onSurfaceVariant)),
+                    ]),
+                  ),
+                ),
+              ),
+            );
+          },
+        )),
+        if (_pending.isNotEmpty) SizedBox(height: 80, child: ListView(
+          scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          children: [for (var i=0;i<_pending.length;i++) Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: InputChip(label: SizedBox(width: 110, child: Text(_pending[i]['name'].toString(), overflow: TextOverflow.ellipsis)), onDeleted: () => setState(() => _pending.removeAt(i))),
+          )],
+        )),
+        if (ticket['status'] != 'closed') SafeArea(top: false, child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            IconButton.filledTonal(onPressed: _sending ? null : _pickFiles, icon: const Icon(Symbols.attach_file_rounded)),
+            IconButton.filledTonal(onPressed: _sending ? null : _toggleRecording, style: IconButton.styleFrom(backgroundColor: _recording ? Colors.red.withValues(alpha: .16) : null, foregroundColor: _recording ? Colors.red : null), icon: Icon(_recording ? Symbols.stop_rounded : Symbols.mic_rounded)),
+            Expanded(child: TextField(controller: _composer, minLines: 1, maxLines: 5, decoration: InputDecoration(hintText: _recording ? 'Recording voice message...' : 'Write a message...', filled: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12)))),
+            const SizedBox(width: 8),
+            IconButton.filled(onPressed: _sending ? null : _send, icon: _sending ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Symbols.send_rounded)),
+          ]),
+        )),
+        if (ticket['status'] == 'closed') Padding(padding: const EdgeInsets.all(16), child: Text('This ticket is closed.', style: TextStyle(color: scheme.onSurfaceVariant))),
+      ]),
+    );
+  }
+}
+
+class AdminTicketsPage extends StatelessWidget {
+  const AdminTicketsPage({super.key});
+  @override
+  Widget build(BuildContext context) => const TicketInboxPage(admin: true);
+}
+
+class _TicketCard extends StatelessWidget {
+  const _TicketCard({required this.ticket, required this.admin, required this.onTap});
+  final Map<String, dynamic> ticket;
+  final bool admin;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Card(
+      margin: EdgeInsets.zero, elevation: 0, color: scheme.surfaceContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65))),
+      child: InkWell(borderRadius: BorderRadius.circular(18), onTap: onTap, child: Padding(
+        padding: const EdgeInsets.all(15),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Text('#${ticket['ticket_number']}', style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800)),
+            const Spacer(), _StatusPill(value: ticket['status']?.toString() ?? 'open'),
+          ]),
+          const SizedBox(height: 10),
+          Text(ticket['subject']?.toString() ?? 'Untitled ticket', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          if (admin) Padding(padding: const EdgeInsets.only(top: 5), child: Text('@${ticket['username'] ?? 'user'}', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant))),
+          const SizedBox(height: 12),
+          Row(children: [
+            _PriorityPill(value: ticket['priority']?.toString() ?? 'normal'),
+            const Spacer(),
+            Text(_time(ticket['updated_at']), style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+            const SizedBox(width: 5), Icon(Symbols.chevron_right_rounded, size: 18, color: scheme.onSurfaceVariant),
+          ]),
+        ]),
+      )),
+    );
+  }
+}
+
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({required this.label, required this.value, required this.icon});
+  final String label, value; final IconData icon;
+  @override
+  Widget build(BuildContext context) => Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
+    const SizedBox(height: 5), Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+    Text(label, style: Theme.of(context).textTheme.labelSmall),
+  ])));
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.value});
+  final String value;
+  @override
+  Widget build(BuildContext context) {
+    final color = switch(value) {'open' => Colors.blue, 'in_progress' => Colors.orange, 'answered' => Colors.green, 'closed' => Colors.grey, _ => Colors.grey};
+    final label = value.replaceAll('_', ' ').toUpperCase();
+    return Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(30)), child: Text(label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .35)));
+  }
+}
+
+class _PriorityPill extends StatelessWidget {
+  const _PriorityPill({required this.value});
+  final String value;
+  @override
+  Widget build(BuildContext context) {
+    final color = switch(value) {'urgent' => Colors.red, 'high' => Colors.deepOrange, 'normal' => Colors.blueGrey, _ => Colors.grey};
+    return Row(mainAxisSize: MainAxisSize.min, children: [Icon(Symbols.flag_rounded, size: 14, color: color), const SizedBox(width: 4), Text(value.toUpperCase(), style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800))]);
+  }
+}
+
+class _AttachmentTile extends StatelessWidget {
+  const _AttachmentTile({required this.file, required this.own, required this.onTap, required this.onPlay, required this.resolveUrl});
+  final Map<String, dynamic> file; final bool own; final VoidCallback onTap, onPlay; final Future<Uri> Function() resolveUrl;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final mime = file['mime']?.toString() ?? '';
+    final isAudio = mime.startsWith('audio/');
+    final isImage = mime.startsWith('image/');
+    final isVideo = mime.startsWith('video/');
+    return Padding(padding: const EdgeInsets.only(top: 9), child: Material(
+      color: own ? scheme.onPrimary.withValues(alpha: .12) : scheme.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(onTap: isAudio ? onPlay : onTap, onLongPress: onTap, borderRadius: BorderRadius.circular(12), child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          if (isImage) ClipRRect(borderRadius: BorderRadius.circular(9), child: FutureBuilder<Uri>(
+            future: resolveUrl(),
+            builder: (context, snapshot) => snapshot.hasData
+              ? Image.network(snapshot.data.toString(), width: 220, height: 150, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 220, height: 70, child: Center(child: Icon(Symbols.broken_image_rounded))))
+              : snapshot.hasError
+                ? const SizedBox(width: 220, height: 70, child: Center(child: Icon(Symbols.broken_image_rounded)))
+                : const SizedBox(width: 220, height: 70, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+          )),
+          if (isVideo) Row(children: [Icon(Symbols.play_circle_rounded, color: own ? scheme.onPrimary : scheme.primary), const SizedBox(width: 8), Text('Video attachment', style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface))]),
+          if (!isImage && !isVideo) Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(isAudio ? Symbols.play_circle_rounded : Symbols.insert_drive_file_rounded, color: own ? scheme.onPrimary : scheme.primary),
+            const SizedBox(width: 8),
+            Flexible(child: Text(file['name']?.toString() ?? 'Attachment', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface, fontWeight: FontWeight.w600))),
+          ]),
+          if (isImage || isVideo) Padding(padding: const EdgeInsets.only(top: 5), child: Text(file['name']?.toString() ?? 'Attachment', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface, fontWeight: FontWeight.w600))),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(_size(file['size']), style: TextStyle(color: own ? scheme.onPrimary.withValues(alpha: .7) : scheme.onSurfaceVariant, fontSize: 10)),
+            const SizedBox(width: 6), Icon(Symbols.more_vert_rounded, size: 16, color: own ? scheme.onPrimary : scheme.onSurfaceVariant),
+          ]),
+        ]),
+      )),
+    ));
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({required this.icon, required this.title});
+  final IconData icon; final String title;
+  @override
+  Widget build(BuildContext context) => Row(children: [Icon(icon, color: Theme.of(context).colorScheme.primary, size: 28), const SizedBox(width: 10), Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))]);
+}
+
+class _EmptyTickets extends StatelessWidget {
+  const _EmptyTickets({required this.admin}); final bool admin;
+  @override
+  Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(30), child: Column(mainAxisSize: MainAxisSize.min, children: [
+    Icon(Symbols.support_agent_rounded, size: 54, color: Theme.of(context).colorScheme.primary.withValues(alpha: .65)),
+    const SizedBox(height: 12), Text(admin ? 'No tickets found' : 'No support tickets yet', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+    const SizedBox(height: 5), Text(admin ? 'New requests will appear here.' : 'Create a ticket and our team will help you.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+  ])));
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.message, required this.onRetry});
+  final String message; final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+    const Icon(Symbols.cloud_off_rounded, size: 42), const SizedBox(height: 10), Text(message, textAlign: TextAlign.center), const SizedBox(height: 12), OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Symbols.refresh_rounded), label: const Text('Try again')),
+  ])));
+}
+
+String _time(dynamic value) {
+  final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+  if (date == null) return '';
+  final now = DateTime.now();
+  if (date.year == now.year && date.month == now.month && date.day == now.day) return '${date.hour.toString().padLeft(2,'0')}:${date.minute.toString().padLeft(2,'0')}';
+  return '${date.month}/${date.day}';
+}
+String _size(dynamic value) {
+  final n = (value as num?)?.toDouble() ?? 0;
+  if (n < 1024) return '${n.toInt()} B';
+  if (n < 1024*1024) return '${(n/1024).toStringAsFixed(1)} KB';
+  return '${(n/1024/1024).toStringAsFixed(1)} MB';
+}

@@ -1,0 +1,310 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const OWNER_USER_ID = "94b075d7-2d97-40d0-86d8-22a1b075d473";
+const BUCKET = "support-ticket-files";
+const priorities = ["low", "normal", "high", "urgent"];
+const statuses = ["open", "in_progress", "answered", "closed"];
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+  const authorization = req.headers.get("Authorization");
+  if (!authorization?.startsWith("Bearer ")) return reply({ error: "Authentication required" }, 401);
+
+  let serviceKey: string | undefined;
+  const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (raw) {
+    try { serviceKey = (JSON.parse(raw) as Record<string, string>).default; }
+    catch { return reply({ error: "Support service secret configuration is invalid" }, 500); }
+  }
+  serviceKey ??= Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!serviceKey) return reply({ error: "Support service is not configured" }, 500);
+
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey, { auth: { persistSession: false } });
+  const { data: { user }, error: authError } = await supabase.auth.getUser(authorization.slice(7));
+  if (authError || !user) return reply({ error: "Invalid session" }, 401);
+
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
+  const action = String(body.action ?? "");
+  const isOwner = user.id === OWNER_USER_ID;
+  const stored = user.app_metadata?.voidcore_admin;
+  const permissions = stored?.permissions && typeof stored.permissions === "object" ? stored.permissions : {};
+  const isStaff = isOwner || permissions.full_access === true || permissions.manage_tickets === true;
+  const usernameFor = async (id: string) => {
+    const { data } = await supabase.from("profiles").select("username").eq("id", id).maybeSingle();
+    if (id === OWNER_USER_ID) return "voidemissaryx";
+    return data?.username ?? "VOIDCORE User";
+  };
+  const ticketFor = async (id: string) => {
+    const { data, error } = await supabase.from("support_tickets").select("*").eq("id", id).is("deleted_at", null).maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error("Ticket not found");
+    if (!isStaff && data.user_id !== user.id) throw new Error("You cannot access this ticket");
+    return data;
+  };
+  const log = async (ticketId: string, event: string, details: Record<string, unknown> = {}) => {
+    await supabase.from("support_ticket_audit_logs").insert({ ticket_id: ticketId, actor_id: user.id, event, details });
+  };
+
+  try {
+    if (action === "list") {
+      let query = supabase.from("support_tickets").select("*").is("deleted_at", null).order("updated_at", { ascending: false }).limit(200);
+      if (!isStaff) query = query.eq("user_id", user.id);
+      if (isStaff && typeof body.status === "string" && statuses.includes(body.status)) query = query.eq("status", body.status);
+      if (isStaff && typeof body.priority === "string" && priorities.includes(body.priority)) query = query.eq("priority", body.priority);
+      if (isStaff && body.unassigned === true) query = query.is("assigned_to", null);
+      const { data, error } = await query;
+      if (error) throw error;
+      const ids = [...new Set((data ?? []).flatMap((t) => [t.user_id, t.assigned_to].filter(Boolean)))];
+      const names: Record<string, string> = {};
+      for (const id of ids) names[id] = await usernameFor(id);
+      return reply({ tickets: (data ?? []).map((t) => ({ ...t, username: names[t.user_id], assignee: t.assigned_to ? names[t.assigned_to] : null })) });
+    }
+
+    if (action === "create") {
+      const subject = String(body.subject ?? "").trim();
+      const description = String(body.description ?? "").trim();
+      const category = String(body.category ?? "General").trim().slice(0, 40);
+      const priority = priorities.includes(String(body.priority)) ? String(body.priority) : "normal";
+      if (subject.length < 3 || subject.length > 120 || !description || description.length > 10000) return reply({ error: "Enter a subject and description within the allowed length." }, 400);
+      const { data: ticket, error } = await supabase.from("support_tickets").insert({ user_id: user.id, subject, category, priority }).select("*").single();
+      if (error) throw error;
+      const { error: messageError } = await supabase.from("support_ticket_messages").insert({ ticket_id: ticket.id, sender_id: user.id, body: description, message_type: "text" });
+      if (messageError) throw messageError;
+      await log(ticket.id, "created", { category, priority });
+      return reply({ ticket });
+    }
+
+    if (action === "messages") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      const now = new Date().toISOString();
+      const { error: readError } = await supabase.from("support_ticket_reads").upsert({
+        ticket_id: ticket.id, user_id: user.id, last_read_at: now,
+      }, { onConflict: "ticket_id,user_id" });
+      if (readError) throw readError;
+      const { data: readRows, error: readRowsError } = await supabase.from("support_ticket_reads")
+        .select("user_id,last_read_at").eq("ticket_id", ticket.id);
+      if (readRowsError) throw readRowsError;
+      const { data, error } = await supabase.from("support_ticket_messages").select("*").eq("ticket_id", ticket.id).is("deleted_at", null).order("created_at", { ascending: true }).limit(500);
+      if (error) throw error;
+      const { data: notes, error: notesError } = isStaff
+        ? await supabase.from("support_ticket_internal_notes").select("*").eq("ticket_id", ticket.id).is("deleted_at", null).order("created_at", { ascending: true })
+        : { data: [], error: null };
+      if (notesError) throw notesError;
+      const senderIds = [...new Set((data ?? []).map((m) => m.sender_id))];
+      const senders: Record<string, { username: string; badge: string | null }> = {};
+      for (const id of senderIds) {
+        const { data: authUser } = await supabase.auth.admin.getUserById(id);
+        const meta = authUser.user?.app_metadata?.voidcore_admin;
+        const perms = meta?.permissions && typeof meta.permissions === "object" ? meta.permissions : {};
+        senders[id] = { username: await usernameFor(id), badge: id === OWNER_USER_ID ? "OWNER" : (perms.full_access === true || perms.manage_tickets === true ? "STAFF" : null) };
+      }
+      const reads = readRows ?? [];
+      const messages = (data ?? []).map((m) => {
+        const reader = m.sender_id === ticket.user_id
+          ? reads.find((row) => row.user_id !== ticket.user_id)
+          : reads.find((row) => row.user_id === ticket.user_id);
+        const readByOther = Boolean(reader && Date.parse(reader.last_read_at) >= Date.parse(m.created_at));
+        return { ...m, sender: senders[m.sender_id], read_by_other: readByOther };
+      });
+      return reply({ ticket, messages, notes: notes ?? [] });
+    }
+
+    if (action === "reply") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      if (ticket.status === "closed" && !isStaff) return reply({ error: "This ticket is closed. Reopen it by contacting support." }, 409);
+      const message = String(body.message ?? "").trim();
+      const attachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 10) : [];
+      if ((!message && !attachments.length) || message.length > 10000) return reply({ error: "Write a message or attach a file." }, 400);
+      const safeAttachments = attachments.filter((a) => a && typeof a === "object" && typeof a.path === "string" && a.path.startsWith(ticket.id + "/")).map((a) => ({
+        path: String(a.path), name: String(a.name ?? "Attachment").slice(0, 180),
+        mime: String(a.mime ?? "application/octet-stream").slice(0, 120),
+        size: Math.max(0, Math.min(Number(a.size) || 0, 52428800)),
+      }));
+      if (safeAttachments.length !== attachments.length) return reply({ error: "One or more attachments are invalid." }, 400);
+      const { data, error } = await supabase.from("support_ticket_messages").insert({
+        ticket_id: ticket.id, sender_id: user.id, body: message,
+        message_type: message && safeAttachments.length ? "mixed" : safeAttachments.length ? "attachment" : "text",
+        attachments: safeAttachments,
+      }).select("*").single();
+      if (error) throw error;
+      await supabase.from("support_tickets").update({
+        updated_at: new Date().toISOString(),
+        status: isStaff ? (ticket.status === "open" ? "answered" : ticket.status) : "open",
+      }).eq("id", ticket.id);
+      return reply({ message: { ...data, sender: { username: await usernameFor(user.id), badge: isOwner ? "OWNER" : isStaff ? "STAFF" : null } } });
+    }
+
+    if (action === "upload-url") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      const name = String(body.name ?? "file").split(/[\\/]/).pop()!.slice(0, 180);
+      const mime = String(body.mime ?? "application/octet-stream").slice(0, 120);
+      const size = Number(body.size);
+      if (!Number.isFinite(size) || size < 1 || size > 52428800) return reply({ error: "Files must be between 1 byte and 50 MB." }, 400);
+      const allowed = /^(image\/(jpeg|png|webp|gif)|video\/(mp4|quicktime)|audio\/(mpeg|mp4|aac|ogg|wav)|application\/(pdf|zip|msword|vnd\.|octet-stream)|text\/plain)/;
+      if (!allowed.test(mime)) return reply({ error: "This file type is not supported." }, 415);
+      const path = ticket.id + "/" + crypto.randomUUID();
+      const { data, error } = await supabase.storage.from(BUCKET).createSignedUploadUrl(path, { upsert: false });
+      if (error) throw error;
+      return reply({ path, token: data.token, bucket: BUCKET, name, mime, size });
+    }
+
+    if (action === "download-url") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      const path = String(body.path ?? "");
+      if (!path.startsWith(ticket.id + "/")) return reply({ error: "Invalid attachment path." }, 400);
+      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 120);
+      if (error) throw error;
+      return reply({ url: data.signedUrl });
+    }
+
+    if (action === "update-ticket") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      const isTicketOwner = ticket.user_id === user.id;
+      const patch: Record<string, unknown> = {};
+      if (!isStaff && !isTicketOwner) return reply({ error: "You cannot update this ticket." }, 403);
+      if (typeof body.subject === "string") {
+        const subject = body.subject.trim();
+        if (subject.length < 3 || subject.length > 120) return reply({ error: "Subject must be 3–120 characters." }, 400);
+        patch.subject = subject;
+      }
+      if (typeof body.status === "string" && statuses.includes(body.status)) {
+        if (isStaff || (isTicketOwner && body.status === "closed")) patch.status = body.status;
+        else return reply({ error: "Only staff can change the ticket status." }, 403);
+      }
+      if (typeof body.priority === "string" && priorities.includes(body.priority)) {
+        if (isStaff) patch.priority = body.priority;
+        else return reply({ error: "Only staff can change priority." }, 403);
+      }
+      if (body.assignedTo === null || typeof body.assignedTo === "string") {
+        if (!isStaff) return reply({ error: "Only staff can assign tickets." }, 403);
+        if (typeof body.assignedTo === "string") {
+          const { data: assignee, error: assigneeError } = await supabase.auth.admin.getUserById(body.assignedTo);
+          if (assigneeError || !assignee.user) return reply({ error: "Assignee account not found." }, 404);
+          const assigneePermissions = assignee.user.app_metadata?.voidcore_admin?.permissions ?? {};
+          if (body.assignedTo !== OWNER_USER_ID && assigneePermissions.full_access !== true && assigneePermissions.manage_tickets !== true) {
+            return reply({ error: "Tickets can only be assigned to support staff." }, 400);
+          }
+        }
+        patch.assigned_to = body.assignedTo;
+      }
+      if (!Object.keys(patch).length) return reply({ error: "No valid ticket changes supplied." }, 400);
+      patch.updated_at = new Date().toISOString();
+      const { data, error } = await supabase.from("support_tickets").update(patch).eq("id", ticket.id).select("*").single();
+      if (error) throw error;
+      await log(ticket.id, "updated", patch);
+      return reply({ ticket: data });
+    }
+
+    if (action === "internal-note") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      if (!isStaff) return reply({ error: "Manage Tickets permission required." }, 403);
+      const note = String(body.note ?? "").trim();
+      if (!note || note.length > 5000) return reply({ error: "Internal note is required." }, 400);
+      const { data, error } = await supabase.from("support_ticket_internal_notes").insert({ ticket_id: ticket.id, author_id: user.id, body: note }).select("*").single();
+      if (error) throw error;
+      await log(ticket.id, "internal_note_added");
+      return reply({ note: data });
+    }
+
+    if (action === "delete-message") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      const messageId = String(body.messageId ?? "");
+      const { data: message, error } = await supabase.from("support_ticket_messages").select("*").eq("id", messageId).eq("ticket_id", ticket.id).maybeSingle();
+      if (error) throw error;
+      if (!message) return reply({ error: "Message not found." }, 404);
+      if (!isStaff && message.sender_id !== user.id) return reply({ error: "You can only delete your own messages." }, 403);
+      for (const attachment of (message.attachments ?? [])) {
+        if (attachment.path) await supabase.storage.from(BUCKET).remove([attachment.path]);
+      }
+      await supabase.from("support_ticket_messages").update({ deleted_at: new Date().toISOString(), deleted_by: user.id, body: "", attachments: [] }).eq("id", messageId);
+      await log(ticket.id, "message_deleted", { messageId });
+      return reply({ success: true });
+    }
+
+    if (action === "update-message") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      const messageId = String(body.messageId ?? "");
+      const messageText = String(body.message ?? "").trim();
+      if (messageText.length > 10000) return reply({ error: "Message is too long." }, 400);
+      const { data: message, error } = await supabase.from("support_ticket_messages").select("*").eq("id", messageId).eq("ticket_id", ticket.id).maybeSingle();
+      if (error) throw error;
+      if (!message || (!isStaff && message.sender_id !== user.id)) return reply({ error: "You cannot edit this message." }, 403);
+      const { error: updateError } = await supabase.from("support_ticket_messages").update({ body: messageText, edited_at: new Date().toISOString() }).eq("id", messageId);
+      if (updateError) throw updateError;
+      await log(ticket.id, "message_edited", { messageId });
+      return reply({ success: true });
+    }
+
+    if (action === "delete-attachment") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      const messageId = String(body.messageId ?? "");
+      const index = Number(body.index);
+      const { data: message, error } = await supabase.from("support_ticket_messages").select("*").eq("id", messageId).eq("ticket_id", ticket.id).maybeSingle();
+      if (error) throw error;
+      if (!message || (!isStaff && message.sender_id !== user.id)) return reply({ error: "You cannot delete this attachment." }, 403);
+      const attachments = Array.isArray(message.attachments) ? [...message.attachments] : [];
+      if (!Number.isInteger(index) || !attachments[index]) return reply({ error: "Attachment not found." }, 404);
+      const [removed] = attachments.splice(index, 1);
+      if (removed?.path) await supabase.storage.from(BUCKET).remove([removed.path]);
+      const { error: updateError } = await supabase.from("support_ticket_messages").update({
+        attachments, message_type: message.body ? "text" : attachments.length ? "attachment" : "text",
+      }).eq("id", messageId);
+      if (updateError) throw updateError;
+      await log(ticket.id, "attachment_deleted", { messageId, index });
+      return reply({ success: true });
+    }
+
+    if (action === "rename-attachment") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      const messageId = String(body.messageId ?? "");
+      const index = Number(body.index);
+      const name = String(body.name ?? "").trim().slice(0, 180);
+      if (!name) return reply({ error: "Enter a file name." }, 400);
+      const { data: message, error } = await supabase.from("support_ticket_messages").select("*").eq("id", messageId).eq("ticket_id", ticket.id).maybeSingle();
+      if (error) throw error;
+      if (!message || (!isStaff && message.sender_id !== user.id)) return reply({ error: "You cannot rename this attachment." }, 403);
+      const attachments = Array.isArray(message.attachments) ? [...message.attachments] : [];
+      if (!Number.isInteger(index) || !attachments[index]) return reply({ error: "Attachment not found." }, 404);
+      attachments[index] = { ...attachments[index], name };
+      const { error: updateError } = await supabase.from("support_ticket_messages").update({ attachments }).eq("id", messageId);
+      if (updateError) throw updateError;
+      await log(ticket.id, "attachment_renamed", { messageId, index });
+      return reply({ success: true });
+    }
+
+    if (action === "delete-ticket") {
+      const ticket = await ticketFor(String(body.ticketId ?? ""));
+      if (!isStaff && ticket.user_id !== user.id) return reply({ error: "You cannot delete this ticket." }, 403);
+      if (!isStaff && ticket.status !== "closed") return reply({ error: "Close the ticket before deleting it." }, 409);
+      const { data: ticketMessages, error: messagesError } = await supabase.from("support_ticket_messages").select("attachments").eq("ticket_id", ticket.id);
+      if (messagesError) throw messagesError;
+      const storedPaths = (ticketMessages ?? []).flatMap((message) =>
+        Array.isArray(message.attachments) ? message.attachments.map((file) => file?.path).filter((path): path is string => typeof path === "string" && path.startsWith(ticket.id + "/")) : []
+      );
+      if (storedPaths.length) {
+        const { error: storageError } = await supabase.storage.from(BUCKET).remove(storedPaths);
+        if (storageError) throw storageError;
+      }
+      const { error } = await supabase.from("support_tickets").update({ deleted_at: new Date().toISOString(), deleted_by: user.id }).eq("id", ticket.id);
+      if (error) throw error;
+      await log(ticket.id, "ticket_deleted", { filesRemoved: storedPaths.length });
+      return reply({ success: true });
+    }
+
+    return reply({ error: "Unknown support action." }, 400);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Support request failed.";
+    return reply({ error: message }, message === "Ticket not found" ? 404 : 400);
+  }
+});
+
+function reply(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
+}

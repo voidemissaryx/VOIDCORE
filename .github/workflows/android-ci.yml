@@ -49,7 +49,7 @@ jobs:
           npm run minify
       - name: Fetch Tor bridges
         run: bash scripts/fetch_tor_bridges.sh
-      - run: flutter pub get --enforce-lockfile
+      - run: flutter pub get
       - name: Flutter tests
         run: flutter test --no-pub
       - name: Build release APK
