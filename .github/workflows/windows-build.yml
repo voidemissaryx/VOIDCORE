@@ -1,0 +1,24 @@
+name: Windows Client Build Check
+
+on:
+  push:
+    paths:
+      - "Windows/**"
+      - ".github/workflows/windows-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore
+        run: dotnet restore Windows/VOIDCORE.Windows.csproj
+      - name: Build WPF client
+        run: dotnet build Windows/VOIDCORE.Windows.csproj --configuration Release --no-restore
