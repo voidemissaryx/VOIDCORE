@@ -83,6 +83,12 @@ public sealed class XrayBackend : IDisposable
         });
         config["inbounds"] = inbounds;
 
+        // User routing profile is merged into the runtime config without changing the saved source profile.
+        var routingProfile = Features.RoutingProfileStore.Load();
+        if (routingProfile.Count > 0)
+            config["routing"] = routingProfile.DeepClone();
+
+
         // Keep the Android DNS profile model on Windows: Xray resolves through the
         // selected upstreams while the TUN interface keeps a local DNS interception IP.
         dnsProfile ??= Features.DnsProfile.Default;
