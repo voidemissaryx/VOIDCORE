@@ -384,6 +384,15 @@ public partial class MainWindow : Window
         await ReportPresenceAsync(true);
     }
 
+    private void DnsChanger_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
+        var window = new DnsChangerWindow { Owner = this };
+        window.ShowDialog();
+        if (window.Saved)
+            DetailText.Text = "DNS profile saved. Reconnect VOIDCORE to apply the selected resolver.";
+    }
+
     private async void Connect_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
@@ -399,7 +408,7 @@ public partial class MainWindow : Window
                 profileInput = ProxyLinkParser.ToXrayJson(profileInput);
                 ConfigEditor.Text = profileInput;
             }
-            await _backend.StartAsync(profileInput);
+            await _backend.StartAsync(profileInput, DnsProfileStore.Load());
             StatusText.Text = "CONNECTED";
             StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
             DisconnectButton.IsEnabled = true;
