@@ -347,6 +347,11 @@ public partial class MainWindow : Window
         {
             var proxyOnly = WindowsAppSettingsStore.Load().ProxyOnly;
             var snapshot = await _telemetry.SampleAsync(proxyOnly);
+            if (!_backend.IsRunning)
+            {
+                ResetTelemetryUi();
+                return;
+            }
             if (proxyOnly)
             {
                 PingValueText.Text = "N/A";
@@ -589,6 +594,9 @@ public partial class MainWindow : Window
         try
         {
             _heartbeat.Stop();
+            _telemetryTimer.Stop();
+            _telemetry.Reset();
+            ResetTelemetryUi();
             FinishConnectionHistory("Disconnected by user.");
             _backend.Stop();
             await ReportPresenceAsync(false);
