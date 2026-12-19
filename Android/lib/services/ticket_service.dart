@@ -68,6 +68,12 @@ class TicketService {
   Future<void> addInternalNote(String id, String note) async =>
       request({'action': 'internal-note', 'ticketId': id, 'note': note});
 
+  Future<void> updateMessage(String ticketId, String messageId, String message) async =>
+      request({'action': 'update-message', 'ticketId': ticketId, 'messageId': messageId, 'message': message});
+
+  Future<void> deleteAttachment(String ticketId, String messageId, int index) async =>
+      request({'action': 'delete-attachment', 'ticketId': ticketId, 'messageId': messageId, 'index': index});
+
   Future<void> deleteMessage(String ticketId, String messageId) async =>
       request({'action': 'delete-message', 'ticketId': ticketId, 'messageId': messageId});
 
