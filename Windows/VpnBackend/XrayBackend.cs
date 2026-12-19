@@ -122,6 +122,12 @@ public sealed class XrayBackend : IDisposable
         dnsProfile ??= Features.DnsProfile.Default;
         var dnsServers = dnsProfile.Servers
             .Where(server => !string.IsNullOrWhiteSpace(server))
+            .Select(server => dnsProfile.Type switch
+            {
+                "DoQ" when !server.StartsWith("quic://", StringComparison.OrdinalIgnoreCase) => $"quic://{server}",
+                "TCP" when !server.StartsWith("tcp://", StringComparison.OrdinalIgnoreCase) => $"tcp://{server}",
+                _ => server
+            })
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (dnsServers.Length > 0)
