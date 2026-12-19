@@ -44,7 +44,7 @@
                     <Button Content="⌁   VOIDCORE VPN" Style="{StaticResource NavButton}"/>
                     <Button Content="◇   V2RayNG" Style="{StaticResource NavButton}" IsEnabled="False" Opacity="0.45"/>
                     <Button Content="◎   DNS Changer" Style="{StaticResource NavButton}" IsEnabled="False" Opacity="0.45"/>
-                    <Button Content="⇄   IP Changer" Style="{StaticResource NavButton}" Click="IpChanger_Click"/>
+                    <Button Content="⇄   IP Changer" Style="{StaticResource NavButton}" Click="IpChanger_Click"/>\n                    <Button Content="☁   Setup Wizard" Style="{StaticResource NavButton}" Click="SetupWizard_Click"/>
                     <TextBlock Text="PREFERENCES" Foreground="#776D88" FontSize="10" FontWeight="Bold" Margin="8,24,0,8"/>
                     <Button Content="⚙   Settings" Style="{StaticResource NavButton}" IsEnabled="False" Opacity="0.45"/>
                 </StackPanel>
