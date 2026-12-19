@@ -1,4 +1,4 @@
-# 🚀 VOIDCORE VPN — Version 2.3.5
+# 🚀 VOIDCORE VPN
 
 A stability and administration update focused on cleaner controls, flexible access management, and DNS configuration.
 
