@@ -205,6 +205,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
   final _recorder = AudioRecorder();
   final _player = AudioPlayer();
   List<Map<String, dynamic>> _messages = [];
+  List<Map<String, dynamic>> _notes = [];
   List<Map<String, dynamic>> _pending = [];
   Map<String, dynamic>? _ticket;
   String? _userId;
@@ -231,6 +232,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
         _userId = user?['id']?.toString();
         _ticket = Map<String, dynamic>.from(data['ticket'] as Map);
         _messages = (data['messages'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _notes = (data['notes'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _loading = false; _error = null;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) { if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent); });
@@ -299,10 +301,14 @@ class _TicketChatPageState extends State<TicketChatPage> {
     final action = await showModalBottomSheet<String>(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [
       ListTile(leading: const Icon(Symbols.download_rounded), title: const Text('Open / Download'), onTap: () => Navigator.pop(ctx, 'download')),
       if (canManage) ListTile(leading: const Icon(Symbols.edit_rounded), title: const Text('Rename'), onTap: () => Navigator.pop(ctx, 'rename')),
+      if (canManage) ListTile(leading: const Icon(Symbols.delete_outline_rounded, color: Colors.red), title: const Text('Delete attachment'), onTap: () => Navigator.pop(ctx, 'delete')),
     ])));
     if (action == 'download') {
       final uri = await _service.downloadUrl('${_ticket!['id']}', file['path'].toString());
       await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else if (action == 'delete') {
+      await _service.deleteAttachment('${_ticket!['id']}', message['id'].toString(), index);
+      await _load();
     } else if (action == 'rename') {
       final controller = TextEditingController(text: file['name'].toString());
       final name = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Rename attachment'), content: TextField(controller: controller, autofocus: true), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save'))]));
@@ -318,9 +324,15 @@ class _TicketChatPageState extends State<TicketChatPage> {
     final own = message['sender_id'] == _userId;
     final action = await showModalBottomSheet<String>(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [
       ListTile(leading: const Icon(Symbols.content_copy_rounded), title: const Text('Copy message'), onTap: () => Navigator.pop(ctx, 'copy')),
+      if (own || widget.admin) ListTile(leading: const Icon(Symbols.edit_rounded), title: const Text('Edit message'), onTap: () => Navigator.pop(ctx, 'edit')),
       if (own || widget.admin) ListTile(leading: const Icon(Symbols.delete_outline_rounded, color: Colors.red), title: const Text('Delete message'), onTap: () => Navigator.pop(ctx, 'delete')),
     ])));
-    if (action == 'copy') {
+    if (action == 'edit') {
+      final controller = TextEditingController(text: message['body']?.toString() ?? '');
+      final updated = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Edit message'), content: TextField(controller: controller, minLines: 2, maxLines: 7, maxLength: 10000), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save'))]));
+      controller.dispose();
+      if (updated != null) { await _service.updateMessage('${_ticket!['id']}', message['id'].toString(), updated); await _load(); }
+    } else if (action == 'copy') {
       // Clipboard support is provided by Flutter's built-in services.
       await Clipboard.setData(ClipboardData(text: message['body']?.toString() ?? ''));
     } else if (action == 'delete') {
@@ -339,11 +351,13 @@ class _TicketChatPageState extends State<TicketChatPage> {
         ListTile(leading: const Icon(Symbols.person_pin_circle_rounded), title: const Text('Assign to me'), onTap: () => Navigator.pop(ctx, 'assign')),
         ListTile(leading: const Icon(Symbols.sticky_note_2_rounded), title: const Text('Add internal note'), onTap: () => Navigator.pop(ctx, 'note')),
       ],
+      if (!widget.admin && _ticket!['status'] != 'closed') ListTile(leading: const Icon(Symbols.check_circle_rounded), title: const Text('Close ticket'), onTap: () => Navigator.pop(ctx, 'close')),
       ListTile(leading: const Icon(Symbols.edit_rounded), title: const Text('Rename ticket'), onTap: () => Navigator.pop(ctx, 'rename')),
       ListTile(leading: const Icon(Symbols.delete_outline_rounded, color: Colors.red), title: const Text('Delete ticket'), onTap: () => Navigator.pop(ctx, 'delete')),
     ])));
     if (choice == null) return;
-    if (choice.startsWith('status:')) await _service.updateTicket('${_ticket!['id']}', {'status': choice.substring(7)});
+    if (choice == 'close') await _service.updateTicket('${_ticket!['id']}', {'status': 'closed'});
+    else if (choice.startsWith('status:')) await _service.updateTicket('${_ticket!['id']}', {'status': choice.substring(7)});
     else if (choice.startsWith('priority:')) await _service.updateTicket('${_ticket!['id']}', {'priority': choice.substring(9)});
     else if (choice == 'assign') await _service.updateTicket('${_ticket!['id']}', {'assignedTo': _userId});
     else if (choice == 'note') {
@@ -385,6 +399,15 @@ class _TicketChatPageState extends State<TicketChatPage> {
             const Spacer(), if (ticket['assigned_to'] != null) Text('Assigned: ${ticket['assignee'] ?? 'Staff'}', style: Theme.of(context).textTheme.labelSmall),
           ]),
         ),
+        if (widget.admin && _notes.isNotEmpty) Container(
+          constraints: const BoxConstraints(maxHeight: 112),
+          width: double.infinity,
+          color: Colors.amber.withValues(alpha: .10),
+          child: ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7), itemCount: _notes.length, itemBuilder: (context, i) => Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Text('INTERNAL NOTE  •  ${_notes[i]['body']}', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface)),
+          )),
+        ),
         Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? _ErrorState(message: _error!, onRetry: _load) : ListView.builder(
           controller: _scroll, padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
           itemCount: _messages.length,
@@ -424,13 +447,14 @@ class _TicketChatPageState extends State<TicketChatPage> {
                       for (var j = 0; j < attachments.length; j++) _AttachmentTile(
                         file: attachments[j], own: own,
                         onTap: () => _attachmentAction(message, j, attachments[j]),
+                        resolveUrl: () => _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString()),
                         onPlay: () async {
                           final uri = await _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString());
                           await _player.stop(); await _player.play(UrlSource(uri.toString()));
                         },
                       ),
                       const SizedBox(height: 4),
-                      Text(_time(message['created_at']), style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : scheme.onSurfaceVariant)),
+                      Text('${_time(message['created_at'])}${message['edited_at'] != null ? '  •  edited' : ''}${own ? '  ✓' : ''}', style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : scheme.onSurfaceVariant)),
                     ]),
                   ),
                 ),
@@ -535,27 +559,38 @@ class _PriorityPill extends StatelessWidget {
 }
 
 class _AttachmentTile extends StatelessWidget {
-  const _AttachmentTile({required this.file, required this.own, required this.onTap, required this.onPlay});
-  final Map<String, dynamic> file; final bool own; final VoidCallback onTap, onPlay;
+  const _AttachmentTile({required this.file, required this.own, required this.onTap, required this.onPlay, required this.resolveUrl});
+  final Map<String, dynamic> file; final bool own; final VoidCallback onTap, onPlay; final Future<Uri> Function() resolveUrl;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final mime = file['mime']?.toString() ?? '';
     final isAudio = mime.startsWith('audio/');
     final isImage = mime.startsWith('image/');
+    final isVideo = mime.startsWith('video/');
     return Padding(padding: const EdgeInsets.only(top: 9), child: Material(
       color: own ? scheme.onPrimary.withValues(alpha: .12) : scheme.surface,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(onTap: isAudio ? onPlay : onTap, onLongPress: onTap, borderRadius: BorderRadius.circular(12), child: Padding(
         padding: const EdgeInsets.all(10),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(isAudio ? Symbols.play_circle_rounded : isImage ? Symbols.image_rounded : mime.startsWith('video/') ? Symbols.video_file_rounded : Symbols.insert_drive_file_rounded, color: own ? scheme.onPrimary : scheme.primary),
-          const SizedBox(width: 8),
-          Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(file['name']?.toString() ?? 'Attachment', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface, fontWeight: FontWeight.w600)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          if (isImage) ClipRRect(borderRadius: BorderRadius.circular(9), child: FutureBuilder<Uri>(
+            future: resolveUrl(),
+            builder: (context, snapshot) => snapshot.hasData
+              ? Image.network(snapshot.data.toString(), width: 220, height: 150, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 220, height: 70, child: Center(child: Icon(Symbols.broken_image_rounded))))
+              : const SizedBox(width: 220, height: 70, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+          )),
+          if (isVideo) Row(children: [Icon(Symbols.play_circle_rounded, color: own ? scheme.onPrimary : scheme.primary), const SizedBox(width: 8), Text('Video attachment', style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface))]),
+          if (!isImage && !isVideo) Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(isAudio ? Symbols.play_circle_rounded : Symbols.insert_drive_file_rounded, color: own ? scheme.onPrimary : scheme.primary),
+            const SizedBox(width: 8),
+            Flexible(child: Text(file['name']?.toString() ?? 'Attachment', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface, fontWeight: FontWeight.w600))),
+          ]),
+          if (isImage || isVideo) Padding(padding: const EdgeInsets.only(top: 5), child: Text(file['name']?.toString() ?? 'Attachment', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface, fontWeight: FontWeight.w600))),
+          Row(mainAxisSize: MainAxisSize.min, children: [
             Text(_size(file['size']), style: TextStyle(color: own ? scheme.onPrimary.withValues(alpha: .7) : scheme.onSurfaceVariant, fontSize: 10)),
-          ])),
-          const SizedBox(width: 5), Icon(Symbols.more_vert_rounded, size: 18, color: own ? scheme.onPrimary : scheme.onSurfaceVariant),
+            const SizedBox(width: 6), Icon(Symbols.more_vert_rounded, size: 16, color: own ? scheme.onPrimary : scheme.onSurfaceVariant),
+          ]),
         ]),
       )),
     ));
