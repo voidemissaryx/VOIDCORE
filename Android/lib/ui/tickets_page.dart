@@ -606,10 +606,10 @@ class _TicketChatPageState extends State<TicketChatPage> {
             IconButton.filled(
               onPressed: _sending ? null : _send,
               style: IconButton.styleFrom(
-                backgroundColor: scheme.surface,
-                foregroundColor: scheme.onSurface,
-                disabledBackgroundColor: scheme.surface,
-                disabledForegroundColor: scheme.onSurface,
+                backgroundColor: scheme.primary,
+                foregroundColor: scheme.onPrimary,
+                disabledBackgroundColor: scheme.primary,
+                disabledForegroundColor: scheme.onPrimary,
               ),
               icon: const Icon(Symbols.send_rounded),
             ),
