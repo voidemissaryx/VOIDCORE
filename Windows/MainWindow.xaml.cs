@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     private bool _awaitingVerification;
     private bool _forgotPassword;
     private bool _resetCodeSent;
-    private bool _signInCodeSent;
+    private bool _signInCodeSent;\n    private DateTime? _connectionStartedAt;
 
     public MainWindow()
     {
@@ -384,6 +384,12 @@ public partial class MainWindow : Window
         await ReportPresenceAsync(true);
     }
 
+    private void ConnectionHistory_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
+        new ConnectionHistoryWindow { Owner = this }.ShowDialog();
+    }
+
     private void DnsChanger_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
@@ -397,7 +403,7 @@ public partial class MainWindow : Window
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
         ConnectButton.IsEnabled = false;
-        DetailText.Text = "Validating profile and starting Xray…";
+        DetailText.Text = "Validating profile and starting Xray…";\n        var attemptStarted = DateTime.UtcNow;
         try
         {
             await RefreshOnlineCountAsync();
@@ -408,7 +414,7 @@ public partial class MainWindow : Window
                 profileInput = ProxyLinkParser.ToXrayJson(profileInput);
                 ConfigEditor.Text = profileInput;
             }
-            await _backend.StartAsync(profileInput, DnsProfileStore.Load());
+            await _backend.StartAsync(profileInput, DnsProfileStore.Load());\n            _connectionStartedAt = attemptStarted;
             StatusText.Text = "CONNECTED";
             StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
             DisconnectButton.IsEnabled = true;
