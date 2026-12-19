@@ -384,6 +384,13 @@ public partial class MainWindow : Window
         await ReportPresenceAsync(true);
     }
 
+    private void V2RayNG_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
+        new V2RayProfilesWindow(link => ConfigEditor.Text = link) { Owner = this }.ShowDialog();
+        DetailText.Text = "Selected V2RayNG profile loaded. Press Connect to start the shared Xray tunnel.";
+    }
+
     private void ConnectionHistory_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
