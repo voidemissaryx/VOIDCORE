@@ -19,11 +19,13 @@ public partial class MainWindow : Window
     private bool _creatingAccount;
     private bool _signInCodeSent;
     private DateTime? _connectionStartedAt;
+    private Window? _activeEmbeddedWindow;
 
     public MainWindow()
     {
         InitializeComponent();
         LoadApplicationLogo();
+        EmbeddedLogoImage.Source = AppLogoImage.Source;
         _shared = new SharedPresenceClient();
         ConfigEditor.Text = _backend.LoadSavedConfig();
         _backend.StatusChanged += (_, status) => Dispatcher.Invoke(async () =>
@@ -159,7 +161,7 @@ public partial class MainWindow : Window
         SwitchAuthModeButton.Visibility = Visibility.Visible;
         SwitchAuthModeButton.Content = _creatingAccount ? "Back to sign in" : "Create an account";
         AuthTitleText.Text = _creatingAccount ? "Create your account." : "Welcome back.";
-        AuthSubtitleText.Text = _creatingAccount ? "Your VOIDCORE ID works across Android and Windows." : "Sign in to access your VOIDCORE account.";
+        AuthSubtitleText.Text = _creatingAccount ? "Your VOIDCORE account." : "Sign in to access your VOIDCORE account.";
         AccountStatusText.Text = "Use your shared VOIDCORE account on every device.";
     }
 
@@ -483,10 +485,44 @@ public partial class MainWindow : Window
     }
 
 
-    private void Settings_Click(object sender, RoutedEventArgs e)
+    private void OpenEmbeddedPage(Window page, string title, Action? afterClose = null)
     {
-        new WindowsSettingsWindow { Owner = this }.ShowDialog();
+        if (_activeEmbeddedWindow is not null) _activeEmbeddedWindow.Close();
+        if (page.Content is not UIElement pageContent)
+        {
+            page.Close();
+            DetailText.Text = "This section could not be displayed.";
+            return;
+        }
+
+        page.Content = null;
+        page.Owner = this;
+        page.ShowInTaskbar = false;
+        EmbeddedPageTitle.Text = title;
+        EmbeddedPageContent.Content = pageContent;
+        EmbeddedPage.Visibility = Visibility.Visible;
+        EmbeddedPage.Opacity = 0;
+        EmbeddedPage.BeginAnimation(OpacityProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(190)));
+        _activeEmbeddedWindow = page;
+        page.Closed += (_, _) =>
+        {
+            if (!ReferenceEquals(_activeEmbeddedWindow, page)) return;
+            EmbeddedPageContent.Content = null;
+            EmbeddedPage.Visibility = Visibility.Collapsed;
+            _activeEmbeddedWindow = null;
+            afterClose?.Invoke();
+        };
     }
+
+    private void EmbeddedBack_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeEmbeddedWindow is not null) _activeEmbeddedWindow.Close();
+        else EmbeddedPage.Visibility = Visibility.Collapsed;
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e) =>
+        OpenEmbeddedPage(new WindowsSettingsWindow(), "Settings");
 
     private async Task RefreshAdminAccessAsync()
     {
@@ -500,42 +536,30 @@ public partial class MainWindow : Window
             var show = permissions.TryGetProperty("show_admin_panel", out var showPanel) && showPanel.ValueKind == System.Text.Json.JsonValueKind.True;
             AdminButton.Visibility = full || show ? Visibility.Visible : Visibility.Collapsed;
         }
-        catch
-        {
-            AdminButton.Visibility = Visibility.Collapsed;
-        }
+        catch { AdminButton.Visibility = Visibility.Collapsed; }
     }
 
     private void Admin_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) return;
-        var window = new AdminWindow(_shared) { Owner = this };
-        window.Closed += async (_, _) => await RefreshAdminAccessAsync();
-        window.ShowDialog();
+        OpenEmbeddedPage(new AdminWindow(_shared), "Admin Center", () => _ = RefreshAdminAccessAsync());
     }
 
     private void SetupWizard_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account before setup."; return; }
-        var window = new CloudflareSetupWindow { Owner = this };
-        window.ShowDialog();
+        OpenEmbeddedPage(new CloudflareSetupWindow(), "Connection Setup");
     }
 
-    private void IpChanger_Click(object sender, RoutedEventArgs e)
-    {
-        var window = new IpChangerWindow(_backend, ReconnectVpnAsync) { Owner = this };
-        window.ShowDialog();
-    }
+    private void IpChanger_Click(object sender, RoutedEventArgs e) =>
+        OpenEmbeddedPage(new IpChangerWindow(_backend, ReconnectVpnAsync), "IP Changer");
 
     private async Task ReconnectVpnAsync()
     {
-        if (!_shared.IsSignedIn)
-            throw new InvalidOperationException("Sign in with your VOIDCORE account first.");
-        if (!_backend.IsRunning)
-            throw new InvalidOperationException("VOIDCORE VPN is not connected.");
+        if (!_shared.IsSignedIn) throw new InvalidOperationException("Sign in with your VOIDCORE account first.");
+        if (!_backend.IsRunning) throw new InvalidOperationException("VOIDCORE VPN is not connected.");
         var savedConfig = _backend.LoadSavedConfig();
-        if (string.IsNullOrWhiteSpace(savedConfig))
-            throw new InvalidOperationException("No saved VPN profile is available.");
+        if (string.IsNullOrWhiteSpace(savedConfig)) throw new InvalidOperationException("No saved VPN profile is available.");
         FinishConnectionHistory("VPN reconnected by IP Changer.");
         _backend.Stop();
         await Task.Delay(500);
@@ -552,32 +576,34 @@ public partial class MainWindow : Window
     private void V2RayNG_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
-        new V2RayProfilesWindow(link => ConfigEditor.Text = link) { Owner = this }.ShowDialog();
-        DetailText.Text = "Selected V2RayNG profile loaded. Press Connect to start the shared Xray tunnel.";
+        OpenEmbeddedPage(new V2RayProfilesWindow(link => ConfigEditor.Text = link), "V2RayNG");
+        DetailText.Text = "Select a profile, then connect to start the tunnel.";
     }
 
     private void ConnectionHistory_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
-        new ConnectionHistoryWindow { Owner = this }.ShowDialog();
+        OpenEmbeddedPage(new ConnectionHistoryWindow(), "Connection History");
     }
 
     private void Routing_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
-        var window = new RoutingSettingsWindow { Owner = this };
-        window.ShowDialog();
-        if (window.Saved)
-            DetailText.Text = "Routing rules saved. Reconnect VOIDCORE to apply them.";
+        var page = new RoutingSettingsWindow();
+        OpenEmbeddedPage(page, "Routing", () =>
+        {
+            if (page.Saved) DetailText.Text = "Routing rules saved. Reconnect VOIDCORE to apply them.";
+        });
     }
 
     private void DnsChanger_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
-        var window = new DnsChangerWindow { Owner = this };
-        window.ShowDialog();
-        if (window.Saved)
-            DetailText.Text = "DNS profile saved. Reconnect VOIDCORE to apply the selected resolver.";
+        var page = new DnsChangerWindow();
+        OpenEmbeddedPage(page, "DNS Changer", () =>
+        {
+            if (page.Saved) DetailText.Text = "DNS profile saved. Reconnect VOIDCORE to apply the selected resolver.";
+        });
     }
 
     private async void Connect_Click(object sender, RoutedEventArgs e)
