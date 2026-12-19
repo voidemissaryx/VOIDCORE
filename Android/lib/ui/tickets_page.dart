@@ -583,7 +583,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     ]),
                   ),
                 ),
-              ),;
+              );
             return GestureDetector(
               key: ValueKey(message['id']),
               onLongPress: () => _messageMenu(message),
