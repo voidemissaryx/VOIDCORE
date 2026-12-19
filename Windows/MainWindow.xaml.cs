@@ -327,7 +327,13 @@ public partial class MainWindow : Window
         {
             await RefreshOnlineCountAsync();
             if (!_shared.IsSignedIn) throw new InvalidOperationException("Your VOIDCORE session expired. Sign in again.");
-            await _backend.StartAsync(ConfigEditor.Text);
+            var profileInput = ConfigEditor.Text.Trim();
+            if (profileInput.Contains("://", StringComparison.Ordinal) && !profileInput.StartsWith("{", StringComparison.Ordinal))
+            {
+                profileInput = ProxyLinkParser.ToXrayJson(profileInput);
+                ConfigEditor.Text = profileInput;
+            }
+            await _backend.StartAsync(profileInput);
             StatusText.Text = "CONNECTED";
             StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
             DisconnectButton.IsEnabled = true;
