@@ -115,13 +115,32 @@
                     </Grid>
                 </Border>
                 <Border Grid.Column="2" Style="{StaticResource Card}">
-                    <StackPanel VerticalAlignment="Center">
+                    <StackPanel VerticalAlignment="Top">
                         <TextBlock Text="CONNECTION STATUS" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
                         <TextBlock x:Name="StatusText" Text="DISCONNECTED" Foreground="#FFCA78" FontWeight="Bold" FontSize="20" Margin="0,12,0,5"/>
                         <TextBlock Text="VOIDCORE tunnel" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
-                        <Border Height="1" Background="#30263F" Margin="0,18,0,14"/>
-                        <TextBlock Text="Account presence" Foreground="{StaticResource MutedBrush}" FontSize="10"/>
-                        <TextBlock Text="Shared with Android" Foreground="#D8C1FF" FontSize="12" FontWeight="SemiBold" Margin="0,5,0,0"/>
+                        <Border Height="1" Background="#30263F" Margin="0,14,0,12"/>
+                        <TextBlock Text="LIVE TELEMETRY" Foreground="#C7A5FF" FontSize="10" FontWeight="Bold" Margin="0,0,0,8"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/>
+                                <RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Ping" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                            <TextBlock x:Name="PingValueText" Grid.Column="1" Text="—" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Row="1" Text="Packet loss" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                            <TextBlock x:Name="LossValueText" Grid.Row="1" Grid.Column="1" Text="—" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Row="2" Text="Jitter" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                            <TextBlock x:Name="JitterValueText" Grid.Row="2" Grid.Column="1" Text="—" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Row="3" Text="Download" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                            <TextBlock x:Name="DownloadValueText" Grid.Row="3" Grid.Column="1" Text="—" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Row="4" Text="Upload" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                            <TextBlock x:Name="UploadValueText" Grid.Row="4" Grid.Column="1" Text="—" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Row="5" Text="Quality" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                            <TextBlock x:Name="QualityValueText" Grid.Row="5" Grid.Column="1" Text="—" Foreground="#C7A5FF" FontSize="11" FontWeight="Bold"/>
+                        </Grid>
+                        <TextBlock Text="Shared with Android" Foreground="#D8C1FF" FontSize="10" FontWeight="SemiBold" Margin="0,12,0,0"/>
                     </StackPanel>
                 </Border>
             </Grid>
