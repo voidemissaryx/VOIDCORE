@@ -49,7 +49,7 @@
                     <Button Content="⇄   IP Changer" Style="{StaticResource NavButton}" Click="IpChanger_Click"/>
                     <Button Content="☁   Setup Wizard" Style="{StaticResource NavButton}" Click="SetupWizard_Click"/>
                     <TextBlock Text="PREFERENCES" Foreground="#776D88" FontSize="10" FontWeight="Bold" Margin="8,24,0,8"/>
-                    <Button Content="⚙   Settings" Style="{StaticResource NavButton}" IsEnabled="False" Opacity="0.45"/>
+                    <Button Content="⚙   Settings" Style="{StaticResource NavButton}" Click="Settings_Click"/>
                 </StackPanel>
                 <Border DockPanel.Dock="Bottom" Background="#211A2D" CornerRadius="13" Padding="12" Margin="0,12,0,0">
                     <StackPanel>
