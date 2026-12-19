@@ -1,5 +1,7 @@
 #define AppName GetEnv("VOIDCORE_BUILD_NAME")
 #define AppVersion GetEnv("VOIDCORE_VERSION")
+#define AppArch GetEnv("VOIDCORE_ARCH")
+#define PublishDir GetEnv("VOIDCORE_PUBLISH_DIR")
 #define AppPublisher "VOIDCORE"
 #define AppExeName "VOIDCORE.exe"
 
@@ -12,9 +14,13 @@ DefaultDirName={autopf}\VOIDCORE
 DefaultGroupName=VOIDCORE
 DisableProgramGroupPage=yes
 OutputDir=..\..\dist
-OutputBaseFilename={#AppName}-{#AppVersion}-Windows-x64-Setup
-ArchitecturesInstallIn64BitMode=x64
+OutputBaseFilename={#AppName}-{#AppVersion}-Windows-{#AppArch}-Setup
+#if AppArch == "x64"
 ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
+#else
+ArchitecturesAllowed=x86
+#endif
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -27,7 +33,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
-Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\VOIDCORE"; Filename: "{app}\{#AppExeName}"
