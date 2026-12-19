@@ -489,7 +489,7 @@ public partial class MainWindow : Window
             var appSettings = WindowsAppSettingsStore.Load();
             DetailText.Text = appSettings.ProxyOnly
                 ? "Proxy Only is active: SOCKS5 127.0.0.1:10808 · HTTP 127.0.0.1:10809"
-                : $"VOIDCORE TUN is active (MTU {appSettings.TunMtu}).";
+                : $"VOIDCORE TUN is active (MTU {appSettings.TunMtu}). IPv6 leak protection is not available in this build.";
             StatusText.Text = "CONNECTED";
             StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
             DisconnectButton.IsEnabled = true;
