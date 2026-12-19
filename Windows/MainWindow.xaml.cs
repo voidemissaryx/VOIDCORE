@@ -1,5 +1,6 @@
 using System.Windows;
 using VOIDCORE.Windows.Auth;
+using VOIDCORE.Windows.Features;
 using VOIDCORE.Windows.VpnBackend;
 
 namespace VOIDCORE.Windows;
@@ -24,6 +25,16 @@ public partial class MainWindow : Window
         _backend.StatusChanged += (_, status) => Dispatcher.Invoke(async () =>
         {
             DetailText.Text = status;
+            if (status.StartsWith("Xray اجرا شد", StringComparison.Ordinal))
+            {
+                StatusText.Text = "CONNECTED";
+                StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
+                DisconnectButton.IsEnabled = true;
+                ConnectButton.IsEnabled = false;
+                _heartbeat.Start();
+                await ReportPresenceAsync(true);
+                await RefreshOnlineCountAsync();
+            }
             if (status == "اتصال متوقف شد.")
             {
                 _heartbeat.Stop();
@@ -316,6 +327,33 @@ public partial class MainWindow : Window
     {
         try { await _shared.SetPresenceAsync(online); }
         catch (Exception ex) { DetailText.Text = ex.Message; }
+    }
+
+
+    private void IpChanger_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new IpChangerWindow(_backend, ReconnectVpnAsync) { Owner = this };
+        window.ShowDialog();
+    }
+
+    private async Task ReconnectVpnAsync()
+    {
+        if (!_shared.IsSignedIn)
+            throw new InvalidOperationException("Sign in with your VOIDCORE account first.");
+        if (!_backend.IsRunning)
+            throw new InvalidOperationException("VOIDCORE VPN is not connected.");
+        var savedConfig = _backend.LoadSavedConfig();
+        if (string.IsNullOrWhiteSpace(savedConfig))
+            throw new InvalidOperationException("No saved VPN profile is available.");
+        _backend.Stop();
+        await Task.Delay(500);
+        await _backend.StartAsync(savedConfig);
+        StatusText.Text = "CONNECTED";
+        StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
+        ConnectButton.IsEnabled = false;
+        DisconnectButton.IsEnabled = true;
+        _heartbeat.Start();
+        await ReportPresenceAsync(true);
     }
 
     private async void Connect_Click(object sender, RoutedEventArgs e)
