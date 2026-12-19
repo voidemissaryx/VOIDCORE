@@ -31,7 +31,7 @@
                     <Border Background="#241A35" CornerRadius="15" Padding="12" Margin="0,0,0,22">
                         <StackPanel Orientation="Horizontal">
                             <Border Width="38" Height="38" CornerRadius="12" Background="#6E3DB5" Margin="0,0,11,0">
-                                <TextBlock Text="V" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Image x:Name="AppLogoImage" Stretch="Uniform" Margin="2"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="VOIDCORE" FontSize="19" FontWeight="Bold" Foreground="#D8C1FF"/>
