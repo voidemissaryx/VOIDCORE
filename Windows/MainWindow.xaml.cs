@@ -408,6 +408,11 @@ public partial class MainWindow : Window
     }
 
 
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        new WindowsSettingsWindow { Owner = this }.ShowDialog();
+    }
+
     private void SetupWizard_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account before setup."; return; }
