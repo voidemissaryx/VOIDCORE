@@ -397,6 +397,15 @@ public partial class MainWindow : Window
         new ConnectionHistoryWindow { Owner = this }.ShowDialog();
     }
 
+    private void Routing_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
+        var window = new RoutingSettingsWindow { Owner = this };
+        window.ShowDialog();
+        if (window.Saved)
+            DetailText.Text = "Routing rules saved. Reconnect VOIDCORE to apply them.";
+    }
+
     private void DnsChanger_Click(object sender, RoutedEventArgs e)
     {
         if (!_shared.IsSignedIn) { DetailText.Text = "Sign in with your VOIDCORE account first."; return; }
