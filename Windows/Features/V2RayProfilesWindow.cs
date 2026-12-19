@@ -77,7 +77,7 @@ public sealed class V2RayProfilesWindow : Window
     private void UseSelected()
     {
         if (_list.SelectedItem is not SavedProxyProfile selected) { _status.Text = "Select a profile first."; return; }
-        _select(selected.Link); DialogResult = true; Close();
+        _select(selected.Link); Close();
     }
 
     private void Refresh()
