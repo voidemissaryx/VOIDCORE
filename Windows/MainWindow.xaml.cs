@@ -42,6 +42,7 @@ public partial class MainWindow : Window
             if (status == "اتصال متوقف شد.")
             {
                 _heartbeat.Stop();
+                FinishConnectionHistory("Xray process stopped.");
                 StatusText.Text = "DISCONNECTED";
                 StatusText.Foreground = System.Windows.Media.Brushes.Orange;
                 DisconnectButton.IsEnabled = false;
@@ -338,6 +339,16 @@ public partial class MainWindow : Window
         AccountStatusText.Text = "Signed out.";
     }
 
+    private void FinishConnectionHistory(string? reason)
+    {
+        if (_connectionStartedAt is not DateTime startedAt) return;
+        var endedAt = DateTime.UtcNow;
+        ConnectionHistoryStore.Add(new ConnectionHistoryEntry(
+            startedAt, endedAt, "Xray", true,
+            Math.Max(0, (int)(endedAt - startedAt).TotalSeconds), reason));
+        _connectionStartedAt = null;
+    }
+
     private async Task RefreshOnlineCountAsync()
     {
         if (!_shared.IsSignedIn) return;
@@ -443,6 +454,11 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            var failedAt = DateTime.UtcNow;
+            ConnectionHistoryStore.Add(new ConnectionHistoryEntry(
+                attemptStarted, failedAt, "Xray", false,
+                Math.Max(0, (int)(failedAt - attemptStarted).TotalSeconds), ex.Message));
+            _connectionStartedAt = null;
             StatusText.Text = "DISCONNECTED";
             StatusText.Foreground = System.Windows.Media.Brushes.Orange;
             DetailText.Text = ex.Message;
