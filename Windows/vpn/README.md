@@ -18,6 +18,7 @@ The runtime directory must include `xray.exe` and the matching official `wintun.
 - DNS resolver profiles applied inside the Xray runtime configuration.
 - User-defined Xray routing JSON, applied on the next connection.
 - Local connection history and a public-IP lookup/reconnect helper.
+- Configurable automatic reconnect after unexpected Xray exits, with bounded retry count and delay.
 - Cloudflare account setup and Worker/Pages deployment helpers.
 
 ## Important limitations
