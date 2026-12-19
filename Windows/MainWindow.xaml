@@ -129,13 +129,13 @@
                         <StackPanel>
                             <TextBlock Text="VPN CONFIGURATION" Foreground="#C7A5FF" FontWeight="Bold" FontSize="11"/>
                             <TextBlock Text="Connect using your Xray profile" FontSize="21" FontWeight="SemiBold" Margin="0,6,0,3"/>
-                            <TextBlock Text="Paste or edit an Xray JSON configuration. Your saved profile is loaded automatically." Foreground="{StaticResource MutedBrush}" FontSize="12"/>
+                            <TextBlock Text="Paste an Xray JSON profile or a VLESS / VMess / Trojan / Shadowsocks / SOCKS / HTTP share link. Your profile is saved automatically." Foreground="{StaticResource MutedBrush}" FontSize="12"/>
                         </StackPanel>
                         <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#211A2D" CornerRadius="10" Padding="10,6">
                             <TextBlock Text="XRAY CORE" Foreground="#C7A5FF" FontSize="10" FontWeight="Bold"/>
                         </Border>
                     </Grid>
-                    <TextBlock Grid.Row="1" Text="XRAY JSON CONFIGURATION" Foreground="White" FontWeight="SemiBold" FontSize="10" Margin="0,18,0,8"/>
+                    <TextBlock Grid.Row="1" Text="XRAY PROFILE OR PROXY SHARE LINK" Foreground="White" FontWeight="SemiBold" FontSize="10" Margin="0,18,0,8"/>
                     <TextBox x:Name="ConfigEditor" Grid.Row="2" AcceptsReturn="True" AcceptsTab="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="12" Background="#0D0B14" Foreground="#E8DFFF" BorderBrush="#44365B" Padding="14" SpellCheck.IsEnabled="False"/>
                     <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,16,0,0">
                         <Button x:Name="ConnectButton" Content="Connect" Width="145" Height="42" Click="Connect_Click" Background="#7B42C8" Margin="0,0,10,0" IsEnabled="False"/>
