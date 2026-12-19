@@ -199,7 +199,7 @@ jobs:
       - name: Fetch Tor bridges
         run: bash scripts/fetch_tor_bridges.sh
       - name: Install Flutter dependencies
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub get
       - name: Run Flutter tests
         run: flutter test --no-pub
       - name: Configure Android release signing
