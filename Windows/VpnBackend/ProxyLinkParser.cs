@@ -23,10 +23,41 @@ public static class ProxyLinkParser
         var schemeEnd = link.IndexOf("://", StringComparison.Ordinal);
         var scheme = link[..schemeEnd].ToLowerInvariant();
         if (scheme == "vmess") return BuildVmess(link);
+        if (scheme == "ss" && !link[(schemeEnd + 3)..].Contains('@'))
+        {
+            var encoded = link[(schemeEnd + 3)..].Split('#')[0];
+            try
+            {
+                var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(PadBase64(encoded)));
+                if (decoded.Contains('@')) return BuildLegacyShadowsocks(decoded, link);
+            }
+            catch (FormatException) { }
+        }
         if (scheme is "vless" or "trojan" or "ss" or "socks" or "socks5" or "http")
             return BuildUriProfile(link, scheme);
 
         throw new FormatException($"The {scheme.ToUpperInvariant()} protocol is not yet available in the Windows Xray importer.");
+    }
+
+
+    private static string BuildLegacyShadowsocks(string decoded, string originalLink)
+    {
+        var at = decoded.LastIndexOf('@');
+        var credentials = decoded[..at];
+        var endpoint = decoded[(at + 1)..];
+        var colon = endpoint.LastIndexOf(':');
+        if (colon <= 0 || !int.TryParse(endpoint[(colon + 1)..], out var port) || port is < 1 or > 65535)
+            throw new FormatException("Shadowsocks link has an invalid server or port.");
+        var server = endpoint[..colon].Trim('[', ']');
+        var split = credentials.IndexOf(':');
+        if (split <= 0) throw new FormatException("Shadowsocks credentials are invalid.");
+        var user = new JsonObject
+        {
+            ["method"] = credentials[..split],
+            ["password"] = credentials[(split + 1)..]
+        };
+        var tag = originalLink.Contains('#') ? Uri.UnescapeDataString(originalLink[(originalLink.IndexOf('#') + 1)..]) : "Shadowsocks";
+        return BuildConfig("shadowsocks", server, port, user, new JsonObject { ["network"] = "tcp", ["security"] = "none" }, tag);
     }
 
     private static string BuildVmess(string link)
