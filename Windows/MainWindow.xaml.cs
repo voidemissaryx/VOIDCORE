@@ -42,7 +42,6 @@ public partial class MainWindow : Window
             if (status == "اتصال متوقف شد.")
             {
                 _heartbeat.Stop();
-                FinishConnectionHistory("Xray process stopped.");
                 StatusText.Text = "DISCONNECTED";
                 StatusText.Foreground = System.Windows.Media.Brushes.Orange;
                 DisconnectButton.IsEnabled = false;
@@ -51,6 +50,7 @@ public partial class MainWindow : Window
                 await RefreshOnlineCountAsync();
             }
         });
+        _backend.UnexpectedExit += (_, exitCode) => Dispatcher.Invoke(async () => await HandleUnexpectedExitAsync(exitCode));
         _heartbeat.Tick += async (_, _) => await ReportPresenceAsync(true);
         _countRefresh.Tick += async (_, _) => await RefreshOnlineCountAsync();
         if (_shared.IsSignedIn)
@@ -63,6 +63,7 @@ public partial class MainWindow : Window
         {
             _heartbeat.Stop();
             _countRefresh.Stop();
+            FinishConnectionHistory("Application closed.");
             try { await _shared.SetPresenceAsync(false); } catch { }
             _backend.Dispose();
             _shared.Dispose();
@@ -343,10 +344,54 @@ public partial class MainWindow : Window
     {
         if (_connectionStartedAt is not DateTime startedAt) return;
         var endedAt = DateTime.UtcNow;
+        var success = reason is null || !reason.StartsWith("Unexpected", StringComparison.OrdinalIgnoreCase);
         ConnectionHistoryStore.Add(new ConnectionHistoryEntry(
-            startedAt, endedAt, "Xray", true,
+            startedAt, endedAt, "Xray", success,
             Math.Max(0, (int)(endedAt - startedAt).TotalSeconds), reason));
         _connectionStartedAt = null;
+    }
+
+    private async Task HandleUnexpectedExitAsync(int exitCode)
+    {
+        FinishConnectionHistory($"Unexpected Xray exit (code {exitCode}).");
+        _heartbeat.Stop();
+        StatusText.Text = "DISCONNECTED";
+        StatusText.Foreground = System.Windows.Media.Brushes.Orange;
+        DisconnectButton.IsEnabled = false;
+        ConnectButton.IsEnabled = _shared.IsSignedIn;
+        await ReportPresenceAsync(false);
+
+        var settings = WindowsAppSettingsStore.Load();
+        if (!settings.AutoReconnect || !_shared.IsSignedIn) return;
+
+        DetailText.Text = "Xray stopped unexpectedly. Automatic reconnect is enabled.";
+        for (var attempt = 1; attempt <= settings.MaxReconnectAttempts; attempt++)
+        {
+            if (_backend.IsRunning) return;
+            DetailText.Text = $"Reconnect attempt {attempt}/{settings.MaxReconnectAttempts}…";
+            await Task.Delay(TimeSpan.FromSeconds(settings.RetryDelaySeconds));
+            try
+            {
+                var savedConfig = _backend.LoadSavedConfig();
+                if (string.IsNullOrWhiteSpace(savedConfig))
+                    throw new InvalidOperationException("No saved VPN profile is available.");
+                await _backend.StartAsync(savedConfig, DnsProfileStore.Load());
+                _connectionStartedAt = DateTime.UtcNow;
+                StatusText.Text = "CONNECTED";
+                StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
+                ConnectButton.IsEnabled = false;
+                DisconnectButton.IsEnabled = true;
+                _heartbeat.Start();
+                await ReportPresenceAsync(true);
+                DetailText.Text = "VPN automatically reconnected.";
+                return;
+            }
+            catch (Exception ex)
+            {
+                DetailText.Text = $"Reconnect attempt failed: {ex.Message}";
+            }
+        }
+        DetailText.Text = "Automatic reconnect stopped after the configured retry limit.";
     }
 
     private async Task RefreshOnlineCountAsync()
@@ -473,6 +518,7 @@ public partial class MainWindow : Window
         try
         {
             _heartbeat.Stop();
+            FinishConnectionHistory("Disconnected by user.");
             _backend.Stop();
             await ReportPresenceAsync(false);
             StatusText.Text = "DISCONNECTED";
