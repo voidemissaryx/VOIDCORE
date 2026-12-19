@@ -50,6 +50,7 @@
                     <Button Content="☁   Setup Wizard" Style="{StaticResource NavButton}" Click="SetupWizard_Click"/>
                     <TextBlock Text="PREFERENCES" Foreground="#776D88" FontSize="10" FontWeight="Bold" Margin="8,24,0,8"/>
                     <Button Content="⚙   Settings" Style="{StaticResource NavButton}" Click="Settings_Click"/>
+                    <Button x:Name="AdminButton" Content="✦   Admin Center" Style="{StaticResource NavButton}" Click="Admin_Click" Visibility="Collapsed"/>
                 </StackPanel>
                 <Border DockPanel.Dock="Bottom" Background="#211A2D" CornerRadius="13" Padding="12" Margin="0,12,0,0">
                     <StackPanel>
