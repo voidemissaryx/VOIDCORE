@@ -74,7 +74,7 @@ public sealed class CloudflareSetupWindow : Window
         _install.IsEnabled = false; _verify.IsEnabled = false; _token.IsEnabled = false; _accounts.IsEnabled = false;
         try
         {
-            var progress = new Progress<string>(s => _status.Text = s);
+            IProgress<string> progress = new Progress<string>(s => _status.Text = s);
             var uuid = Guid.NewGuid().ToString();
             var result = await _service.DeployAsync(account.Id, uuid, progress);
             progress.Report("Registering Cloudflare WARP account…");
