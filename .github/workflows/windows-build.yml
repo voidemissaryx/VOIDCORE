@@ -20,17 +20,9 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build ${{ matrix.arch }} (${{ matrix.rid }})
+  build-x86:
+    name: Build Windows x86 (32-bit)
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x64
-            rid: win-x64
-          - arch: x86
-            rid: win-x86
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,25 +31,54 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - name: Restore
-        run: dotnet restore Windows/VOIDCORE.Windows.csproj -r ${{ matrix.rid }}
-      - name: Publish WPF client
-        run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime ${{ matrix.rid }} --self-contained true --no-restore --output publish/${{ matrix.rid }}
-      - name: Package publish output
+      - name: Restore x86
+        run: dotnet restore Windows/VOIDCORE.Windows.csproj -r win-x86
+      - name: Publish WPF client (x86)
+        run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x86 --self-contained true --no-restore --output publish/win-x86
+      - name: Package x86 publish output
         shell: pwsh
-        run: Compress-Archive -Path "publish/${{ matrix.rid }}/*" -DestinationPath "VOIDCORE-Windows-${{ matrix.arch }}.zip" -Force
-      - name: Upload publish artifact
+        run: Compress-Archive -Path "publish/win-x86/*" -DestinationPath "VOIDCORE-Windows-x86.zip" -Force
+      - name: Upload x86 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VOIDCORE-Windows-${{ matrix.arch }}
-          path: VOIDCORE-Windows-${{ matrix.arch }}.zip
+          name: VOIDCORE-Windows-x86
+          path: VOIDCORE-Windows-x86.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  build-x64:
+    name: Build Windows x64 (64-bit)
+    runs-on: windows-latest
+    needs: build-x86
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore x64
+        run: dotnet restore Windows/VOIDCORE.Windows.csproj -r win-x64
+      - name: Publish WPF client (x64)
+        run: dotnet publish Windows/VOIDCORE.Windows.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore --output publish/win-x64
+      - name: Package x64 publish output
+        shell: pwsh
+        run: Compress-Archive -Path "publish/win-x64/*" -DestinationPath "VOIDCORE-Windows-x64.zip" -Force
+      - name: Upload x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VOIDCORE-Windows-x64
+          path: VOIDCORE-Windows-x64.zip
           if-no-files-found: error
           retention-days: 14
 
   publish-release:
-    name: Replace Windows assets on GitHub Release
+    name: Upload both Windows builds to GitHub Release
     if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
-    needs: build
+    needs:
+      - build-x86
+      - build-x64
     runs-on: ubuntu-latest
     permissions:
       contents: write
