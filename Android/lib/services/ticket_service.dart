@@ -14,7 +14,7 @@ class TicketService {
     if (user == null || user['_offline_session'] == true) {
       throw Exception('Sign in with an active internet connection to use Support Tickets.');
     }
-    final token = await _auth.accessTokenForApi();
+    final accessToken = await _auth.accessTokenForApi();
     if (token == null || token.isEmpty) throw Exception('Your session expired. Sign in again.');
     final response = await http.post(
       Uri.parse('$_base/functions/v1/support-tickets'),
@@ -45,13 +45,13 @@ class TicketService {
   Future<Map<String, dynamic>> upload(String ticketId, String name, String mime, Uint8List bytes) async {
     final init = await request({'action': 'upload-url', 'ticketId': ticketId, 'name': name, 'mime': mime, 'size': bytes.length});
     final path = (init['path'] ?? '').toString();
-    final token = (init['token'] ?? '').toString();
+    final uploadToken = (init['token'] ?? '').toString();
     final bucket = (init['bucket'] ?? 'support-ticket-files').toString();
-    final url = Uri.parse('$_base/storage/v1/object/upload/sign/$bucket/${path.split('/').map(Uri.encodeComponent).join('/')}?token=${Uri.encodeQueryComponent(token)}');
+    final url = Uri.parse('$_base/storage/v1/object/upload/sign/$bucket/${path.split('/').map(Uri.encodeComponent).join('/')}?token=${Uri.encodeQueryComponent(uploadToken)}');
     final token = await _auth.accessTokenForApi();
-    if (token == null || token.isEmpty) throw Exception('Your session expired. Sign in again.');
+    if (accessToken == null || accessToken.isEmpty) throw Exception('Your session expired. Sign in again.');
     final response = await http.put(url, headers: {
-      'apikey': _key, 'Authorization': 'Bearer $token',
+      'apikey': _key, 'Authorization': 'Bearer $accessToken',
       'Content-Type': mime, 'x-upsert': 'false',
     }, body: bytes).timeout(const Duration(minutes: 2));
     if (response.statusCode < 200 || response.statusCode >= 300) {
