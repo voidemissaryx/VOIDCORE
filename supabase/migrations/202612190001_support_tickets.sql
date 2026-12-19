@@ -63,5 +63,5 @@ grant usage, select on sequence public.support_ticket_number_seq to service_role
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('support-ticket-files', 'support-ticket-files', false, 52428800,
-  array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/quicktime','audio/mpeg','audio/mp4','audio/aac','audio/ogg','audio/wav','application/pdf','text/plain','application/zip','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
+  array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/quicktime','audio/mpeg','audio/mp4','audio/aac','audio/ogg','audio/wav','application/pdf','text/plain','application/zip','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/octet-stream'])
 on conflict (id) do update set public = false, file_size_limit = 52428800;
