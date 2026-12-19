@@ -176,7 +176,7 @@
                         <Button x:Name="ConnectButton" Content="Connect" Width="145" Height="42" Click="Connect_Click" Background="#7B42C8" Margin="0,0,10,0" IsEnabled="False"/>
                         <Button x:Name="DisconnectButton" Content="Disconnect" Width="145" Height="42" Click="Disconnect_Click" IsEnabled="False"/>
                     </StackPanel>
-                    <TextBlock x:Name="DetailText" Grid.Row="4" Text="Sign in first. VPN presence is shared with Android." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,14,0,0"/>
+                    <TextBlock x:Name="DetailText" Grid.Row="4" Text="Sign in to start a secure connection." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,14,0,0"/>
                 </Grid>
             </Border>
         </Grid>
