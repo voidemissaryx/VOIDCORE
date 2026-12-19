@@ -385,9 +385,11 @@ public partial class MainWindow : Window
         var savedConfig = _backend.LoadSavedConfig();
         if (string.IsNullOrWhiteSpace(savedConfig))
             throw new InvalidOperationException("No saved VPN profile is available.");
+        FinishConnectionHistory("VPN reconnected by IP Changer.");
         _backend.Stop();
         await Task.Delay(500);
-        await _backend.StartAsync(savedConfig);
+        await _backend.StartAsync(savedConfig, DnsProfileStore.Load());
+        _connectionStartedAt = DateTime.UtcNow;
         StatusText.Text = "CONNECTED";
         StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
         ConnectButton.IsEnabled = false;
