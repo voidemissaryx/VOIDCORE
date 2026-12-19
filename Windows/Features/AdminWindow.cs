@@ -17,6 +17,9 @@ public sealed class AdminWindow : Window
     private static readonly Brush Muted = Brush("#A49AAF");
     private readonly SharedPresenceClient _api;
     private readonly TabControl _tabs = new();
+    private readonly TabItem _servicesTab = new() { Header = "  Services  " };
+    private readonly TabItem _dnsTab = new() { Header = "  DNS  " };
+    private readonly TabItem _accountsTab = new() { Header = "  Accounts  " };
     private readonly TextBlock _status = new();
     private readonly StackPanel _services = new();
     private readonly StackPanel _dns = new();
@@ -67,9 +70,9 @@ public sealed class AdminWindow : Window
                 element.BeginAnimation(OpacityProperty, animation);
             }
         };
-        _tabs.Items.Add(new TabItem { Header = "  Services  ", Content = BuildServicesTab() });
-        _tabs.Items.Add(new TabItem { Header = "  DNS  ", Content = BuildDnsTab() });
-        _tabs.Items.Add(new TabItem { Header = "  Accounts  ", Content = BuildAccountsTab() });
+        _servicesTab.Content = BuildServicesTab();
+        _dnsTab.Content = BuildDnsTab();
+        _accountsTab.Content = BuildAccountsTab();
         Grid.SetRow(_tabs, 1); root.Children.Add(_tabs);
 
         _status.Foreground = Muted;
@@ -190,12 +193,15 @@ public sealed class AdminWindow : Window
                 ((permissions.TryGetProperty("full_access", out var full) && full.ValueKind == JsonValueKind.True) ||
                  (permissions.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.True));
             if (!Can("show_admin_panel")) throw new UnauthorizedAccessException("Your account does not have permission to open the admin panel.");
+            _tabs.Items.Clear();
             var tasks = new List<Task>();
-            if (Can("manage_services")) tasks.Add(LoadServicesAsync());
-            if (Can("manage_dns")) tasks.Add(LoadDnsAsync());
-            if (Can("manage_accounts")) tasks.Add(LoadAccountsAsync());
+            if (Can("manage_services")) { _tabs.Items.Add(_servicesTab); tasks.Add(LoadServicesAsync()); }
+            if (Can("manage_dns")) { _tabs.Items.Add(_dnsTab); tasks.Add(LoadDnsAsync()); }
+            if (Can("manage_accounts")) { _tabs.Items.Add(_accountsTab); tasks.Add(LoadAccountsAsync()); }
             await Task.WhenAll(tasks);
-            SetStatus("Admin data updated · " + DateTime.Now.ToString("HH:mm:ss"));
+            SetStatus(_tabs.Items.Count == 0
+                ? "No admin sections have been assigned to your account."
+                : "Admin data updated · " + DateTime.Now.ToString("HH:mm:ss"));
         }
         catch (Exception ex) { SetStatus(ex.Message, true); }
         finally { _busy = false; }
