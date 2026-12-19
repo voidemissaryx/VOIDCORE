@@ -256,6 +256,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
   String? _userId;
   bool _loading = true;
   bool _sending = false;
+  Map<String, dynamic>? _optimisticMessage;
   bool _recording = false;
   bool _hasLoadedMessages = false;
   Timer? _refreshTimer;
@@ -277,6 +278,11 @@ class _TicketChatPageState extends State<TicketChatPage> {
       final data = await _service.messages('${_ticket!['id']}');
       if (!mounted) return;
       final nextMessages = (data['messages'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      final optimistic = _optimisticMessage;
+      if (_sending && optimistic != null) {
+        nextMessages.removeWhere((m) => m['id'] == optimistic['id']);
+        nextMessages.add(optimistic);
+      }
       final previousIds = _messages.map((m) => m['id']).toSet();
       final hasIncoming = _hasLoadedMessages && nextMessages.any((m) => !previousIds.contains(m['id']) && m['sender_id'] != _userId);
       setState(() {
@@ -331,20 +337,48 @@ class _TicketChatPageState extends State<TicketChatPage> {
 
   Future<void> _send() async {
     if (_sending || (_composer.text.trim().isEmpty && _pending.isEmpty)) return;
-    setState(() => _sending = true);
+    final body = _composer.text.trim();
+    final pendingFiles = List<Map<String, dynamic>>.from(_pending);
+    final optimisticId = 'pending-${DateTime.now().microsecondsSinceEpoch}';
+    setState(() {
+      _sending = true;
+      _optimisticMessage = {
+        'id': optimisticId,
+        'sender_id': _userId,
+        'body': body,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'attachments': <Map<String, dynamic>>[],
+        'local_pending': true,
+      };
+      _messages = [..._messages, _optimisticMessage!];
+      _composer.clear();
+      _pending.clear();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    });
     try {
       final attachments = <Map<String, dynamic>>[];
-      for (final file in _pending) {
+      for (final file in pendingFiles) {
         final bytes = file['bytes'] as Uint8List;
         attachments.add(await _service.upload('${_ticket!['id']}', file['name'].toString(), file['mime'].toString(), bytes));
       }
-      await _service.reply('${_ticket!['id']}', _composer.text.trim(), attachments);
-      _composer.clear();
-      setState(() => _pending.clear());
+      await _service.reply('${_ticket!['id']}', body, attachments);
+      if (mounted) setState(() => _optimisticMessage = null);
       await _load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
-    } finally { if (mounted) setState(() => _sending = false); }
+      if (mounted) {
+        setState(() {
+          _messages.removeWhere((m) => m['id'] == optimisticId);
+          _optimisticMessage = null;
+          _composer.text = body;
+          _pending = pendingFiles;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   Future<void> _attachmentAction(Map<String, dynamic> message, int index, Map<String, dynamic> file) async {
@@ -537,7 +571,17 @@ class _TicketChatPageState extends State<TicketChatPage> {
                         },
                       ),
                       const SizedBox(height: 4),
-                      Text('${_time(message['created_at'])}${message['edited_at'] != null ? '  •  edited' : ''}${own ? (message['read_by_other'] == true ? '  ✓✓' : '  ✓') : ''}', style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : incomingTextColor.withValues(alpha: .65))),
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text('${_time(message['created_at'])}${message['edited_at'] != null ? '  •  edited' : ''}', style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : incomingTextColor.withValues(alpha: .65))),
+                        if (own) ...[
+                          const SizedBox(width: 5),
+                          Icon(message['local_pending'] == true
+                              ? Symbols.schedule_rounded
+                              : (message['read_by_other'] == true ? Symbols.done_all_rounded : Symbols.done_rounded),
+                            size: 13,
+                            color: scheme.onPrimary.withValues(alpha: .78)),
+                        ],
+                      ]),
                     ]),
                   ),
                 ),
@@ -559,7 +603,16 @@ class _TicketChatPageState extends State<TicketChatPage> {
             IconButton.filledTonal(onPressed: _sending ? null : _toggleRecording, style: IconButton.styleFrom(backgroundColor: _recording ? Colors.red.withValues(alpha: .16) : null, foregroundColor: _recording ? Colors.red : null), icon: Icon(_recording ? Symbols.stop_rounded : Symbols.mic_rounded)),
             Expanded(child: TextField(controller: _composer, minLines: 1, maxLines: 5, decoration: InputDecoration(hintText: _recording ? 'Recording voice message...' : 'Write a message...', filled: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12)))),
             const SizedBox(width: 8),
-            IconButton.filled(onPressed: _sending ? null : _send, icon: _sending ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Symbols.send_rounded)),
+            IconButton.filled(
+              onPressed: _sending ? null : _send,
+              style: IconButton.styleFrom(
+                backgroundColor: scheme.primary,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: scheme.primary,
+                disabledForegroundColor: Colors.white,
+              ),
+              icon: const Icon(Symbols.send_rounded, color: Colors.white),
+            ),
           ]),
         )),
         if (ticket['status'] == 'closed') Padding(padding: const EdgeInsets.all(16), child: Text('This ticket is closed.', style: TextStyle(color: scheme.onSurfaceVariant))),
