@@ -76,7 +76,14 @@ public sealed class CloudflareSetupWindow : Window
             var progress = new Progress<string>(s => _status.Text = s);
             var uuid = Guid.NewGuid().ToString();
             var result = await _service.DeployAsync(account.Id, uuid, progress);
-            _status.Text = $"Cloudflare deployment complete.\nWorker: {result.WorkerHost}\nPages: {result.PagesHost}\n\nNext: configure WARP and MASQUE runtime support.";
+            progress.Report("Registering Cloudflare WARP account…");
+            var warp = await _registrar.RegisterWarpAsync();
+            progress.Report("Registering Cloudflare MASQUE account…");
+            var masque = await _registrar.RegisterMasqueAsync();
+            CloudflareSetupVault.Save(new WindowsCloudflareProfile(
+                _token.Password, account.Id, account.Name, _identity?.Email ?? "",
+                uuid, result.WorkerHost, result.PagesHost, warp, masque));
+            _status.Text = $"Setup completed.\\nWorker: {result.WorkerHost}\\nPages: {result.PagesHost}\\nWARP: registered\\nMASQUE: registered\\n\\nCredentials are encrypted for this Windows user.";
             _install.Content = "Close";
             _install.IsEnabled = true;
             _install.Click -= Install_Click;
