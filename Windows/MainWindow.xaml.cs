@@ -13,6 +13,9 @@ public partial class MainWindow : Window
     private readonly SharedPresenceClient _shared;
     private readonly System.Windows.Threading.DispatcherTimer _heartbeat = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly System.Windows.Threading.DispatcherTimer _countRefresh = new() { Interval = TimeSpan.FromSeconds(5) };
+    private readonly System.Windows.Threading.DispatcherTimer _telemetryTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly ConnectionTelemetryService _telemetry = new();
+    private bool _telemetrySampling;
     private bool _creatingAccount;
     private bool _signInCodeSent;
     private DateTime? _connectionStartedAt;
@@ -33,12 +36,17 @@ public partial class MainWindow : Window
                 DisconnectButton.IsEnabled = true;
                 ConnectButton.IsEnabled = false;
                 _heartbeat.Start();
+                _telemetryTimer.Start();
+                await RefreshTelemetryAsync();
                 await ReportPresenceAsync(true);
                 await RefreshOnlineCountAsync();
             }
             if (status == "اتصال متوقف شد.")
             {
                 _heartbeat.Stop();
+                _telemetryTimer.Stop();
+                _telemetry.Reset();
+                ResetTelemetryUi();
                 StatusText.Text = "DISCONNECTED";
                 StatusText.Foreground = System.Windows.Media.Brushes.Orange;
                 DisconnectButton.IsEnabled = false;
@@ -49,6 +57,7 @@ public partial class MainWindow : Window
         });
         _backend.UnexpectedExit += (_, exitCode) => Dispatcher.Invoke(async () => await HandleUnexpectedExitAsync(exitCode));
         _heartbeat.Tick += async (_, _) => await ReportPresenceAsync(true);
+        _telemetryTimer.Tick += async (_, _) => await RefreshTelemetryAsync();
         _countRefresh.Tick += async (_, _) => await RefreshOnlineCountAsync();
         if (_shared.IsSignedIn)
         {
@@ -60,6 +69,7 @@ public partial class MainWindow : Window
         {
             _heartbeat.Stop();
             _countRefresh.Stop();
+            _telemetryTimer.Stop();
             FinishConnectionHistory("Application closed.");
             try { await _shared.SetPresenceAsync(false); } catch { }
             _backend.Dispose();
@@ -329,6 +339,66 @@ public partial class MainWindow : Window
         AccountStatusText.Text = "Signed out.";
     }
 
+    private async Task RefreshTelemetryAsync()
+    {
+        if (_telemetrySampling || !_backend.IsRunning) return;
+        _telemetrySampling = true;
+        try
+        {
+            var proxyOnly = WindowsAppSettingsStore.Load().ProxyOnly;
+            var snapshot = await _telemetry.SampleAsync(proxyOnly);
+            if (proxyOnly)
+            {
+                PingValueText.Text = "N/A";
+                LossValueText.Text = "N/A";
+                JitterValueText.Text = "N/A";
+            }
+            else
+            {
+                PingValueText.Text = snapshot.PingMilliseconds is long ping ? $"{ping} ms" : "—";
+                LossValueText.Text = $"{snapshot.PacketLossPercent:0.0}%";
+                JitterValueText.Text = snapshot.JitterMilliseconds is double jitter ? $"{jitter:0.0} ms" : "—";
+            }
+            DownloadValueText.Text = snapshot.AdapterAvailable ? FormatRate(snapshot.DownloadBytesPerSecond) : "—";
+            UploadValueText.Text = snapshot.AdapterAvailable ? FormatRate(snapshot.UploadBytesPerSecond) : "—";
+            QualityValueText.Text = snapshot.Quality;
+            QualityValueText.Foreground = snapshot.Quality switch
+            {
+                "Stable" => System.Windows.Media.Brushes.LightGreen,
+                "Moderate" => System.Windows.Media.Brushes.Gold,
+                "Unstable" or "No ICMP reply" => System.Windows.Media.Brushes.Orange,
+                _ => System.Windows.Media.Brushes.LightGray
+            };
+        }
+        catch
+        {
+            QualityValueText.Text = "Unavailable";
+            QualityValueText.Foreground = System.Windows.Media.Brushes.LightGray;
+        }
+        finally
+        {
+            _telemetrySampling = false;
+        }
+    }
+
+    private static string FormatRate(double bytesPerSecond)
+    {
+        if (bytesPerSecond >= 1024 * 1024) return $"{bytesPerSecond / (1024 * 1024):0.0} MB/s";
+        if (bytesPerSecond >= 1024) return $"{bytesPerSecond / 1024:0.0} KB/s";
+        return $"{bytesPerSecond:0} B/s";
+    }
+
+    private void ResetTelemetryUi()
+    {
+        PingValueText.Text = "—";
+        LossValueText.Text = "—";
+        JitterValueText.Text = "—";
+        DownloadValueText.Text = "—";
+        UploadValueText.Text = "—";
+        QualityValueText.Text = "—";
+        QualityValueText.Foreground = System.Windows.Media.Brushes.LightGray;
+    }
+
     private void FinishConnectionHistory(string? reason)
     {
         if (_connectionStartedAt is not DateTime startedAt) return;
@@ -344,6 +414,9 @@ public partial class MainWindow : Window
     {
         FinishConnectionHistory($"Unexpected Xray exit (code {exitCode}).");
         _heartbeat.Stop();
+        _telemetryTimer.Stop();
+        _telemetry.Reset();
+        ResetTelemetryUi();
         StatusText.Text = "DISCONNECTED";
         StatusText.Foreground = System.Windows.Media.Brushes.Orange;
         DisconnectButton.IsEnabled = false;
