@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media.Imaging;
 using VOIDCORE.Windows.Auth;
 using VOIDCORE.Windows.Features;
 using VOIDCORE.Windows.VpnBackend;
@@ -20,6 +21,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LoadApplicationLogo();
         _shared = new SharedPresenceClient();
         ConfigEditor.Text = _backend.LoadSavedConfig();
         _backend.StatusChanged += (_, status) => Dispatcher.Invoke(async () =>
@@ -62,6 +64,24 @@ public partial class MainWindow : Window
             _backend.Dispose();
             _shared.Dispose();
         };
+    }
+
+    private void LoadApplicationLogo()
+    {
+        const string resourceName = "VOIDCORE.Windows.Assets.voidcore-logo.png.base64";
+        using var resource = typeof(MainWindow).Assembly.GetManifestResourceStream(resourceName);
+        if (resource is null) return;
+        using var reader = new StreamReader(resource);
+        var imageBytes = Convert.FromBase64String(reader.ReadToEnd().Trim());
+        using var imageStream = new MemoryStream(imageBytes);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = imageStream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        AppLogoImage.Source = bitmap;
+        Icon = bitmap;
     }
 
     private void SetAuthenticatedUi()
