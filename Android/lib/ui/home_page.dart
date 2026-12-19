@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -23,6 +25,7 @@ import 'admin_dashboard_page.dart';
 import 'tickets_page.dart';
 import 'connected_users_card.dart';
 import '../services/voidcore_auth.dart';
+import '../services/ticket_service.dart';
 
 enum _AppSection { voidCore, v2rayNg, dnsChanger }
 enum _DrawerTool { ticket, ipChanger }
@@ -39,11 +42,42 @@ class _HomePageState extends State<HomePage> {
   _AppSection _section = _AppSection.voidCore;
   _DrawerTool? _selectedDrawerTool;
   late Future<bool> _adminStatus;
+  final _ticketService = TicketService();
+  Timer? _ticketUnreadTimer;
+  int _unreadTicketMessages = 0;
+  bool _loadingUnreadCount = false;
 
   @override
   void initState() {
     super.initState();
     _adminStatus = VoidcoreAuthService().isAdmin();
+    _refreshUnreadTicketCount();
+    _ticketUnreadTimer = Timer.periodic(const Duration(seconds: 8), (_) => _refreshUnreadTicketCount());
+  }
+
+  @override
+  void dispose() {
+    _ticketUnreadTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshUnreadTicketCount() async {
+    if (_loadingUnreadCount) return;
+    _loadingUnreadCount = true;
+    try {
+      final tickets = await _ticketService.list();
+      final count = tickets.fold<int>(
+        0,
+        (total, ticket) => total + ((ticket['unread_count'] as num?)?.toInt() ?? 0),
+      );
+      if (mounted && count != _unreadTicketMessages) {
+        setState(() => _unreadTicketMessages = count);
+      }
+    } catch (_) {
+      // Keep the last known count if the support service is temporarily unavailable.
+    } finally {
+      _loadingUnreadCount = false;
+    }
   }
 
   void _refreshAdminStatus() {
@@ -108,14 +142,45 @@ class _HomePageState extends State<HomePage> {
                 selectedTileColor: scheme.primary.withValues(alpha: .16),
                 selectedColor: scheme.primary,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                leading: Icon(Symbols.confirmation_number_rounded,
-                    color: _selectedDrawerTool == _DrawerTool.ticket ? scheme.primary : scheme.onSurfaceVariant),
+                leading: SizedBox(
+                  width: 44,
+                  height: 40,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned(
+                        left: 0,
+                        bottom: 2,
+                        child: Icon(
+                          Symbols.confirmation_number_rounded,
+                          color: _selectedDrawerTool == _DrawerTool.ticket ? scheme.primary : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (_unreadTicketMessages > 0)
+                        Positioned(
+                          top: -3,
+                          right: -2,
+                          child: Container(
+                            constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                            decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                            alignment: Alignment.center,
+                            child: Text(
+                              _unreadTicketMessages > 99 ? '99+' : '$_unreadTicketMessages',
+                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
                 title: Text('Ticket', style: TextStyle(color: _selectedDrawerTool == _DrawerTool.ticket ? scheme.primary : scheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
                 subtitle: Text('Contact VOIDCORE support', style: TextStyle(color: _selectedDrawerTool == _DrawerTool.ticket ? scheme.primary.withValues(alpha: .78) : scheme.onSurfaceVariant)),
-                onTap: () {
+                onTap: () async {
                   setState(() => _selectedDrawerTool = _DrawerTool.ticket);
                   Navigator.pop(context);
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TicketInboxPage()));
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TicketInboxPage()));
+                  if (mounted) _refreshUnreadTicketCount();
                 },
               ),
               ListTile(

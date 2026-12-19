@@ -64,7 +64,31 @@ Deno.serve(async (req: Request) => {
       const ids = [...new Set((data ?? []).flatMap((t) => [t.user_id, t.assigned_to].filter(Boolean)))];
       const names: Record<string, string> = {};
       for (const id of ids) names[id] = await usernameFor(id);
-      return reply({ tickets: (data ?? []).map((t) => ({ ...t, username: names[t.user_id], assignee: t.assigned_to ? names[t.assigned_to] : null })) });
+
+      const unreadByTicket: Record<string, number> = {};
+      const ticketIds = (data ?? []).map((t) => t.id);
+      if (!isStaff && ticketIds.length) {
+        const [{ data: readRows, error: readsError }, { data: incomingMessages, error: messagesError }] = await Promise.all([
+          supabase.from("support_ticket_reads").select("ticket_id,last_read_at").eq("user_id", user.id).in("ticket_id", ticketIds),
+          supabase.from("support_ticket_messages").select("ticket_id,sender_id,created_at").in("ticket_id", ticketIds).neq("sender_id", user.id).is("deleted_at", null),
+        ]);
+        if (readsError) throw readsError;
+        if (messagesError) throw messagesError;
+        const lastReadByTicket: Record<string, number> = {};
+        for (const row of readRows ?? []) lastReadByTicket[row.ticket_id] = Date.parse(row.last_read_at);
+        for (const message of incomingMessages ?? []) {
+          const lastReadAt = lastReadByTicket[message.ticket_id] ?? 0;
+          if (Date.parse(message.created_at) > lastReadAt) {
+            unreadByTicket[message.ticket_id] = (unreadByTicket[message.ticket_id] ?? 0) + 1;
+          }
+        }
+      }
+      return reply({ tickets: (data ?? []).map((t) => ({
+        ...t,
+        username: names[t.user_id],
+        assignee: t.assigned_to ? names[t.assigned_to] : null,
+        unread_count: unreadByTicket[t.id] ?? 0,
+      })) });
     }
 
     if (action === "create") {
