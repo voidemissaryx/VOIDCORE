@@ -60,29 +60,55 @@ public sealed class XrayBackend : IDisposable
         if (config["outbounds"] is not JsonArray outbounds || outbounds.Count == 0)
             throw new InvalidOperationException("کانفیگ باید حداقل یک outbound داشته باشد.");
 
+        var appSettings = Features.WindowsAppSettingsStore.Load();
         var inbounds = config["inbounds"] as JsonArray ?? new JsonArray();
         for (var i = inbounds.Count - 1; i >= 0; i--)
         {
-            if (string.Equals(inbounds[i]?["protocol"]?.GetValue<string>(), "tun", StringComparison.OrdinalIgnoreCase))
+            var tag = inbounds[i]?["tag"]?.GetValue<string>();
+            var protocol = inbounds[i]?["protocol"]?.GetValue<string>();
+            if (string.Equals(protocol, "tun", StringComparison.OrdinalIgnoreCase) ||
+                tag is "voidcore-tun" or "voidcore-socks" or "voidcore-http")
                 inbounds.RemoveAt(i);
         }
 
-        inbounds.Insert(0, new JsonObject
+        if (appSettings.ProxyOnly)
         {
-            ["tag"] = "voidcore-tun",
-            ["protocol"] = "tun",
-            ["settings"] = new JsonObject
+            inbounds.Add(new JsonObject
             {
-                ["name"] = "VOIDCORE",
-                ["desc"] = "VOIDCORE",
-                ["mtu"] = 1500,
-                ["gateway"] = new JsonArray("172.19.0.1/30"),
-                ["dns"] = new JsonArray("1.1.1.1", "1.0.0.1"),
-                ["autoSystemRoutingTable"] = new JsonArray("0.0.0.0/0"),
-                ["autoOutboundsInterface"] = "auto",
-                ["autoSystemWfpBlockLeak"] = new JsonArray("dns", "misconfigtun")
-            }
-        });
+                ["tag"] = "voidcore-socks",
+                ["listen"] = "127.0.0.1",
+                ["port"] = 10808,
+                ["protocol"] = "socks",
+                ["settings"] = new JsonObject { ["auth"] = "noauth", ["udp"] = true }
+            });
+            inbounds.Add(new JsonObject
+            {
+                ["tag"] = "voidcore-http",
+                ["listen"] = "127.0.0.1",
+                ["port"] = 10809,
+                ["protocol"] = "http",
+                ["settings"] = new JsonObject()
+            });
+        }
+        else
+        {
+            inbounds.Insert(0, new JsonObject
+            {
+                ["tag"] = "voidcore-tun",
+                ["protocol"] = "tun",
+                ["settings"] = new JsonObject
+                {
+                    ["name"] = "VOIDCORE",
+                    ["desc"] = "VOIDCORE",
+                    ["mtu"] = appSettings.TunMtu,
+                    ["gateway"] = new JsonArray("172.19.0.1/30"),
+                    ["dns"] = new JsonArray("1.1.1.1", "1.0.0.1"),
+                    ["autoSystemRoutingTable"] = new JsonArray("0.0.0.0/0"),
+                    ["autoOutboundsInterface"] = "auto",
+                    ["autoSystemWfpBlockLeak"] = new JsonArray("dns", "misconfigtun")
+                }
+            });
+        }
         config["inbounds"] = inbounds;
 
         // User routing profile is merged into the runtime config without changing the saved source profile.
