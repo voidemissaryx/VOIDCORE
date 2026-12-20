@@ -337,12 +337,27 @@ class _TicketChatPageState extends State<TicketChatPage> {
   }
 
   Future<void> _pickFiles() async {
-    final files = await FilePicker.pickFiles(type: FileType.any);
-    if (files.isEmpty) return;
-    for (final file in files) {
-      final bytes = await file.readAsBytes();
-      final mime = _mimeFor(file.name);
-      setState(() => _pending.add({'name': file.name, 'mime': mime, 'size': bytes.length, 'bytes': bytes}));
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.any,
+      allowMultiple: true,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+
+    final selectedFiles = <Map<String, dynamic>>[];
+    for (final file in result.files) {
+      final bytes = file.bytes;
+      if (bytes == null) continue;
+      selectedFiles.add({
+        'name': file.name,
+        'mime': _mimeFor(file.name),
+        'size': bytes.length,
+        'bytes': bytes,
+      });
+    }
+
+    if (selectedFiles.isNotEmpty && mounted) {
+      setState(() => _pending.addAll(selectedFiles));
     }
   }
 
