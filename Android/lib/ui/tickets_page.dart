@@ -247,6 +247,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
   final _service = TicketService();
   final _auth = VoidcoreAuthService();
   final _composer = TextEditingController();
+  final _composerFocus = FocusNode();
   final _scroll = ScrollController();
   final _recorder = AudioRecorder();
   final _player = AudioPlayer();
@@ -284,6 +285,19 @@ class _TicketChatPageState extends State<TicketChatPage> {
   }
   void _composerChanged() { if (mounted) setState(() {}); }
 
+  void _toggleEmojiKeyboard() {
+    if (_emojiOpen) {
+      setState(() => _emojiOpen = false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _composerFocus.requestFocus();
+      });
+    } else {
+      _composerFocus.unfocus();
+      FocusScope.of(context).unfocus();
+      setState(() => _emojiOpen = true);
+    }
+  }
+
   void _insertEmoji(String emoji) {
     final value = _composer.value;
     final text = value.text;
@@ -294,7 +308,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
   }
 
   @override
-  void dispose() { _refreshTimer?.cancel(); _composer.removeListener(_composerChanged); _composer.dispose(); _scroll.dispose(); _recorder.dispose(); _player.dispose(); super.dispose(); }
+  void dispose() { _refreshTimer?.cancel(); _composer.removeListener(_composerChanged); _composer.dispose(); _composerFocus.dispose(); _scroll.dispose(); _recorder.dispose(); _player.dispose(); super.dispose(); }
 
   Future<void> _load({bool silent = false}) async {
     try {
@@ -738,12 +752,29 @@ class _TicketChatPageState extends State<TicketChatPage> {
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 IconButton(
-                  tooltip: 'Emoji',
-                  onPressed: () { FocusScope.of(context).unfocus(); setState(() => _emojiOpen = !_emojiOpen); },
-                  icon: Icon(_emojiOpen ? Symbols.keyboard_rounded : Symbols.emoji_emotions_rounded, color: scheme.onSurfaceVariant),
+                  tooltip: _emojiOpen ? 'Show keyboard' : 'Show emoji',
+                  onPressed: _toggleEmojiKeyboard,
+                  icon: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    reverseDuration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutBack,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => RotationTransition(
+                      turns: Tween<double>(begin: .22, end: 0).animate(animation),
+                      child: ScaleTransition(
+                        scale: Tween<double>(begin: .65, end: 1).animate(animation),
+                        child: FadeTransition(opacity: animation, child: child),
+                      ),
+                    ),
+                    child: Icon(
+                      _emojiOpen ? Symbols.keyboard_rounded : Symbols.emoji_emotions_rounded,
+                      key: ValueKey(_emojiOpen ? 'keyboard-toggle-icon' : 'emoji-toggle-icon'),
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
                 Expanded(child: TextField(
-                  controller: _composer, minLines: 1, maxLines: 5,
+                  controller: _composer, focusNode: _composerFocus, minLines: 1, maxLines: 5,
                   onTap: () { if (_emojiOpen) setState(() => _emojiOpen = false); },
                   decoration: InputDecoration(
                     hintText: _recording ? 'Recording voice message...' : 'Write a message...',
