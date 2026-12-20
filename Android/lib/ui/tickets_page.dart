@@ -247,6 +247,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
   final _service = TicketService();
   final _auth = VoidcoreAuthService();
   final _composer = TextEditingController();
+  final _composerFocus = FocusNode();
   final _scroll = ScrollController();
   final _recorder = AudioRecorder();
   final _player = AudioPlayer();
@@ -259,6 +260,17 @@ class _TicketChatPageState extends State<TicketChatPage> {
   bool _sending = false;
   Map<String, dynamic>? _optimisticMessage;
   bool _recording = false;
+  bool _emojiOpen = false;
+  static const _emojiGroups = <String, List<String>>{
+    'Smileys': ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','🙃','😉','😍','🥰','😘','😎','🤔','😭','😢','😡','🥳','🤯','💀'],
+    'Gestures': ['👋','🤚','✋','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👍','👎','👏','🙌','🙏','💪','🫶'],
+    'Animals': ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐸','🐵','🐧','🐦','🦄','🐝','🦋'],
+    'Food': ['🍎','🍉','🍇','🍓','🍒','🍑','🥭','🍍','🥑','🍕','🍔','🍟','🌮','🍿','🍩','🍪','🍰','☕'],
+    'Activities': ['⚽','🏀','🏈','🎮','🎯','🎸','🎧','🏆','🎲','🚀','🔥','⚡','✨','🎉','🎊'],
+    'Travel': ['🚗','🚕','🚌','🚓','✈️','🚀','🚲','🏠','🌍','🌙','☀️','⭐'],
+    'Objects': ['💻','📱','⌨️','🖥️','💡','📷','🔒','🔑','💎','📌','📎','✉️'],
+    'Symbols': ['❤️','🧡','💛','💚','💙','💜','🖤','🤍','💯','✅','❌','⚠️','❓','❗'],
+  };
   bool _hasLoadedMessages = false;
   Timer? _refreshTimer;
   String? _error;
@@ -266,12 +278,37 @@ class _TicketChatPageState extends State<TicketChatPage> {
   @override
   void initState() {
     super.initState();
+    _composer.addListener(_composerChanged);
     _ticket = Map<String, dynamic>.from(widget.ticket);
     _load();
     _refreshTimer = Timer.periodic(const Duration(seconds: 2), (_) => _load(silent: true));
   }
+  void _composerChanged() { if (mounted) setState(() {}); }
+
+  void _toggleEmojiKeyboard() {
+    if (_emojiOpen) {
+      setState(() => _emojiOpen = false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _composerFocus.requestFocus();
+      });
+    } else {
+      _composerFocus.unfocus();
+      FocusScope.of(context).unfocus();
+      setState(() => _emojiOpen = true);
+    }
+  }
+
+  void _insertEmoji(String emoji) {
+    final value = _composer.value;
+    final text = value.text;
+    final start = value.selection.start < 0 ? text.length : value.selection.start;
+    final end = value.selection.end < 0 ? text.length : value.selection.end;
+    final next = text.replaceRange(start, end, emoji);
+    _composer.value = TextEditingValue(text: next, selection: TextSelection.collapsed(offset: start + emoji.length));
+  }
+
   @override
-  void dispose() { _refreshTimer?.cancel(); _composer.dispose(); _scroll.dispose(); _recorder.dispose(); _player.dispose(); super.dispose(); }
+  void dispose() { _refreshTimer?.cancel(); _composer.removeListener(_composerChanged); _composer.dispose(); _composerFocus.dispose(); _scroll.dispose(); _recorder.dispose(); _player.dispose(); super.dispose(); }
 
   Future<void> _load({bool silent = false}) async {
     try {
@@ -671,24 +708,106 @@ class _TicketChatPageState extends State<TicketChatPage> {
             child: InputChip(label: SizedBox(width: 110, child: Text(_pending[i]['name'].toString(), overflow: TextOverflow.ellipsis)), onDeleted: () => setState(() => _pending.removeAt(i))),
           )],
         )),
-        if (ticket['status'] != 'closed') SafeArea(top: false, child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            IconButton.filledTonal(onPressed: _sending ? null : _pickFiles, icon: const Icon(Symbols.attach_file_rounded)),
-            IconButton.filledTonal(onPressed: _sending ? null : _toggleRecording, style: IconButton.styleFrom(backgroundColor: _recording ? Colors.red.withValues(alpha: .16) : null, foregroundColor: _recording ? Colors.red : null), icon: Icon(_recording ? Symbols.stop_rounded : Symbols.mic_rounded)),
-            Expanded(child: TextField(controller: _composer, minLines: 1, maxLines: 5, decoration: InputDecoration(hintText: _recording ? 'Recording voice message...' : 'Write a message...', filled: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12)))),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              onPressed: _sending ? null : _send,
-              style: IconButton.styleFrom(
-                backgroundColor: scheme.primary,
-                foregroundColor: scheme.onPrimary,
-                disabledBackgroundColor: scheme.primary,
-                disabledForegroundColor: scheme.onPrimary,
-              ),
-              icon: const Icon(Symbols.send_rounded),
+        if (ticket['status'] != 'closed') SafeArea(top: false, child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: _emojiOpen ? Container(
+                height: 252, width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                color: scheme.surfaceContainer,
+                child: DefaultTabController(
+                  length: _emojiGroups.length,
+                  child: Column(children: [
+                    Row(children: [
+                      const Expanded(child: Text('Emoji', style: TextStyle(fontWeight: FontWeight.w800))),
+                      Text('VOIDCORE', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    ]),
+                    const SizedBox(height: 8),
+                    Expanded(child: Column(children: [
+                      TabBar(
+                        isScrollable: true, tabAlignment: TabAlignment.start,
+                        labelColor: scheme.primary, unselectedLabelColor: scheme.onSurfaceVariant,
+                        indicatorColor: scheme.primary, dividerColor: Colors.transparent,
+                        tabs: _emojiGroups.keys.map((name) => Tab(text: name)).toList(),
+                      ),
+                      Expanded(child: TabBarView(children: _emojiGroups.values.map((items) => GridView.builder(
+                        padding: const EdgeInsets.only(top: 8),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 8, mainAxisSpacing: 2, crossAxisSpacing: 2),
+                        itemCount: items.length,
+                        itemBuilder: (context, index) => InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => _insertEmoji(items[index]),
+                          child: Center(child: Text(items[index], style: const TextStyle(fontSize: 25))),
+                        ),
+                      )).toList()),
+                    ])),
+                  ]),
+                ),
+              ) : const SizedBox.shrink(),
             ),
-          ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                IconButton(
+                  tooltip: _emojiOpen ? 'Show keyboard' : 'Show emoji',
+                  onPressed: _toggleEmojiKeyboard,
+                  icon: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    reverseDuration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutBack,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => RotationTransition(
+                      turns: Tween<double>(begin: .22, end: 0).animate(animation),
+                      child: ScaleTransition(
+                        scale: Tween<double>(begin: .65, end: 1).animate(animation),
+                        child: FadeTransition(opacity: animation, child: child),
+                      ),
+                    ),
+                    child: Icon(
+                      _emojiOpen ? Symbols.keyboard_rounded : Symbols.emoji_emotions_rounded,
+                      key: ValueKey(_emojiOpen ? 'keyboard-toggle-icon' : 'emoji-toggle-icon'),
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Expanded(child: TextField(
+                  controller: _composer, focusNode: _composerFocus, minLines: 1, maxLines: 5,
+                  onTap: () { if (_emojiOpen) setState(() => _emojiOpen = false); },
+                  decoration: InputDecoration(
+                    hintText: _recording ? 'Recording voice message...' : 'Write a message...',
+                    filled: true,
+                    suffixIcon: IconButton(
+                      tooltip: 'Attach files',
+                      onPressed: _sending ? null : _pickFiles,
+                      icon: const Icon(Symbols.attach_file_rounded),
+                    ),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  ),
+                )),
+                const SizedBox(width: 8),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 230),
+                  reverseDuration: const Duration(milliseconds: 180),
+                  transitionBuilder: (child, animation) => RotationTransition(
+                    turns: Tween<double>(begin: .18, end: 0).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutBack)),
+                    child: ScaleTransition(scale: animation, child: FadeTransition(opacity: animation, child: child)),
+                  ),
+                  child: _recording
+                    ? IconButton.filled(key: const ValueKey('stop-recording'), onPressed: _sending ? null : _toggleRecording,
+                        style: IconButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white), icon: const Icon(Symbols.stop_rounded))
+                    : (_composer.text.trim().isNotEmpty || _pending.isNotEmpty)
+                      ? IconButton.filled(key: const ValueKey('send-message'), onPressed: _sending ? null : _send,
+                          style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: const Icon(Symbols.send_rounded))
+                      : IconButton.filled(key: const ValueKey('voice-message'), onPressed: _sending ? null : _toggleRecording,
+                          style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: const Icon(Symbols.mic_rounded)),
+                ),
+              ]),
+            ),
+          ],
         )),
         if (ticket['status'] == 'closed') Padding(padding: const EdgeInsets.all(16), child: Text('This ticket is closed.', style: TextStyle(color: scheme.onSurfaceVariant))),
       ]),
