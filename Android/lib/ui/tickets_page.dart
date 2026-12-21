@@ -338,27 +338,30 @@ class _TicketChatPageState extends State<TicketChatPage> {
   }
 
   Future<void> _pickFiles() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.any,
-      allowMultiple: true,
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
+    try {
+      final files = await FilePicker.pickFiles(type: FileType.any);
+      if (files.isEmpty) return;
 
-    final selectedFiles = <Map<String, dynamic>>[];
-    for (final file in result.files) {
-      final bytes = file.bytes;
-      if (bytes == null) continue;
-      selectedFiles.add({
-        'name': file.name,
-        'mime': _mimeFor(file.name),
-        'size': bytes.length,
-        'bytes': bytes,
-      });
-    }
+      final selectedFiles = <Map<String, dynamic>>[];
+      for (final file in files) {
+        final bytes = await file.readAsBytes();
+        selectedFiles.add({
+          'name': file.name,
+          'mime': _mimeFor(file.name),
+          'size': bytes.length,
+          'bytes': bytes,
+        });
+      }
 
-    if (selectedFiles.isNotEmpty && mounted) {
-      setState(() => _pending.addAll(selectedFiles));
+      if (selectedFiles.isNotEmpty && mounted) {
+        setState(() => _pending.addAll(selectedFiles));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not select files: $e')),
+        );
+      }
     }
   }
 
@@ -912,16 +915,28 @@ class _TicketChatPageState extends State<TicketChatPage> {
                         indicatorColor: scheme.primary, dividerColor: Colors.transparent,
                         tabs: _emojiGroups.keys.map((name) => Tab(text: name)).toList(),
                       ),
-                      Expanded(child: TabBarView(children: _emojiGroups.values.map((items) => GridView.builder(
-                        padding: const EdgeInsets.only(top: 8),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 8, mainAxisSpacing: 2, crossAxisSpacing: 2),
-                        itemCount: items.length,
-                        itemBuilder: (context, index) => InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: () => _insertEmoji(items[index]),
-                          child: Center(child: Text(items[index], style: const TextStyle(fontSize: 25))),
+                      Expanded(
+                        child: TabBarView(
+                          children: _emojiGroups.values.map((items) {
+                            return GridView.builder(
+                              padding: const EdgeInsets.only(top: 8),
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 8,
+                                mainAxisSpacing: 2,
+                                crossAxisSpacing: 2,
+                              ),
+                              itemCount: items.length,
+                              itemBuilder: (context, index) => InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () => _insertEmoji(items[index]),
+                                child: Center(
+                                  child: Text(items[index], style: const TextStyle(fontSize: 25)),
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
-                      )).toList()),
+                      ),
                     ])),
                   ]),
                 ),
