@@ -85,13 +85,75 @@ ThemeData _buildTheme(ColorScheme scheme) {
   return ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
+    // Consistent motion when navigating between every screen.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: ZoomPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: ZoomPageTransitionsBuilder(),
+      },
+    ),
     fontFamily: 'Baloo',
     listTileTheme: const ListTileThemeData(
       contentPadding: EdgeInsets.symmetric(horizontal: 20),
     ),
     // Superellipse corners for every card and dialog.
     cardTheme: CardThemeData(color: scheme.surface.withOpacity(.72), shape: roundedShape(kCardRadius, side: BorderSide(color: scheme.outlineVariant.withOpacity(.30))), elevation: 0, margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5)),
-    dialogTheme: DialogThemeData(shape: roundedShape(kDialogRadius)),
+    dialogTheme: DialogThemeData(
+      shape: roundedShape(kDialogRadius, side: BorderSide(color: scheme.outlineVariant.withOpacity(.30))),
+      backgroundColor: scheme.surface.withOpacity(.96),
+      elevation: 18,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: scheme.surface.withOpacity(.94),
+      modalBackgroundColor: scheme.surface.withOpacity(.96),
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      shape: roundedShape(28, side: BorderSide(color: scheme.outlineVariant.withOpacity(.28))),
+      clipBehavior: Clip.antiAlias,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      height: 72,
+      elevation: 0,
+      backgroundColor: scheme.surface.withOpacity(.82),
+      indicatorColor: scheme.primary.withOpacity(.16),
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+        color: states.contains(WidgetState.selected) ? scheme.primary : scheme.onSurfaceVariant,
+      )),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: scheme.surfaceContainerHighest.withOpacity(.48),
+      selectedColor: scheme.primary.withOpacity(.16),
+      side: BorderSide(color: scheme.outlineVariant.withOpacity(.28)),
+      shape: roundedShape(16),
+      showCheckmark: false,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      labelStyle: TextStyle(color: scheme.onSurface),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) =>
+        states.contains(WidgetState.selected) ? scheme.onPrimary : scheme.outline),
+      trackColor: WidgetStateProperty.resolveWith((states) =>
+        states.contains(WidgetState.selected) ? scheme.primary.withOpacity(.72) : scheme.surfaceContainerHighest),
+      trackOutlineColor: WidgetStatePropertyAll(scheme.outlineVariant.withOpacity(.35)),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      side: BorderSide(color: scheme.outline.withOpacity(.7), width: 1.4),
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) =>
+        states.contains(WidgetState.selected) ? scheme.primary : scheme.onSurfaceVariant),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      linearTrackColor: scheme.primary.withOpacity(.12),
+      circularTrackColor: scheme.primary.withOpacity(.12),
+      linearMinHeight: 5,
+    ),
     // One style for every text and dropdown field. For filled fields instead of outlined:
     // InputDecorationTheme(filled: true, border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: …)).
     inputDecorationTheme: inputDecoration,
@@ -109,9 +171,21 @@ ThemeData _buildTheme(ColorScheme scheme) {
       ),
     ),
     // Floating messages, shaped like the small cards.
-    appBarTheme: AppBarTheme(centerTitle: false, elevation: 0, scrolledUnderElevation: 0, backgroundColor: scheme.surface, surfaceTintColor: Colors.transparent, titleTextStyle: TextStyle(color: scheme.onSurface, fontSize: 20, fontWeight: FontWeight.w800, fontFamily: 'Baloo')),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14))),
-    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13))),
+    appBarTheme: AppBarTheme(centerTitle: false, elevation: 0, scrolledUnderElevation: 0, backgroundColor: scheme.surface.withOpacity(.82), surfaceTintColor: Colors.transparent, titleTextStyle: TextStyle(color: scheme.onSurface, fontSize: 20, fontWeight: FontWeight.w800, fontFamily: 'Baloo')),
+    filledButtonTheme: FilledButtonThemeData(style: ButtonStyle(
+      shape: WidgetStatePropertyAll(roundedShape(18)),
+      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
+      animationDuration: const Duration(milliseconds: 220),
+      overlayColor: WidgetStatePropertyAll(scheme.onPrimary.withOpacity(.10)),
+      elevation: const WidgetStatePropertyAll(1),
+    )),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: ButtonStyle(
+      shape: WidgetStatePropertyAll(roundedShape(18)),
+      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16, vertical: 13)),
+      animationDuration: const Duration(milliseconds: 220),
+      side: WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant.withOpacity(.55))),
+      overlayColor: WidgetStatePropertyAll(scheme.primary.withOpacity(.08)),
+    )),
     // Telegram-inspired translucent circular surfaces for icon actions across the app.
     iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(
