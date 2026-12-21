@@ -1285,7 +1285,11 @@ class _TicketChatPageState extends State<TicketChatPage> {
                         foregroundColor: scheme.primary,
                       ),
                     ),
-                    if (!own) const SizedBox(width: 7),
+                    if (!own)
+                      CustomPaint(
+                        size: const Size(8, 12),
+                        painter: _TicketBubbleTailPainter(incomingBubbleColor),
+                      ),
                     ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * (own ? .82 : .72)),
                   child: Container(
@@ -1622,6 +1626,26 @@ class _TicketChatPageState extends State<TicketChatPage> {
       ]),
     );
   }
+}
+
+class _TicketBubbleTailPainter extends CustomPainter {
+  const _TicketBubbleTailPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    final path = Path()
+      ..moveTo(size.width, 0)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _TicketBubbleTailPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _TicketGlassPill extends StatelessWidget {
