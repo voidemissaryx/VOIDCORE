@@ -802,7 +802,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
     try {
       final attachments = <Map<String, dynamic>>[];
       for (final file in pendingFiles) {
-        attachments.add(await _service.upload('${_ticket!['id']}', file['name'].toString(), file['mime'].toString(), file['bytes'] as Uint8List));
+        attachments.add(await _service.upload('${_ticket!['id']}', file['name'].toString(), file['mime'].toString(), file['bytes'] as Uint8List, durationMs: (file['duration_ms'] as num?)?.toInt()));
       }
       await _service.reply('${_ticket!['id']}', body, attachments, replyToId: replyTarget?['id']?.toString());
       if (mounted) setState(() => _optimisticMessage = null);
