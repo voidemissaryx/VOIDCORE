@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -83,7 +84,7 @@ class _StatusCardState extends State<StatusCard> {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12),
-      color: scheme.surfaceContainer,
+      color: scheme.surface.withOpacity(.34),
       elevation: 0,
       shape: roundedShape(
         kHeroRadius,
@@ -96,6 +97,27 @@ class _StatusCardState extends State<StatusCard> {
         // Let the button's shadow spill past the card edge instead of being cut off.
         clipBehavior: Clip.none,
         children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(kHeroRadius),
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        scheme.primary.withOpacity(.12),
+                        scheme.surface.withOpacity(.48),
+                        scheme.secondary.withOpacity(.07),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.all(_pad),
             child: Column(
@@ -383,8 +405,24 @@ class _PowerButton extends StatefulWidget {
   State<_PowerButton> createState() => _PowerButtonState();
 }
 
-class _PowerButtonState extends State<_PowerButton> {
+class _PowerButtonState extends State<_PowerButton> with SingleTickerProviderStateMixin {
   bool _pressed = false;
+  late final AnimationController _pulseController;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1900),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
 
   Future<void> _handlePowerTap(AppState state, VpnStatus homeStatus) async {
     if (homeStatus == VpnStatus.disconnected) {
@@ -478,6 +516,30 @@ class _PowerButtonState extends State<_PowerButton> {
       child: Stack(
         alignment: Alignment.center,
         children: [
+          if (state.isConnected || busy)
+            AnimatedBuilder(
+              animation: _pulseController,
+              builder: (context, child) {
+                final t = Curves.easeInOut.transform(_pulseController.value);
+                return Transform.scale(
+                  scale: 1.02 + (t * .12),
+                  child: Opacity(
+                    opacity: .48 - (t * .34),
+                    child: Container(
+                      width: _button,
+                      height: _button,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: fill,
+                          width: 2.2 - (t * .5),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           if (busy)
             Positioned.fill(
               child: CircularProgressIndicator(
