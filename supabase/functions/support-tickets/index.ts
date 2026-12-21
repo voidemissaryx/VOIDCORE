@@ -156,15 +156,22 @@ Deno.serve(async (req: Request) => {
         : { data: [], error: null };
       if (notesError) throw notesError;
       const senderIds = [...new Set((data ?? []).map((m) => m.sender_id))];
-      const senders: Record<string, { username: string; badge: string | null; avatar_url: string | null }> = {};
+      const senders: Record<string, { username: string; badge: string | null; tag: { name: string; color: string } | null; avatar_url: string | null }> = {};
       for (const id of senderIds) {
         const { data: authUser } = await supabase.auth.admin.getUserById(id);
         const meta = authUser.user?.app_metadata?.voidcore_admin;
         const perms = meta?.permissions && typeof meta.permissions === "object" ? meta.permissions : {};
         const photo = authUser.user?.user_metadata?.avatar_url;
+        const rawTag = meta?.tag;
+        const tag = rawTag && typeof rawTag === "object"
+          && typeof rawTag.name === "string" && rawTag.name.trim().length > 0
+          && typeof rawTag.color === "string" && /^#[0-9A-Fa-f]{6}$/.test(rawTag.color)
+          ? { name: rawTag.name.trim().slice(0, 32), color: rawTag.color.toUpperCase() }
+          : null;
         senders[id] = {
           username: await usernameFor(id),
           badge: id === OWNER_USER_ID ? "OWNER" : (perms.full_access === true || perms.manage_tickets === true ? "STAFF" : null),
+          tag,
           avatar_url: typeof photo === "string" && photo.startsWith("https://") ? photo : null,
         };
       }
@@ -210,9 +217,17 @@ Deno.serve(async (req: Request) => {
       }).eq("id", ticket.id);
       const { data: senderAccount } = await supabase.auth.admin.getUserById(user.id);
       const senderPhoto = senderAccount.user?.user_metadata?.avatar_url;
+      const senderMeta = senderAccount.user?.app_metadata?.voidcore_admin;
+      const rawSenderTag = senderMeta?.tag;
+      const senderTag = rawSenderTag && typeof rawSenderTag === "object"
+        && typeof rawSenderTag.name === "string" && rawSenderTag.name.trim().length > 0
+        && typeof rawSenderTag.color === "string" && /^#[0-9A-Fa-f]{6}$/.test(rawSenderTag.color)
+        ? { name: rawSenderTag.name.trim().slice(0, 32), color: rawSenderTag.color.toUpperCase() }
+        : null;
       return reply({ message: { ...data, sender: {
         username: await usernameFor(user.id),
         badge: isOwner ? "OWNER" : isStaff ? "STAFF" : null,
+        tag: senderTag,
         avatar_url: typeof senderPhoto === "string" && senderPhoto.startsWith("https://") ? senderPhoto : null,
       } } });
     }
