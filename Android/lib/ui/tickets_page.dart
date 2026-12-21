@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -189,48 +190,244 @@ class _CreateTicketPageState extends State<CreateTicketPage> {
   bool _saving = false;
   final _service = TicketService();
 
+  static const _categories = <(String, String, IconData)>[
+    ('General', 'General help', Symbols.help_center_rounded),
+    ('Account', 'Login & profile', Symbols.account_circle_rounded),
+    ('Payment', 'Billing & plans', Symbols.credit_card_rounded),
+    ('Connection', 'VPN connection', Symbols.wifi_rounded),
+    ('Bug report', 'Report a problem', Symbols.bug_report_rounded),
+    ('Feature request', 'Suggest an idea', Symbols.lightbulb_rounded),
+    ('Other', 'Something else', Symbols.more_horiz_rounded),
+  ];
+
   @override
-  void dispose() { _subject.dispose(); _description.dispose(); super.dispose(); }
+  void dispose() {
+    _subject.dispose();
+    _description.dispose();
+    super.dispose();
+  }
 
   Future<void> _create() async {
     if (_subject.text.trim().length < 3 || _description.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a subject and describe your issue.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add a subject and describe your issue to continue.')),
+      );
       return;
     }
     setState(() => _saving = true);
     try {
-      await _service.create(subject: _subject.text.trim(), category: _category, priority: _priority, description: _description.text.trim());
+      await _service.create(
+        subject: _subject.text.trim(),
+        category: _category,
+        priority: _priority,
+        description: _description.text.trim(),
+      );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
-    } finally { if (mounted) setState(() => _saving = false); }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
+
+  Widget _sectionLabel(String title, String subtitle) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 3),
+      Text(subtitle, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+    ]),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fieldDecoration = InputDecoration(
+      filled: true,
+      fillColor: scheme.surface.withOpacity(.58),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(.35))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(.35))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: scheme.primary.withOpacity(.8), width: 1.5)),
+    );
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Ticket')),
-      body: ListView(padding: const EdgeInsets.all(18), children: [
-        const _SectionHeading(icon: Symbols.support_agent_rounded, title: 'How can we help?'),
-        const SizedBox(height: 18),
-        TextField(controller: _subject, maxLength: 120, decoration: const InputDecoration(labelText: 'Subject', hintText: 'Briefly describe your issue', border: OutlineInputBorder())),
-        const SizedBox(height: 14),
-        DropdownButtonFormField<String>(
-          value: _category, decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
-          items: const ['General','Account','Payment','Connection','Bug report','Feature request','Other'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-          onChanged: (v) => setState(() => _category = v ?? 'General'),
+      appBar: AppBar(
+        title: const Text('Create Ticket'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: IconButton(
+              tooltip: 'Ticket help',
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                showDragHandle: true,
+                backgroundColor: scheme.surface.withOpacity(.96),
+                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+                builder: (ctx) => const SafeArea(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(22, 8, 22, 28),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Before you send', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      SizedBox(height: 10),
+                      Text('Choose the closest category, add a clear subject, and include steps or details that help our team understand the issue.'),
+                    ]),
+                  ),
+                ),
+              ),
+              icon: const Icon(Symbols.info_outline_rounded),
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
+        children: [
+          _TicketGlassPanel(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 48, height: 48,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withOpacity(.14),
+                  borderRadius: BorderRadius.circular(17),
+                ),
+                child: Icon(Symbols.support_agent_rounded, color: scheme.primary, size: 27),
+              ),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Let’s get this sorted.', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text('Tell us what’s going on. Our support team will take it from here.',
+                  style: TextStyle(color: scheme.onSurfaceVariant, height: 1.35)),
+              ])),
+            ]),
+          ),
+          const SizedBox(height: 22),
+          _sectionLabel('What do you need help with?', 'Select the category that best matches your issue.'),
+          Wrap(
+            spacing: 9,
+            runSpacing: 9,
+            children: _categories.map((item) {
+              final selected = _category == item.$1;
+              return ChoiceChip(
+                selected: selected,
+                showCheckmark: false,
+                avatar: Icon(item.$3, size: 18, color: selected ? scheme.onPrimary : scheme.onSurfaceVariant),
+                label: Text(item.$1),
+                onSelected: (_) => setState(() => _category = item.$1),
+                selectedColor: scheme.primary,
+                backgroundColor: scheme.surface.withOpacity(.62),
+                side: BorderSide(color: selected ? scheme.primary : scheme.outlineVariant.withOpacity(.45)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                labelStyle: TextStyle(color: selected ? scheme.onPrimary : scheme.onSurface, fontWeight: FontWeight.w700),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 22),
+          _TicketGlassPanel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _sectionLabel('Ticket details', 'A clear description helps us solve it faster.'),
+              TextField(
+                controller: _subject,
+                maxLength: 120,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: fieldDecoration.copyWith(
+                  labelText: 'Subject',
+                  hintText: 'e.g. Unable to connect',
+                  prefixIcon: const Icon(Symbols.short_text_rounded),
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 15),
+              Text('Priority', style: TextStyle(fontWeight: FontWeight.w700, color: scheme.onSurface)),
+              const SizedBox(height: 9),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                ('low', 'Low', Symbols.keyboard_arrow_down_rounded),
+                ('normal', 'Normal', Symbols.remove_rounded),
+                ('high', 'High', Symbols.keyboard_arrow_up_rounded),
+                ('urgent', 'Urgent', Symbols.priority_high_rounded),
+              ].map((item) {
+                final selected = _priority == item.$1;
+                return ChoiceChip(
+                  selected: selected,
+                  showCheckmark: false,
+                  avatar: Icon(item.$3, size: 17, color: selected ? scheme.onPrimary : scheme.onSurfaceVariant),
+                  label: Text(item.$2),
+                  onSelected: (_) => setState(() => _priority = item.$1),
+                  selectedColor: scheme.primary,
+                  backgroundColor: scheme.surface.withOpacity(.62),
+                  side: BorderSide(color: selected ? scheme.primary : scheme.outlineVariant.withOpacity(.45)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  labelStyle: TextStyle(color: selected ? scheme.onPrimary : scheme.onSurface, fontWeight: FontWeight.w700),
+                );
+              }).toList()),
+              const SizedBox(height: 17),
+              TextField(
+                controller: _description,
+                minLines: 5,
+                maxLines: 9,
+                maxLength: 10000,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: fieldDecoration.copyWith(
+                  labelText: 'Description',
+                  hintText: 'Explain what happened, what you expected, and any useful details...',
+                  alignLabelWithHint: true,
+                  prefixIcon: const Padding(padding: EdgeInsets.only(bottom: 88), child: Icon(Symbols.notes_rounded)),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: _saving ? null : _create,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
+              elevation: 0,
+            ),
+            icon: _saving
+              ? const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Symbols.send_rounded),
+            label: Text(_saving ? 'Creating ticket...' : 'Submit ticket', style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(height: 10),
+          Center(child: Text('You can reply to our team from your ticket inbox.',
+            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant))),
+        ],
+      ),
+    );
+  }
+}
+
+class _TicketGlassPanel extends StatelessWidget {
+  const _TicketGlassPanel({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: scheme.surface.withOpacity(.64),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: scheme.outlineVariant.withOpacity(.38)),
+            boxShadow: [
+              BoxShadow(color: scheme.shadow.withOpacity(.06), blurRadius: 24, offset: const Offset(0, 8)),
+            ],
+          ),
+          child: child,
         ),
-        const SizedBox(height: 14),
-        DropdownButtonFormField<String>(
-          value: _priority, decoration: const InputDecoration(labelText: 'Priority', border: OutlineInputBorder()),
-          items: const [('low','Low'),('normal','Normal'),('high','High'),('urgent','Urgent')].map((v) => DropdownMenuItem(value: v.$1, child: Text(v.$2))).toList(),
-          onChanged: (v) => setState(() => _priority = v ?? 'normal'),
-        ),
-        const SizedBox(height: 14),
-        TextField(controller: _description, minLines: 5, maxLines: 9, maxLength: 10000, decoration: const InputDecoration(labelText: 'Description', hintText: 'Explain what happened and what you need help with...', alignLabelWithHint: true, border: OutlineInputBorder())),
-        const SizedBox(height: 20),
-        FilledButton.icon(onPressed: _saving ? null : _create, icon: _saving ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Symbols.send_rounded), label: Text(_saving ? 'Creating...' : 'Create Ticket')),
-      ]),
+      ),
     );
   }
 }
