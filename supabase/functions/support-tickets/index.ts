@@ -138,8 +138,11 @@ Deno.serve(async (req: Request) => {
       const { data: readRows, error: readRowsError } = await supabase.from("support_ticket_reads")
         .select("user_id,last_read_at").eq("ticket_id", ticket.id);
       if (readRowsError) throw readRowsError;
-      const { data, error } = await supabase.from("support_ticket_messages").select("*").eq("ticket_id", ticket.id).is("deleted_at", null).order("created_at", { ascending: true }).limit(500);
+      const { data: allMessages, error } = await supabase.from("support_ticket_messages").select("*").eq("ticket_id", ticket.id).is("deleted_at", null).order("created_at", { ascending: true }).limit(500);
       if (error) throw error;
+      const data = (allMessages ?? []).filter((message) =>
+        !Array.isArray(message.deleted_for) || !message.deleted_for.includes(user.id)
+      );
       const { data: notes, error: notesError } = isStaff
         ? await supabase.from("support_ticket_internal_notes").select("*").eq("ticket_id", ticket.id).is("deleted_at", null).order("created_at", { ascending: true })
         : { data: [], error: null };
@@ -270,15 +273,26 @@ Deno.serve(async (req: Request) => {
     if (action === "delete-message") {
       const ticket = await ticketFor(String(body.ticketId ?? ""));
       const messageId = String(body.messageId ?? "");
-      const { data: message, error } = await supabase.from("support_ticket_messages").select("*").eq("id", messageId).eq("ticket_id", ticket.id).maybeSingle();
+      const forEveryone = body.forEveryone === true;
+      const { data: message, error } = await supabase.from("support_ticket_messages").select("*").eq("id", messageId).eq("ticket_id", ticket.id).is("deleted_at", null).maybeSingle();
       if (error) throw error;
       if (!message) return reply({ error: "Message not found." }, 404);
-      if (!isStaff && message.sender_id !== user.id) return reply({ error: "You can only delete your own messages." }, 403);
-      for (const attachment of (message.attachments ?? [])) {
-        if (attachment.path) await supabase.storage.from(BUCKET).remove([attachment.path]);
+      if (forEveryone) {
+        if (message.sender_id !== user.id && !isStaff) return reply({ error: "You can only delete your own messages for everyone." }, 403);
+        for (const attachment of (message.attachments ?? [])) {
+          if (attachment.path) await supabase.storage.from(BUCKET).remove([attachment.path]);
+        }
+        const { error: deleteError } = await supabase.from("support_ticket_messages").update({
+          deleted_at: new Date().toISOString(), deleted_by: user.id, body: "", attachments: [],
+        }).eq("id", messageId);
+        if (deleteError) throw deleteError;
+      } else {
+        const deletedFor = Array.isArray(message.deleted_for) ? [...message.deleted_for] : [];
+        if (!deletedFor.includes(user.id)) deletedFor.push(user.id);
+        const { error: hideError } = await supabase.from("support_ticket_messages").update({ deleted_for: deletedFor }).eq("id", messageId);
+        if (hideError) throw hideError;
       }
-      await supabase.from("support_ticket_messages").update({ deleted_at: new Date().toISOString(), deleted_by: user.id, body: "", attachments: [] }).eq("id", messageId);
-      await log(ticket.id, "message_deleted", { messageId });
+      await log(ticket.id, forEveryone ? "message_deleted_for_everyone" : "message_hidden_for_user", { messageId });
       return reply({ success: true });
     }
 
