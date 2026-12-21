@@ -14,10 +14,10 @@ import '../models/theme_color.dart';
 const kHeroRadius = 28.0;
 
 /// Traffic, usage and banner cards.
-const kCardRadius = 20.0;
+const kCardRadius = 24.0;
 
 /// Material's default card radius, for the other cards in the app.
-const kSmallCardRadius = 12.0;
+const kSmallCardRadius = 16.0;
 
 /// Dialogs (Material's default radius).
 const kDialogRadius = 28.0;
@@ -26,7 +26,7 @@ const kDialogRadius = 28.0;
 const kMenuRadius = 16.0;
 
 /// Text fields and dropdown fields, like the small cards they sit in.
-const kInputRadius = 12.0;
+const kInputRadius = 18.0;
 
 /// Superellipse ("squircle") corners everywhere: they blend into the edges more smoothly
 /// than circular ones.
@@ -68,6 +68,11 @@ ThemeData _buildTheme(ColorScheme scheme) {
   final inputDecoration = InputDecorationTheme(
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(kInputRadius),
+      filled: true,
+      fillColor: scheme.surface.withOpacity(.58),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(kInputRadius), borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(.35))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(kInputRadius), borderSide: BorderSide(color: scheme.primary.withOpacity(.8), width: 1.5)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
     ),
   );
   return ThemeData(
@@ -98,8 +103,19 @@ ThemeData _buildTheme(ColorScheme scheme) {
     ),
     // Floating messages, shaped like the small cards.
     appBarTheme: AppBarTheme(centerTitle: false, elevation: 0, scrolledUnderElevation: 0, backgroundColor: scheme.surface, surfaceTintColor: Colors.transparent, titleTextStyle: TextStyle(color: scheme.onSurface, fontSize: 20, fontWeight: FontWeight.w800, fontFamily: 'Baloo')),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13))),
-    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12))),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14))),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13))),
+    // Telegram-inspired translucent circular surfaces for icon actions across the app.
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(
+        shape: const WidgetStatePropertyAll(CircleBorder()),
+        fixedSize: const WidgetStatePropertyAll(Size(44, 44)),
+        backgroundColor: WidgetStateProperty.resolveWith((states) =>
+          scheme.primary.withOpacity(states.contains(WidgetState.pressed) ? .20 : .09)),
+        side: WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant.withOpacity(.22))),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(10)),
+      ),
+    ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       shape: roundedShape(kSmallCardRadius),
