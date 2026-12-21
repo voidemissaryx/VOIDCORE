@@ -1414,7 +1414,6 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     ]),
                   ),
                 ),
-                    ),
                   ],
                 ),
               );
@@ -1690,7 +1689,6 @@ class _TicketChatPageState extends State<TicketChatPage> {
                 ),
               ),
             ),
-            ),
            ]),
          ),
         if (ticket['status'] == 'closed') Padding(padding: const EdgeInsets.all(16), child: Text('This ticket is closed.', style: TextStyle(color: scheme.onSurfaceVariant))),
@@ -1870,3 +1868,171 @@ class _TicketCard extends StatelessWidget {
 }
 
 class _LatestMessagePreview extends StatelessWidget {
+  final Map<String, dynamic>? message;
+  const _LatestMessagePreview({this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final body = message?['body']?.toString().trim() ?? '';
+    final attachments = message?['attachments'];
+    final preview = body.isNotEmpty
+        ? body
+        : (attachments is List && attachments.isNotEmpty ? 'Attachment' : 'No messages yet');
+    return Text(
+      preview,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+    );
+  }
+}
+
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({required this.label, required this.value, required this.icon});
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .5)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 18, color: scheme.primary),
+        const SizedBox(height: 6),
+        Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+      ]),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.message, required this.onRetry});
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.error_outline_rounded, size: 38),
+        const SizedBox(height: 10),
+        Text(message, textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh_rounded), label: const Text('Retry')),
+      ]),
+    ),
+  );
+}
+
+class _EmptyTickets extends StatelessWidget {
+  const _EmptyTickets({required this.admin});
+  final bool admin;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Icon(Icons.inbox_outlined, size: 42, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      const SizedBox(height: 10),
+      Text(admin ? 'No tickets found' : 'You have no tickets yet'),
+    ]),
+  );
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.value});
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = value == 'closed' ? scheme.outline : (value == 'in_progress' ? Colors.orange : Colors.green);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(999)),
+      child: Text(value.replaceAll('_', ' ').toUpperCase(),
+          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: color)),
+    );
+  }
+}
+
+class _PriorityPill extends StatelessWidget {
+  const _PriorityPill({required this.value});
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = value == 'urgent' ? Colors.red : (value == 'high' ? Colors.orange : Theme.of(context).colorScheme.primary);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(999)),
+      child: Text(value.toUpperCase(), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: color)),
+    );
+  }
+}
+
+class _AttachmentTile extends StatelessWidget {
+  const _AttachmentTile({
+    required this.file,
+    required this.own,
+    required this.onTap,
+    required this.onOpenMedia,
+    required this.resolveUrl,
+    required this.onPlay,
+  });
+  final Map<String, dynamic> file;
+  final bool own;
+  final VoidCallback onTap;
+  final VoidCallback onOpenMedia;
+  final Future<Uri> Function() resolveUrl;
+  final Future<void> Function() onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = file['name']?.toString() ?? 'Attachment';
+    final mime = file['mime']?.toString() ?? '';
+    final isImage = mime.startsWith('image/');
+    return InkWell(
+      onTap: isImage ? onOpenMedia : onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: own ? Colors.white.withValues(alpha: .10) : Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(isImage ? Icons.image_outlined : Icons.insert_drive_file_outlined, size: 20),
+          const SizedBox(width: 8),
+          Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          if (mime.startsWith('audio/')) IconButton(onPressed: onPlay, icon: const Icon(Icons.play_arrow_rounded)),
+        ]),
+      ),
+    );
+  }
+}
+
+String _time(dynamic value) {
+  if (value == null) return '';
+  final date = DateTime.tryParse(value.toString())?.toLocal();
+  if (date == null) return '';
+  final now = DateTime.now();
+  if (date.year == now.year && date.month == now.month && date.day == now.day) {
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+  return '${date.month}/${date.day}';
+}
