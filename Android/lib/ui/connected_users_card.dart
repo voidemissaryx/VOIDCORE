@@ -28,9 +28,9 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard>
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1450),
-    )..repeat();
+    );
     _refresh();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) => _refresh());
   }
 
   Future<void> _refresh() async {
@@ -38,14 +38,19 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard>
     _requestInFlight = true;
     try {
       final count = await _auth.getOnlineUserCount();
-      if (mounted) {
+      if (mounted && (count != _count || _loading)) {
         setState(() {
           _count = count;
           _loading = false;
         });
+        if (count != null && !_pulseController.isAnimating) {
+          _pulseController.repeat();
+        } else if (count == null && _pulseController.isAnimating) {
+          _pulseController.stop();
+        }
       }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && _loading) setState(() => _loading = false);
     } finally {
       _requestInFlight = false;
     }
