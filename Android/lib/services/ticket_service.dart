@@ -78,8 +78,8 @@ class TicketService {
   Future<void> deleteAttachment(String ticketId, String messageId, int index) async =>
       request({'action': 'delete-attachment', 'ticketId': ticketId, 'messageId': messageId, 'index': index});
 
-  Future<void> deleteMessage(String ticketId, String messageId) async =>
-      request({'action': 'delete-message', 'ticketId': ticketId, 'messageId': messageId});
+  Future<void> deleteMessage(String ticketId, String messageId, {bool forEveryone = false}) async =>
+      request({'action': 'delete-message', 'ticketId': ticketId, 'messageId': messageId, 'forEveryone': forEveryone});
 
   Future<void> deleteTicket(String id) async => request({'action': 'delete-ticket', 'ticketId': id});
 
