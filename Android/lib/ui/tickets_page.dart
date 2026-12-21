@@ -1270,7 +1270,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                       onPressed: _sending || _editingMessageId != null ? null : _pickFiles,
                       icon: const Icon(Symbols.attach_file_rounded),
                     ),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+                    border: const OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide.none),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   ),
                 )),
