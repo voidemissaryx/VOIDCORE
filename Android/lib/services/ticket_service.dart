@@ -10,6 +10,9 @@ class TicketService {
   String get _key => const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
   Future<Map<String, dynamic>> request(Map<String, dynamic> body) async {
+    if (_base.isEmpty || _key.isEmpty) {
+      throw Exception('Support is not configured in this app build. Check the Supabase URL and publishable key build settings.');
+    }
     final user = await _auth.currentUser();
     if (user == null || user['_offline_session'] == true) {
       throw Exception('Sign in with an active internet connection to use Support Tickets.');
@@ -18,15 +21,40 @@ class TicketService {
     if (token == null || token.isEmpty) throw Exception('Your session expired. Sign in again.');
     final response = await http.post(
       Uri.parse('$_base/functions/v1/support-tickets'),
-      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      headers: {
+        'apikey': _key,
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
       body: jsonEncode(body),
     ).timeout(const Duration(seconds: 25));
-    final data = jsonDecode(response.body);
-    if (data is! Map) throw Exception('Invalid support server response.');
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception((data['error'] ?? 'Support request failed').toString());
+
+    Map<String, dynamic>? data;
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map) data = Map<String, dynamic>.from(decoded);
+    } on FormatException {
+      // Supabase gateways can return plain text/HTML for proxy and deployment errors.
     }
-    return Map<String, dynamic>.from(data);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = data?['error'] ??
+          data?['message'] ??
+          data?['error_description'] ??
+          data?['msg'];
+      final detail = message?.toString().trim();
+      if (detail != null && detail.isNotEmpty) {
+        final code = data?['code']?.toString();
+        throw Exception(code == null || code.isEmpty ? detail : '$detail (code: $code)');
+      }
+      final bodyText = response.body.trim();
+      final excerpt = bodyText.isEmpty
+          ? 'empty response'
+          : bodyText.substring(0, bodyText.length > 240 ? 240 : bodyText.length);
+      throw Exception('Support server returned HTTP ${response.statusCode}: $excerpt');
+    }
+    if (data == null) throw Exception('Invalid support server response (HTTP ${response.statusCode}).');
+    return data;
   }
 
   Future<List<Map<String, dynamic>>> list({bool admin = false, String? status, String? priority, bool unassigned = false}) async {
