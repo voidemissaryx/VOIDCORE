@@ -409,7 +409,7 @@ class _PowerButtonState extends State<_PowerButton> with SingleTickerProviderSta
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1900),
-    );
+    )..repeat(reverse: true);
   }
 
   @override
