@@ -1088,12 +1088,23 @@ class _LatestMessagePreview extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final body = message?['body']?.toString().trim() ?? '';
     final attachments = message?['attachments'];
-    final hasAttachments = attachments is List && attachments.isNotEmpty;
-    final type = message?['message_type']?.toString() ?? '';
+    final files = attachments is List
+        ? attachments.whereType<Map>().toList()
+        : <Map>[];
+    final hasAttachments = files.isNotEmpty;
+    final fileNames = files
+        .map((file) => file['name']?.toString().trim() ?? '')
+        .where((name) => name.isNotEmpty)
+        .toList();
+    final fileLabel = fileNames.isEmpty
+        ? 'Attachment'
+        : fileNames.length == 1
+            ? fileNames.first
+            : '${fileNames.first} +${fileNames.length - 1}';
     final preview = body.isNotEmpty
-        ? body
+        ? (hasAttachments ? '$body · $fileLabel' : body)
         : hasAttachments
-            ? (type == 'attachment' ? 'Attachment' : 'Attachment')
+            ? fileLabel
             : 'No messages yet';
 
     return Container(
