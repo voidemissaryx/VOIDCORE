@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -149,9 +148,8 @@ class AppState extends ChangeNotifier {
     }.toList();
   }
 
-  /// App theme colour and light/dark mode. Separate notifiers so only the theme rebuilds.
+  /// Accent colour notifier; the application appearance is permanently dark.
   final themeColor = ValueNotifier(ThemeColor.purple);
-  final themeMode = ValueNotifier(ThemeMode.system);
   /// Legacy no-op compatibility surface. Admin Appearance customization is disabled.
   Map<String, dynamic> sharedAppearance = const {};
 
@@ -478,8 +476,6 @@ class AppState extends ChangeNotifier {
   void setThemeColor(ThemeColor value) =>
       write('device.theme.color', value.name);
 
-  void setThemeMode(ThemeMode value) => write('device.theme.mode', value.name);
-
   // endregion
 
   // region configs
@@ -691,8 +687,6 @@ class AppState extends ChangeNotifier {
     LocalProxy.credentials = device.lanAuth;
     themeColor.value =
         ThemeColor.values.asNameMap()[device.themeColor] ?? ThemeColor.purple;
-    themeMode.value =
-        ThemeMode.values.asNameMap()[device.themeMode] ?? ThemeMode.system;
   }
 
   /// Defaults everywhere except the private parts and the configured clean IPs and endpoints.
