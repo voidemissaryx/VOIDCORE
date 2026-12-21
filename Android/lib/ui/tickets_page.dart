@@ -847,11 +847,11 @@ class _TicketChatPageState extends State<TicketChatPage> {
             child: const Text('Delete'),
           ),
         ],
-      ),
+      )),
     );
     if (confirmed != true || !mounted) return;
     try {
-      for (final id in ids) {
+      for (final id of ids) {
         await _service.deleteMessage(
           '${_ticket!['id']}',
           id,
@@ -983,7 +983,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Edit', onPressed: () => _messageToolbarAction('edit'), icon: const Icon(Symbols.edit_rounded)),
                 ],
                 if (_selectedMessageIds.isNotEmpty)
-                  IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Delete for me', onPressed: _deleteSelectedMessages, icon: const Icon(Symbols.delete_outline_rounded)),
+                  IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Delete', onPressed: _deleteSelectedMessages, icon: const Icon(Symbols.delete_outline_rounded)),
               ]
             : [
                 PopupMenuButton<String>(
