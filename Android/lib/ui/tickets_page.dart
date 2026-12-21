@@ -714,7 +714,8 @@ class _TicketChatPageState extends State<TicketChatPage> {
                   if (_messages.any((m) => m['id'].toString() == _selectedMessageIds.first && _canManageMessage(m)))
                     IconButton(tooltip: 'Edit', onPressed: () => _messageToolbarAction('edit'), icon: const Icon(Symbols.edit_rounded)),
                 ],
-                IconButton(tooltip: 'Delete', onPressed: _deleteSelectedMessages, icon: const Icon(Symbols.delete_outline_rounded)),
+                if (_selectedMessageIds.every((id) => _messages.any((m) => m['id'].toString() == id && _canManageMessage(m))))
+                  IconButton(tooltip: 'Delete', onPressed: _deleteSelectedMessages, icon: const Icon(Symbols.delete_outline_rounded)),
               ]
             : [
                 PopupMenuButton<String>(
