@@ -152,10 +152,17 @@ Deno.serve(async (req: Request) => {
         size: Math.max(0, Math.min(Number(a.size) || 0, 52428800)),
       }));
       if (safeAttachments.length !== attachments.length) return reply({ error: "One or more attachments are invalid." }, 400);
+      const replyToId = body.replyToId == null ? null : String(body.replyToId);
+      if (replyToId) {
+        const { data: parent, error: parentError } = await supabase.from("support_ticket_messages")
+          .select("id").eq("id", replyToId).eq("ticket_id", ticket.id).is("deleted_at", null).maybeSingle();
+        if (parentError) throw parentError;
+        if (!parent) return reply({ error: "The message you are replying to is no longer available." }, 404);
+      }
       const { data, error } = await supabase.from("support_ticket_messages").insert({
         ticket_id: ticket.id, sender_id: user.id, body: message,
         message_type: message && safeAttachments.length ? "mixed" : safeAttachments.length ? "attachment" : "text",
-        attachments: safeAttachments,
+        attachments: safeAttachments, reply_to_id: replyToId,
       }).select("*").single();
       if (error) throw error;
       await supabase.from("support_tickets").update({
