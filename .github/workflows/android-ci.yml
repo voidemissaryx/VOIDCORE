@@ -3,13 +3,28 @@ run-name: VOIDCORE · Android tests and APK build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - default
+    paths:
+      - "Android/**"
+      - ".github/workflows/android-ci.yml"
+  pull_request:
+    paths:
+      - "Android/**"
+      - ".github/workflows/android-ci.yml"
 
 permissions:
   contents: read
 
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: Android
