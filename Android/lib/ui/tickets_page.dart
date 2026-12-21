@@ -1030,6 +1030,21 @@ class _TicketCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Text('#${ticket['ticket_number']}', style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800)),
+            if (admin && ((ticket['unread_count'] as num?)?.toInt() ?? 0) > 0) ...[
+              const SizedBox(width: 8),
+              Container(
+                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                alignment: Alignment.center,
+                child: Text(
+                  ((ticket['unread_count'] as num?)?.toInt() ?? 0) > 99
+                      ? '99+'
+                      : '${(ticket['unread_count'] as num?)?.toInt() ?? 0}',
+                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
             const Spacer(),
             _StatusPill(value: ticket['status']?.toString() ?? 'open'),
             if (admin && onAction != null) PopupMenuButton<String>(
