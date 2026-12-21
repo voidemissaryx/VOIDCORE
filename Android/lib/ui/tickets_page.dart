@@ -1575,6 +1575,8 @@ class _TicketChatPageState extends State<TicketChatPage> {
               ),
             ),
             ),
+           ]),
+         ),
         if (ticket['status'] == 'closed') Padding(padding: const EdgeInsets.all(16), child: Text('This ticket is closed.', style: TextStyle(color: scheme.onSurfaceVariant))),
       ]),
     );
