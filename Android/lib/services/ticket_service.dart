@@ -70,7 +70,7 @@ class TicketService {
   Future<Map<String, dynamic>> reply(String ticketId, String message, List<Map<String, dynamic>> attachments, {String? replyToId}) async =>
       request({'action': 'reply', 'ticketId': ticketId, 'message': message, 'attachments': attachments, if (replyToId != null) 'replyToId': replyToId});
 
-  Future<Map<String, dynamic>> upload(String ticketId, String name, String mime, Uint8List bytes) async {
+  Future<Map<String, dynamic>> upload(String ticketId, String name, String mime, Uint8List bytes, {int? durationMs}) async {
     final init = await request({'action': 'upload-url', 'ticketId': ticketId, 'name': name, 'mime': mime, 'size': bytes.length});
     final path = (init['path'] ?? '').toString();
     final uploadToken = (init['token'] ?? '').toString();
@@ -85,7 +85,7 @@ class TicketService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('Upload failed: ${response.body}');
     }
-    return {'path': path, 'name': init['name'], 'mime': mime, 'size': bytes.length};
+    return {'path': path, 'name': init['name'], 'mime': mime, 'size': bytes.length, if (durationMs != null) 'duration_ms': durationMs};
   }
 
   Future<Uri> downloadUrl(String ticketId, String path) async {
