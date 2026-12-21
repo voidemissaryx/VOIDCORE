@@ -1170,34 +1170,68 @@ class _TicketChatPageState extends State<TicketChatPage> {
         : const Color(0xFF202124);
     return Scaffold(
       appBar: AppBar(
-        leading: _selectedMessageIds.isNotEmpty
-            ? IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Cancel selection', onPressed: _clearMessageSelection, icon: const Icon(Symbols.close_rounded))
-            : null,
-        title: _selectedMessageIds.isNotEmpty
-            ? Text('${_selectedMessageIds.length} selected')
-            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(ticket['subject']?.toString() ?? 'Ticket', maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text('Ticket #${ticket['ticket_number']}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
-              ]),
-        actions: _selectedMessageIds.isNotEmpty
-            ? [
-                if (_selectedMessageIds.length == 1) ...[
-                  IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Reply', onPressed: () => _messageToolbarAction('reply'), icon: const Icon(Symbols.reply_rounded)),
-                  IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Copy', onPressed: () => _messageToolbarAction('copy'), icon: const Icon(Symbols.content_copy_rounded)),
-                  if (_messages.any((m) => m['id'].toString() == _selectedMessageIds.first && m['sender_id'] == _userId))
-                    IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Edit', onPressed: () => _messageToolbarAction('edit'), icon: const Icon(Symbols.edit_rounded)),
-                ],
-                if (_selectedMessageIds.isNotEmpty)
-                  IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Delete', onPressed: _deleteSelectedMessages, icon: const Icon(Symbols.delete_outline_rounded)),
-              ]
-            : [
-                PopupMenuButton<String>(
+        automaticallyImplyLeading: false,
+        toolbarHeight: 72,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        leadingWidth: 58,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 8, top: 8, bottom: 8),
+          child: _TicketGlassPill(
+            child: IconButton(
+              tooltip: _selectedMessageIds.isNotEmpty ? 'Cancel selection' : 'Back',
+              onPressed: _selectedMessageIds.isNotEmpty ? _clearMessageSelection : () => Navigator.maybePop(context),
+              icon: Icon(_selectedMessageIds.isNotEmpty ? Symbols.close_rounded : Symbols.arrow_back_rounded),
+            ),
+          ),
+        ),
+        titleSpacing: 6,
+        title: _TicketGlassPill(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+          child: _selectedMessageIds.isNotEmpty
+              ? Text('${_selectedMessageIds.length} selected', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w800))
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(ticket['subject']?.toString() ?? 'Ticket', maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                    Text('Ticket #${ticket['ticket_number']}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  ],
+                ),
+        ),
+        actions: [
+          if (_selectedMessageIds.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: _TicketGlassPill(
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (_selectedMessageIds.length == 1) ...[
+                    IconButton(tooltip: 'Reply', onPressed: () => _messageToolbarAction('reply'), icon: const Icon(Symbols.reply_rounded)),
+                    IconButton(tooltip: 'Copy', onPressed: () => _messageToolbarAction('copy'), icon: const Icon(Symbols.content_copy_rounded)),
+                    if (_messages.any((m) => m['id'].toString() == _selectedMessageIds.first && m['sender_id'] == _userId))
+                      IconButton(tooltip: 'Edit', onPressed: () => _messageToolbarAction('edit'), icon: const Icon(Symbols.edit_rounded)),
+                  ],
+                  IconButton(tooltip: 'Delete', onPressed: _deleteSelectedMessages, icon: const Icon(Symbols.delete_outline_rounded, color: Colors.redAccent)),
+                ]),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
+              child: _TicketGlassPill(
+                child: PopupMenuButton<String>(
                   tooltip: 'Ticket options',
                   icon: const Icon(Symbols.more_vert_rounded),
                   onSelected: _handleTicketAction,
                   itemBuilder: (_) => _ticketMenuItems(),
                 ),
-              ],
+              ),
+            ),
+        ],
       ),
       body: Column(children: [
         Container(
@@ -1236,15 +1270,32 @@ class _TicketChatPageState extends State<TicketChatPage> {
                 .toList();
             final bubble = Align(
                 alignment: own ? Alignment.centerRight : Alignment.centerLeft,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .82),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (!own) Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: AccountAvatar(
+                        name: (sender['username'] ?? 'VOIDCORE User').toString(),
+                        photoUrl: sender['avatar_url']?.toString(),
+                        radius: 16,
+                        backgroundColor: scheme.primary.withValues(alpha: .16),
+                        foregroundColor: scheme.primary,
+                      ),
+                    ),
+                    if (!own) const SizedBox(width: 7),
+                    ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * (own ? .82 : .72)),
                   child: Container(
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       gradient: own ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [scheme.primary, Color.lerp(scheme.primary, scheme.tertiary, .28)!]) : null,
                       color: own ? null : incomingBubbleColor,
-                      border: own ? null : Border.all(color: scheme.outlineVariant.withValues(alpha: .45)),
+                      border: selected
+                          ? Border.all(color: scheme.primary, width: 1.5)
+                          : (own ? null : Border.all(color: scheme.outlineVariant.withValues(alpha: .45))),
                       boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: scheme.brightness == Brightness.dark ? .12 : .045), blurRadius: 12, offset: const Offset(0, 4))],
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(18), topRight: const Radius.circular(18),
@@ -1253,14 +1304,6 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       if (!own) Row(mainAxisSize: MainAxisSize.min, children: [
-                        AccountAvatar(
-                          name: (sender['username'] ?? 'VOIDCORE User').toString(),
-                          photoUrl: sender['avatar_url']?.toString(),
-                          radius: 11,
-                          backgroundColor: scheme.primary.withValues(alpha: .16),
-                          foregroundColor: scheme.primary,
-                        ),
-                        const SizedBox(width: 7),
                         Flexible(child: Text((sender['username'] ?? 'VOIDCORE User').toString(), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: incomingTextColor))),
                         if (senderTag['name'] != null && senderTag['name'].toString().trim().isNotEmpty && senderTagColor != null) ...[
                           const SizedBox(width: 7),
@@ -1348,20 +1391,17 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     ]),
                   ),
                 ),
+                    ),
+                  ],
+                ),
               );
             final selected = _selectedMessageIds.contains(message['id']?.toString());
             return GestureDetector(
               key: ValueKey(message['id']),
               onLongPress: () => _messageMenu(message),
               onTap: _selectedMessageIds.isNotEmpty ? () => _toggleMessageSelection(message) : () => _showMessageActions(message),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                decoration: BoxDecoration(
-                  color: selected ? scheme.primary.withValues(alpha: .14) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
-                  border: selected ? Border.all(color: scheme.primary, width: 1.5) : null,
-                ),
-                padding: selected ? const EdgeInsets.symmetric(vertical: 3) : EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Row(
                   children: [
                     if (_selectedMessageIds.isNotEmpty && !own)
@@ -1388,6 +1428,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                   ],
                 ),
                 ),
+              ),
             );
           },
         )),
@@ -1579,6 +1620,32 @@ class _TicketChatPageState extends State<TicketChatPage> {
          ),
         if (ticket['status'] == 'closed') Padding(padding: const EdgeInsets.all(16), child: Text('This ticket is closed.', style: TextStyle(color: scheme.onSurfaceVariant))),
       ]),
+    );
+  }
+}
+
+class _TicketGlassPill extends StatelessWidget {
+  const _TicketGlassPill({required this.child, this.padding = EdgeInsets.zero});
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: scheme.surface.withValues(alpha: .46),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: scheme.outlineVariant.withValues(alpha: .28)),
+          ),
+          child: child,
+        ),
+      ),
     );
   }
 }
@@ -1798,89 +1865,3 @@ class _PriorityPill extends StatelessWidget {
   const _PriorityPill({required this.value});
   final String value;
   @override
-  Widget build(BuildContext context) {
-    final color = switch(value) {'urgent' => Colors.red, 'high' => Colors.deepOrange, 'normal' => Colors.blueGrey, _ => Colors.grey};
-    return Row(mainAxisSize: MainAxisSize.min, children: [Icon(Symbols.flag_rounded, size: 14, color: color), const SizedBox(width: 4), Text(value.toUpperCase(), style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800))]);
-  }
-}
-
-class _AttachmentTile extends StatelessWidget {
-  const _AttachmentTile({required this.file, required this.own, required this.onTap, required this.onOpenMedia, required this.onPlay, required this.resolveUrl});
-  final Map<String, dynamic> file; final bool own; final VoidCallback onTap, onOpenMedia, onPlay; final Future<Uri> Function() resolveUrl;
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final mime = file['mime']?.toString() ?? '';
-    final isAudio = mime.startsWith('audio/');
-    final isImage = mime.startsWith('image/');
-    final isVideo = mime.startsWith('video/');
-    return Padding(padding: const EdgeInsets.only(top: 9), child: Material(
-      color: own ? scheme.onPrimary.withValues(alpha: .12) : scheme.surface,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(onTap: isAudio ? onPlay : (isImage || isVideo) ? onOpenMedia : onTap, onLongPress: onTap, borderRadius: BorderRadius.circular(12), child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          if (isImage) ClipRRect(borderRadius: BorderRadius.circular(9), child: FutureBuilder<Uri>(
-            future: resolveUrl(),
-            builder: (context, snapshot) => snapshot.hasData
-              ? Image.network(snapshot.data.toString(), width: 220, height: 150, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 220, height: 70, child: Center(child: Icon(Symbols.broken_image_rounded))))
-              : snapshot.hasError
-                ? const SizedBox(width: 220, height: 70, child: Center(child: Icon(Symbols.broken_image_rounded)))
-                : const SizedBox(width: 220, height: 70, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
-          )),
-          if (isVideo) Row(children: [Icon(Symbols.play_circle_rounded, color: own ? scheme.onPrimary : scheme.primary), const SizedBox(width: 8), Text('Video attachment', style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface))]),
-          if (!isImage && !isVideo) Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(isAudio ? Symbols.play_circle_rounded : Symbols.insert_drive_file_rounded, color: own ? scheme.onPrimary : scheme.primary),
-            const SizedBox(width: 8),
-            Flexible(child: Text(file['name']?.toString() ?? 'Attachment', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface, fontWeight: FontWeight.w600))),
-          ]),
-          if (isImage || isVideo) Padding(padding: const EdgeInsets.only(top: 5), child: Text(file['name']?.toString() ?? 'Attachment', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface, fontWeight: FontWeight.w600))),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(_size(file['size']), style: TextStyle(color: own ? scheme.onPrimary.withValues(alpha: .7) : scheme.onSurfaceVariant, fontSize: 10)),
-            const SizedBox(width: 6), Icon(Symbols.more_vert_rounded, size: 16, color: own ? scheme.onPrimary : scheme.onSurfaceVariant),
-          ]),
-        ]),
-      )),
-    ));
-  }
-}
-
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({required this.icon, required this.title});
-  final IconData icon; final String title;
-  @override
-  Widget build(BuildContext context) => Row(children: [Icon(icon, color: Theme.of(context).colorScheme.primary, size: 28), const SizedBox(width: 10), Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))]);
-}
-
-class _EmptyTickets extends StatelessWidget {
-  const _EmptyTickets({required this.admin}); final bool admin;
-  @override
-  Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(30), child: Column(mainAxisSize: MainAxisSize.min, children: [
-    Icon(Symbols.support_agent_rounded, size: 54, color: Theme.of(context).colorScheme.primary.withValues(alpha: .65)),
-    const SizedBox(height: 12), Text(admin ? 'No tickets found' : 'No support tickets yet', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-    const SizedBox(height: 5), Text(admin ? 'New requests will appear here.' : 'Create a ticket and our team will help you.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-  ])));
-}
-
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.message, required this.onRetry});
-  final String message; final VoidCallback onRetry;
-  @override
-  Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-    const Icon(Symbols.cloud_off_rounded, size: 42), const SizedBox(height: 10), Text(message, textAlign: TextAlign.center), const SizedBox(height: 12), OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Symbols.refresh_rounded), label: const Text('Try again')),
-  ])));
-}
-
-String _time(dynamic value) {
-  final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
-  if (date == null) return '';
-  final now = DateTime.now();
-  if (date.year == now.year && date.month == now.month && date.day == now.day) return '${date.hour.toString().padLeft(2,'0')}:${date.minute.toString().padLeft(2,'0')}';
-  return '${date.month}/${date.day}';
-}
-String _size(dynamic value) {
-  final n = (value as num?)?.toDouble() ?? 0;
-  if (n < 1024) return '${n.toInt()} B';
-  if (n < 1024*1024) return '${(n/1024).toStringAsFixed(1)} KB';
-  return '${(n/1024/1024).toStringAsFixed(1)} MB';
-}
