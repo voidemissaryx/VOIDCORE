@@ -753,7 +753,10 @@ class _TicketChatPageState extends State<TicketChatPage> {
   }
   String _recordingClock(Duration value) {
     final tenths = (value.inMilliseconds % 1000) ~/ 100;
-    return '${value.inMinutes.toString().padLeft(2, '0')}:${(value.inSeconds % 60).toString().padLeft(2, '0')}.$tenths';
+    if (value.inMinutes == 0) {
+      return '${value.inSeconds}.$tenths';
+    }
+    return '${value.inMinutes}:${(value.inSeconds % 60).toString().padLeft(2, '0')}.$tenths';
   }
   Widget _recordingBar(ColorScheme scheme) => Padding(
     padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
