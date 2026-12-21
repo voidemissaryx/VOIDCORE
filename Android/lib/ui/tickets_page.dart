@@ -1017,7 +1017,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(mainAxisSize: MainAxisSize.min, children: [
                         AccountAvatar(
-                          name: (sender['username'] ?? (own ? 'You' : 'VOIDCORE User')).toString(),
+                          name: (sender['username'] ?? 'VOIDCORE User').toString(),
                           photoUrl: sender['avatar_url']?.toString(),
                           radius: 11,
                           backgroundColor: own ? scheme.onPrimary.withValues(alpha: .18) : scheme.primary.withValues(alpha: .16),
@@ -1322,7 +1322,18 @@ class _TicketCard extends StatelessWidget {
           ]),
           const SizedBox(height: 10),
           Text(ticket['subject']?.toString() ?? 'Untitled ticket', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-          if (admin) Padding(padding: const EdgeInsets.only(top: 5), child: Text('@${ticket['username'] ?? 'user'}', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant))),
+          if (admin) Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: Row(children: [
+              AccountAvatar(
+                name: (ticket['username'] ?? 'user').toString(),
+                photoUrl: ticket['avatar_url']?.toString(),
+                radius: 13,
+              ),
+              const SizedBox(width: 7),
+              Text('@${ticket['username'] ?? 'user'}', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            ]),
+          ),
           const SizedBox(height: 10),
           _LatestMessagePreview(message: ticket['latest_message'] is Map
               ? Map<String, dynamic>.from(ticket['latest_message'] as Map)
