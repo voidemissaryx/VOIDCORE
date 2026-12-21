@@ -259,6 +259,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
   bool _loading = true;
   bool _sending = false;
   Map<String, dynamic>? _optimisticMessage;
+  Map<String, dynamic>? _replyTo;
   bool _recording = false;
   bool _emojiOpen = false;
   static const _emojiGroups = <String, List<String>>{
@@ -392,6 +393,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
     if (_sending || (_composer.text.trim().isEmpty && _pending.isEmpty)) return;
     final body = _composer.text.trim();
     final pendingFiles = List<Map<String, dynamic>>.from(_pending);
+    final replyTarget = _replyTo;
     final optimisticId = 'pending-${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
       _sending = true;
@@ -406,6 +408,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
       _messages = [..._messages, _optimisticMessage!];
       _composer.clear();
       _pending.clear();
+      _replyTo = null;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
@@ -416,7 +419,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
         final bytes = file['bytes'] as Uint8List;
         attachments.add(await _service.upload('${_ticket!['id']}', file['name'].toString(), file['mime'].toString(), bytes));
       }
-      await _service.reply('${_ticket!['id']}', body, attachments);
+      await _service.reply('${_ticket!['id']}', body, attachments, replyToId: replyTarget?['id']?.toString());
       if (mounted) setState(() => _optimisticMessage = null);
       await _load();
     } catch (e) {
@@ -426,6 +429,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
           _optimisticMessage = null;
           _composer.text = body;
           _pending = pendingFiles;
+          _replyTo = replyTarget;
         });
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
       }
@@ -519,21 +523,35 @@ class _TicketChatPageState extends State<TicketChatPage> {
   Future<void> _messageMenu(Map<String, dynamic> message) async {
     final own = message['sender_id'] == _userId;
     final action = await showModalBottomSheet<String>(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [
+      ListTile(leading: const Icon(Symbols.reply_rounded), title: const Text('Reply'), onTap: () => Navigator.pop(ctx, 'reply')),
       ListTile(leading: const Icon(Symbols.content_copy_rounded), title: const Text('Copy message'), onTap: () => Navigator.pop(ctx, 'copy')),
       if (own || widget.admin) ListTile(leading: const Icon(Symbols.edit_rounded), title: const Text('Edit message'), onTap: () => Navigator.pop(ctx, 'edit')),
       if (own || widget.admin) ListTile(leading: const Icon(Symbols.delete_outline_rounded, color: Colors.red), title: const Text('Delete message'), onTap: () => Navigator.pop(ctx, 'delete')),
     ])));
-    if (action == 'edit') {
+    if (action == 'reply') {
+      setState(() => _replyTo = Map<String, dynamic>.from(message));
+      _composerFocus.requestFocus();
+    } else if (action == 'edit') {
       final controller = TextEditingController(text: message['body']?.toString() ?? '');
       final updated = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Edit message'), content: TextField(controller: controller, minLines: 2, maxLines: 7, maxLength: 10000), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save'))]));
       controller.dispose();
-      if (updated != null) { await _service.updateMessage('${_ticket!['id']}', message['id'].toString(), updated); await _load(); }
+      if (updated != null && updated.isNotEmpty && updated != (message['body']?.toString() ?? '')) { await _service.updateMessage('${_ticket!['id']}', message['id'].toString(), updated); await _load(); }
     } else if (action == 'copy') {
       // Clipboard support is provided by Flutter's built-in services.
       await Clipboard.setData(ClipboardData(text: message['body']?.toString() ?? ''));
     } else if (action == 'delete') {
-      await _service.deleteMessage('${_ticket!['id']}', message['id'].toString());
-      _load();
+      final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Delete message?'),
+        content: const Text('This message and its attachments will be permanently removed.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), style: FilledButton.styleFrom(backgroundColor: Colors.red), child: const Text('Delete')),
+        ],
+      ));
+      if (confirmed == true) {
+        await _service.deleteMessage('${_ticket!['id']}', message['id'].toString());
+        await _load();
+      }
     }
   }
 
@@ -665,6 +683,26 @@ class _TicketChatPageState extends State<TicketChatPage> {
                           Text(sender['badge'].toString(), style: const TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .7)),
                         ],
                       ]),
+                      if (message['reply_to_id'] != null) ...[
+                        Builder(builder: (context) {
+                          final parent = _messages.where((m) => m['id'].toString() == message['reply_to_id'].toString()).firstOrNull;
+                          final parentSender = parent?['sender'] is Map ? (parent!['sender'] as Map)['username']?.toString() : null;
+                          return Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(top: 7, bottom: 2),
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: (own ? scheme.onPrimary : scheme.primary).withValues(alpha: .10),
+                              border: Border(left: BorderSide(color: own ? scheme.onPrimary : scheme.primary, width: 3)),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(parentSender ?? 'Reply', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: own ? scheme.onPrimary : scheme.primary)),
+                              Text(parent == null ? 'Original message unavailable' : ((parent['body']?.toString().isNotEmpty == true) ? parent['body'].toString() : 'Attachment'), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: own ? scheme.onPrimary : incomingTextColor)),
+                            ]),
+                          );
+                        }),
+                      ],
                       if ((message['body'] ?? '').toString().isNotEmpty) Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(message['body'].toString(), style: TextStyle(color: own ? scheme.onPrimary : incomingTextColor, height: 1.35)),
@@ -716,6 +754,23 @@ class _TicketChatPageState extends State<TicketChatPage> {
             );
           },
         )),
+        if (_replyTo != null) Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(12),
+            border: Border(left: BorderSide(color: scheme.primary, width: 3)),
+          ),
+          child: Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Replying to ${(_replyTo!['sender'] is Map ? (_replyTo!['sender'] as Map)['username'] : null) ?? (_replyTo!['sender_id'] == _userId ? 'You' : 'Support')}', style: TextStyle(fontWeight: FontWeight.w800, color: scheme.primary, fontSize: 12)),
+              Text((_replyTo!['body']?.toString().isNotEmpty == true) ? _replyTo!['body'].toString() : 'Attachment', maxLines: 1, overflow: TextOverflow.ellipsis),
+            ])),
+            IconButton(tooltip: 'Cancel reply', onPressed: () => setState(() => _replyTo = null), icon: const Icon(Symbols.close_rounded)),
+          ]),
+        ),
         if (_pending.isNotEmpty) SizedBox(height: 80, child: ListView(
           scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           children: [for (var i=0;i<_pending.length;i++) Padding(
