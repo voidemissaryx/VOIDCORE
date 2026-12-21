@@ -1062,6 +1062,10 @@ class _TicketCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(ticket['subject']?.toString() ?? 'Untitled ticket', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
           if (admin) Padding(padding: const EdgeInsets.only(top: 5), child: Text('@${ticket['username'] ?? 'user'}', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant))),
+          const SizedBox(height: 10),
+          _LatestMessagePreview(message: ticket['latest_message'] is Map
+              ? Map<String, dynamic>.from(ticket['latest_message'] as Map)
+              : null),
           const SizedBox(height: 12),
           Row(children: [
             _PriorityPill(value: ticket['priority']?.toString() ?? 'normal'),
@@ -1071,6 +1075,61 @@ class _TicketCard extends StatelessWidget {
           ]),
         ]),
       )),
+    );
+  }
+}
+
+class _LatestMessagePreview extends StatelessWidget {
+  const _LatestMessagePreview({required this.message});
+  final Map<String, dynamic>? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final body = message?['body']?.toString().trim() ?? '';
+    final attachments = message?['attachments'];
+    final hasAttachments = attachments is List && attachments.isNotEmpty;
+    final type = message?['message_type']?.toString() ?? '';
+    final preview = body.isNotEmpty
+        ? body
+        : hasAttachments
+            ? (type == 'attachment' ? 'Attachment' : 'Attachment')
+            : 'No messages yet';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: .55),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [
+        Icon(
+          hasAttachments && body.isEmpty
+              ? Symbols.attach_file_rounded
+              : Symbols.chat_bubble_outline_rounded,
+          size: 16,
+          color: scheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            preview,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: message == null ? scheme.onSurfaceVariant : scheme.onSurface,
+            ),
+          ),
+        ),
+        if (message?['created_at'] != null) ...[
+          const SizedBox(width: 8),
+          Text(
+            _time(message?['created_at']),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ]),
     );
   }
 }
