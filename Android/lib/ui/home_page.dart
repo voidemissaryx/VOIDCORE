@@ -53,7 +53,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _adminStatus = VoidcoreAuthService().isAdmin();
     _refreshUnreadTicketCount();
-    _ticketUnreadTimer = Timer.periodic(const Duration(seconds: 8), (_) => _refreshUnreadTicketCount());
+    _ticketUnreadTimer = Timer.periodic(const Duration(seconds: 30), (_) => _refreshUnreadTicketCount());
   }
 
   @override
