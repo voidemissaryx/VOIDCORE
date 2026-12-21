@@ -98,7 +98,7 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard>
 
   String _formatCount(int value) {
     final raw = value.toString();
-    return raw.replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'), (m) => ',');
+    return raw.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
   }
 
   Future<void> _refresh() async {
