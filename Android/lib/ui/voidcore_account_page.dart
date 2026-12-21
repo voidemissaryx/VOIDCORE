@@ -271,9 +271,8 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
 
   Future<void> _pickAvatar() async {
     try {
-      final files = await FilePicker.pickFiles(type: FileType.image, allowMultiple: false);
-      if (files.isEmpty) return;
-      final file = files.first;
+      final file = await FilePicker.pickFile(type: FileType.image);
+      if (file == null) return;
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) throw Exception('Could not read the selected image.');
       final ext = (file.extension ?? '').toLowerCase();
