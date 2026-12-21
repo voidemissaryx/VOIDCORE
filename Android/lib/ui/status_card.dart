@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -98,22 +97,17 @@ class _StatusCardState extends State<StatusCard> {
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(kHeroRadius),
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        scheme.primary.withOpacity(.12),
-                        scheme.surface.withOpacity(.48),
-                        scheme.secondary.withOpacity(.07),
-                      ],
-                    ),
-                  ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(kHeroRadius),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    scheme.primary.withOpacity(.16),
+                    scheme.surface.withOpacity(.72),
+                    scheme.secondary.withOpacity(.09),
+                  ],
                 ),
               ),
             ),
@@ -491,6 +485,12 @@ class _PowerButtonState extends State<_PowerButton> with SingleTickerProviderSta
     final v2rayOwnsTunnel = state.activeV2rayId != null || state.v2rayConnecting || state.v2rayDisconnecting || state.v2raySmartConnecting;
     final homeStatus = v2rayOwnsTunnel ? VpnStatus.disconnected : state.status;
     final busy = v2rayOwnsTunnel ? (state.v2rayConnecting || state.v2raySmartConnecting) : state.isBusy;
+    final shouldPulse = state.isConnected || busy;
+    if (shouldPulse && !_pulseController.isAnimating) {
+      _pulseController.repeat(reverse: true);
+    } else if (!shouldPulse && _pulseController.isAnimating) {
+      _pulseController.stop();
+    }
     final (Color fill, Color iconColor) = switch (homeStatus) {
       VpnStatus.connected => (_green, Colors.white),
       VpnStatus.disconnected => (
@@ -516,29 +516,31 @@ class _PowerButtonState extends State<_PowerButton> with SingleTickerProviderSta
       child: Stack(
         alignment: Alignment.center,
         children: [
-          if (state.isConnected || busy)
-            AnimatedBuilder(
-              animation: _pulseController,
-              builder: (context, child) {
-                final t = Curves.easeInOut.transform(_pulseController.value);
-                return Transform.scale(
-                  scale: 1.02 + (t * .12),
-                  child: Opacity(
-                    opacity: .48 - (t * .34),
-                    child: Container(
-                      width: _button,
-                      height: _button,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: fill,
-                          width: 2.2 - (t * .5),
+          if (shouldPulse)
+            RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: _pulseController,
+                builder: (context, child) {
+                  final t = Curves.easeInOut.transform(_pulseController.value);
+                  return Transform.scale(
+                    scale: 1.02 + (t * .12),
+                    child: Opacity(
+                      opacity: .48 - (t * .34),
+                      child: Container(
+                        width: _button,
+                        height: _button,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: fill,
+                            width: 2.2 - (t * .5),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           if (busy)
             Positioned.fill(
