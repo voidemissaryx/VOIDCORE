@@ -688,7 +688,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
     return map[ext] ?? 'application/octet-stream';
   }
 
-  Future<void> _startRecording(LongPressStartDetails details) async {
+  Future<void> _startRecordingAt(Offset position) async {
     if (_recording || _sending || _editingMessageId != null) return;
     if (!await _recorder.hasPermission()) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Microphone permission is required.')));
@@ -699,12 +699,12 @@ class _TicketChatPageState extends State<TicketChatPage> {
       await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 96000, sampleRate: 44100), path: path);
       if (!mounted) return;
       _recordingWatch..reset()..start();
-      _recordingOrigin = details.globalPosition;
+      _recordingOrigin = position;
       _recordingTicker?.cancel();
       _recordingTicker = Timer.periodic(const Duration(milliseconds: 100), (_) {
         if (mounted && !_recordingPaused) setState(() => _recordingElapsed = _recordingWatch.elapsed);
       });
-      setState(() { _recording = true; _recordingLocked = false; _recordingPaused = false; _cancelRecordingGesture = false; _recordingElapsed = Duration.zero; _emojiOpen = false; });
+      setState(() { _recording = true; _recordingLocked = true; _recordingPaused = false; _cancelRecordingGesture = false; _recordingElapsed = Duration.zero; _emojiOpen = false; });
       _composerFocus.unfocus();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not start recording: $e')));
@@ -1234,15 +1234,6 @@ class _TicketChatPageState extends State<TicketChatPage> {
         ],
       ),
       body: Column(children: [
-        Container(
-          width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          color: scheme.surfaceContainerLow,
-          child: Row(children: [
-            _StatusPill(value: ticket['status']?.toString() ?? 'open'),
-            const SizedBox(width: 8), _PriorityPill(value: ticket['priority']?.toString() ?? 'normal'),
-            const Spacer(), if (ticket['assigned_to'] != null) Text('Assigned: ${ticket['assignee'] ?? 'Staff'}', style: Theme.of(context).textTheme.labelSmall),
-          ]),
-        ),
         if (widget.admin && _notes.isNotEmpty) Container(
           constraints: const BoxConstraints(maxHeight: 112),
           width: double.infinity,
@@ -1287,7 +1278,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     ),
                     if (!own)
                       CustomPaint(
-                        size: const Size(8, 12),
+                        size: const Size(12, 18),
                         painter: _TicketBubbleTailPainter(incomingBubbleColor),
                       ),
                     ConstrainedBox(
@@ -1380,7 +1371,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                             },
                           ),
                       const SizedBox(height: 4),
-                      Row(mainAxisSize: MainAxisSize.min, children: [
+                      Row(mainAxisSize: MainAxisSize.max, mainAxisAlignment: MainAxisAlignment.end, children: [
                         Text(_time(message['created_at']), style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : incomingTextColor.withValues(alpha: .65))),
                         if (message['edited_at'] != null) ...[
                           const SizedBox(width: 5),
@@ -1471,12 +1462,18 @@ class _TicketChatPageState extends State<TicketChatPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedSize(
-              duration: const Duration(milliseconds: 220),
+              alignment: Alignment.bottomCenter,
+              duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutCubic,
               child: _emojiOpen ? Container(
                 height: 252, width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-                color: scheme.surfaceContainer,
+                decoration: BoxDecoration(
+                  color: scheme.brightness == Brightness.dark
+                      ? const Color(0xFF34363B).withValues(alpha: .96)
+                      : const Color(0xFFE2E4E8).withValues(alpha: .98),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                ),
                 child: DefaultTabController(
                   length: _emojiGroups.length,
                   child: Column(children: [
@@ -1544,16 +1541,25 @@ class _TicketChatPageState extends State<TicketChatPage> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(28),
                 child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
                     decoration: BoxDecoration(
-                      color: scheme.surface.withValues(alpha: .34),
+                      color: scheme.brightness == Brightness.dark
+                          ? const Color(0xFF777B82).withValues(alpha: .22)
+                          : const Color(0xFF777B82).withValues(alpha: .18),
                       borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: scheme.outlineVariant.withValues(alpha: .28)),
+                      border: Border.all(color: Colors.white.withValues(alpha: .10)),
                     ),
                     child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 IconButton(
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    foregroundColor: scheme.onSurfaceVariant,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(38, 38),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   tooltip: _emojiOpen ? 'Show keyboard' : 'Show emoji',
                   onPressed: _toggleEmojiKeyboard,
                   icon: AnimatedSwitcher(
@@ -1588,6 +1594,13 @@ class _TicketChatPageState extends State<TicketChatPage> {
                   ),
                 )),
                 IconButton(
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    foregroundColor: scheme.onSurfaceVariant,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(38, 38),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   tooltip: 'Attach files',
                   onPressed: _sending || _editingMessageId != null ? null : _pickFiles,
                   icon: const Icon(Symbols.attach_file_rounded),
@@ -1608,12 +1621,20 @@ class _TicketChatPageState extends State<TicketChatPage> {
                           style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: Icon(_editingMessageId != null ? Symbols.check_rounded : Symbols.send_rounded))
                       : GestureDetector(
                           key: const ValueKey('voice-message'),
-                          onLongPressStart: _startRecording,
-                          onLongPressMoveUpdate: _moveRecording,
-                          onLongPressEnd: (_) => _endRecordingGesture(),
-                          child: Tooltip(message: 'Hold to record a voice message', child: Container(width: 48, height: 48,
-                            decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
-                            child: Icon(Symbols.mic_rounded, color: scheme.onPrimary))),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _sending || _editingMessageId != null
+                              ? null
+                              : () => _startRecordingAt(Offset.zero),
+                          child: Tooltip(
+                            message: 'Tap to record a voice message',
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Center(
+                                child: Icon(Symbols.mic_rounded, color: scheme.onSurfaceVariant, size: 25),
+                              ),
+                            ),
+                          ),
                         ),
                 ),
               ]),
@@ -1638,8 +1659,8 @@ class _TicketBubbleTailPainter extends CustomPainter {
     final paint = Paint()..color = color;
     final path = Path()
       ..moveTo(size.width, 0)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
+      ..quadraticBezierTo(size.width * .18, size.height * .48, 0, size.height)
+      ..quadraticBezierTo(size.width * .62, size.height * .82, size.width, 0)
       ..close();
     canvas.drawPath(path, paint);
   }
