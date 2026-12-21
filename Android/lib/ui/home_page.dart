@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -6,7 +7,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../models/settings.dart';
 import '../state/app_state.dart';
 import 'chip_menu.dart';
-import 'config_view_page.dart';
 import 'connection_card.dart';
 import 'connection_history_page.dart';
 import 'format.dart';
@@ -90,9 +90,17 @@ class _HomePageState extends State<HomePage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
+      drawerScrimColor: Colors.black.withValues(alpha: .38),
       drawer: Drawer(
-        child: SafeArea(
-          child: Column(
+        backgroundColor: Colors.transparent,
+        child: ClipRRect(
+          borderRadius: const BorderRadius.horizontal(right: Radius.circular(28)),
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 9, sigmaY: 9),
+            child: Container(
+              color: theme.colorScheme.surface.withValues(alpha: theme.brightness == Brightness.dark ? .78 : .88),
+              child: SafeArea(
+                child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
@@ -167,6 +175,7 @@ class _HomePageState extends State<HomePage> {
                 },
               ),
               ListTile(
+                tileColor: theme.brightness == Brightness.dark ? Colors.white.withValues(alpha: .055) : scheme.surfaceContainerLow,
                 selected: _selectedDrawerTool == _DrawerTool.ipChanger,
                 selectedTileColor: scheme.primary.withValues(alpha: .14),
                 selectedColor: scheme.primary,
@@ -246,6 +255,9 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -253,11 +265,17 @@ class _HomePageState extends State<HomePage> {
         scrolledUnderElevation: 0,
         backgroundColor: theme.colorScheme.surface,
         surfaceTintColor: Colors.transparent,
-        leading: Builder(builder: (context) => IconButton(
-          tooltip: state.appearanceText('navigation', 'openMenu', 'Open navigation menu'),
-          icon: const Icon(Symbols.menu_rounded),
-          onPressed: () => Scaffold.of(context).openDrawer(),
-        )),
+        leadingWidth: 60,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: Builder(builder: (context) => IconButton(
+            tooltip: state.appearanceText('navigation', 'openMenu', 'Open navigation menu'),
+            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            padding: const EdgeInsets.all(10),
+            icon: const Icon(Symbols.menu_rounded, size: 22),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          )),
+        ),
         centerTitle: _section != _AppSection.voidCore,
         title: _section == _AppSection.voidCore
           ? const Text('VOIDCORE', maxLines: 1, overflow: TextOverflow.ellipsis)
@@ -267,7 +285,6 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(width: 4),
           IconButton(tooltip: state.appearanceText('navigation', 'connectionHistory', 'Connection history'), icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
           IconButton(tooltip: state.appearanceText('navigation', 'logs', 'Logs'), icon: const Icon(Symbols.bug_report_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LogPage()))),
-          IconButton(tooltip: state.appearanceText('navigation', 'viewConfig', 'View config'), icon: const Icon(Symbols.data_object_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConfigViewPage()))),
           FutureBuilder<bool>(future: _adminStatus, builder: (context, snapshot) {
             if (snapshot.data != true) return const SizedBox.shrink();
             return IconButton(
@@ -342,10 +359,11 @@ class _WorkspaceButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    const darkTones = [.035, .065, .09, .05];
     final background = selected
         ? scheme.primary
         : theme.brightness == Brightness.dark
-            ? scheme.surfaceContainerHighest
+            ? Colors.white.withValues(alpha: darkTones[title == 'VOIDCORE' ? 0 : title == 'V2RayNG' ? 1 : title == 'DNS Changer' ? 2 : 3])
             : scheme.surfaceContainerLow;
     final foreground = selected ? scheme.onPrimary : scheme.onSurface;
     return Padding(
