@@ -461,6 +461,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
   String? _editingMessageId;
   bool _recording = false;
   bool _emojiOpen = false;
+  bool _showScrollToBottom = false;
   static const _emojiGroups = <String, List<String>>{
     'Smileys': ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','🙃','😉','😍','🥰','😘','😎','🤔','😭','😢','😡','🥳','🤯','💀'],
     'Gestures': ['👋','🤚','✋','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👍','👎','👏','🙌','🙏','💪','🫶'],
@@ -479,11 +480,23 @@ class _TicketChatPageState extends State<TicketChatPage> {
   void initState() {
     super.initState();
     _composer.addListener(_composerChanged);
+    _scroll.addListener(_scrollChanged);
     _ticket = Map<String, dynamic>.from(widget.ticket);
     _load();
     _refreshTimer = Timer.periodic(const Duration(seconds: 2), (_) => _load(silent: true));
   }
   void _composerChanged() { if (mounted) setState(() {}); }
+
+  void _scrollChanged() {
+    if (!_scroll.hasClients || !mounted) return;
+    final show = _scroll.position.maxScrollExtent - _scroll.position.pixels > 140;
+    if (show != _showScrollToBottom) setState(() => _showScrollToBottom = show);
+  }
+
+  void _scrollToBottom() {
+    if (!_scroll.hasClients) return;
+    _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
+  }
 
   void _toggleEmojiKeyboard() {
     if (_emojiOpen) {
@@ -508,7 +521,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
   }
 
   @override
-  void dispose() { _refreshTimer?.cancel(); _composer.removeListener(_composerChanged); _composer.dispose(); _composerFocus.dispose(); _scroll.dispose(); _recorder.dispose(); _player.dispose(); super.dispose(); }
+  void dispose() { _refreshTimer?.cancel(); _composer.removeListener(_composerChanged); _scroll.removeListener(_scrollChanged); _composer.dispose(); _composerFocus.dispose(); _scroll.dispose(); _recorder.dispose(); _player.dispose(); super.dispose(); }
 
   Future<void> _load({bool silent = false}) async {
     try {
@@ -1039,16 +1052,16 @@ class _TicketChatPageState extends State<TicketChatPage> {
                       ),
                     ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (!own) Row(mainAxisSize: MainAxisSize.min, children: [
                         AccountAvatar(
                           name: (sender['username'] ?? 'VOIDCORE User').toString(),
                           photoUrl: sender['avatar_url']?.toString(),
                           radius: 11,
-                          backgroundColor: own ? scheme.onPrimary.withValues(alpha: .18) : scheme.primary.withValues(alpha: .16),
-                          foregroundColor: own ? scheme.onPrimary : scheme.primary,
+                          backgroundColor: scheme.primary.withValues(alpha: .16),
+                          foregroundColor: scheme.primary,
                         ),
                         const SizedBox(width: 7),
-                        Flexible(child: Text(own ? 'You' : (sender['username'] ?? 'VOIDCORE User').toString(), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: own ? scheme.onPrimary : incomingTextColor))),
+                        Flexible(child: Text((sender['username'] ?? 'VOIDCORE User').toString(), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: incomingTextColor))),
                         if (sender['badge'] != null) ...[
                           const SizedBox(width: 7),
                           Text(sender['badge'].toString(), style: const TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .7)),
@@ -1105,7 +1118,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                             size: 13,
                             color: scheme.onPrimary.withValues(alpha: .78)),
                         ],
-                      ]),
+                      ],)
                     ]),
                   ),
                 ),
@@ -1234,9 +1247,37 @@ class _TicketChatPageState extends State<TicketChatPage> {
                 ),
               ) : const SizedBox.shrink(),
             ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: _showScrollToBottom
+                  ? Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 18, bottom: 5),
+                        child: IconButton.filledTonal(
+                          tooltip: 'Scroll to latest',
+                          onPressed: _scrollToBottom,
+                          icon: const Icon(Symbols.keyboard_arrow_down_rounded),
+                        ),
+                      ),
+                    )
+                  : const SizedBox(height: 0),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: scheme.surface.withValues(alpha: .34),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: scheme.outlineVariant.withValues(alpha: .28)),
+                    ),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 IconButton(
                   tooltip: _emojiOpen ? 'Show keyboard' : 'Show emoji',
                   onPressed: _toggleEmojiKeyboard,
@@ -1264,17 +1305,19 @@ class _TicketChatPageState extends State<TicketChatPage> {
                   onTap: () { if (_emojiOpen) setState(() => _emojiOpen = false); },
                   decoration: InputDecoration(
                     hintText: _recording ? 'Recording voice message...' : (_editingMessageId != null ? 'Edit your message...' : 'Write a message...'),
-                    filled: true,
-                    suffixIcon: IconButton(
-                      tooltip: 'Attach files',
-                      onPressed: _sending || _editingMessageId != null ? null : _pickFiles,
-                      icon: const Icon(Symbols.attach_file_rounded),
-                    ),
-                    border: const OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide.none),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                   ),
                 )),
-                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Attach files',
+                  onPressed: _sending || _editingMessageId != null ? null : _pickFiles,
+                  icon: const Icon(Symbols.attach_file_rounded),
+                ),
+                const SizedBox(width: 2),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 230),
                   reverseDuration: const Duration(milliseconds: 180),
@@ -1292,9 +1335,9 @@ class _TicketChatPageState extends State<TicketChatPage> {
                           style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: const Icon(Symbols.mic_rounded)),
                 ),
               ]),
+                ),
+              ),
             ),
-          ],
-        )),
         if (ticket['status'] == 'closed') Padding(padding: const EdgeInsets.all(16), child: Text('This ticket is closed.', style: TextStyle(color: scheme.onSurfaceVariant))),
       ]),
     );
