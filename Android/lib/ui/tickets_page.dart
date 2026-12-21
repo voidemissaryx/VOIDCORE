@@ -1267,7 +1267,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
           )),
         ),
         Expanded(child: Stack(fit: StackFit.expand, children: [
-          CustomPaint(painter: _TelegramChatWallpaperPainter(color: scheme.primary)),
+          CustomPaint(painter: _TelegramChatWallpaperPainter(color: const Color(0xFFB58CFF))),
           _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? _ErrorState(message: _error!, onRetry: _load) : ListView.builder(
           controller: _scroll, padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
           itemCount: _messages.length,
@@ -1786,8 +1786,6 @@ class _TelegramChatWallpaperPainter extends CustomPainter {
 
   void _drawPlanet(Canvas canvas, Paint line) {
     canvas.drawCircle(const Offset(24, 26), 12, line);
-    final orbit = Path()
-      ..addOval(const Rect.fromLTWH(4, 17, 40, 18));
     canvas.drawOval(
       const Rect.fromLTWH(4, 17, 40, 18),
       line..strokeWidth = 1.05,
