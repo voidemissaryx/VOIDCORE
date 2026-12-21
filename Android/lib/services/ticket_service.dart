@@ -39,8 +39,8 @@ class TicketService {
 
   Future<Map<String, dynamic>> messages(String ticketId) async => request({'action': 'messages', 'ticketId': ticketId});
 
-  Future<Map<String, dynamic>> reply(String ticketId, String message, List<Map<String, dynamic>> attachments) async =>
-      request({'action': 'reply', 'ticketId': ticketId, 'message': message, 'attachments': attachments});
+  Future<Map<String, dynamic>> reply(String ticketId, String message, List<Map<String, dynamic>> attachments, {String? replyToId}) async =>
+      request({'action': 'reply', 'ticketId': ticketId, 'message': message, 'attachments': attachments, if (replyToId != null) 'replyToId': replyToId});
 
   Future<Map<String, dynamic>> upload(String ticketId, String name, String mime, Uint8List bytes) async {
     final init = await request({'action': 'upload-url', 'ticketId': ticketId, 'name': name, 'mime': mime, 'size': bytes.length});
