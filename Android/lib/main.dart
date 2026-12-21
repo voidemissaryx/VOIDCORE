@@ -28,9 +28,9 @@ class BpbApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppScope(
       state: state,
-      // Rebuilds only when the theme colour or mode changes (picked in Settings).
+      // Rebuilds only when the accent colour changes; VOIDCORE always uses dark mode.
       child: ListenableBuilder(
-        listenable: Listenable.merge([state.themeColor, state.themeMode]),
+        listenable: state.themeColor,
         builder: (context, _) => MaterialApp(
           title: 'VOIDCORE',
           // Keep the app's default interface in English and left-to-right,
@@ -38,9 +38,8 @@ class BpbApp extends StatelessWidget {
           locale: const Locale('en'),
           supportedLocales: const [Locale('en')],
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(Brightness.light, state.themeColor.value),
-          darkTheme: buildTheme(Brightness.dark, state.themeColor.value),
-          themeMode: state.themeMode.value,
+          theme: buildTheme(Brightness.dark, state.themeColor.value),
+          themeMode: ThemeMode.dark,
           home: const _Root(),
         ),
       ),
