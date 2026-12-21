@@ -155,21 +155,12 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard>
             children: [
               Icon(Symbols.groups_rounded, color: scheme.primary, size: 22),
               const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      hasEstimate ? 'Estimated Connected Users' : 'Connected Users',
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    Text(
-                      _count == null
-                          ? (_loading ? 'Checking live status…' : 'Live count unavailable')
-                          : hasEstimate ? '${_formatCount(realCount)} real online · ${_formatCount(estimateCount)} estimated' : 'Currently using VOIDCORE VPN',
-                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
+              const Expanded(
+                child: Text(
+                  'Connected Users',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
               Text(
