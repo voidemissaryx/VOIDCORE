@@ -1032,7 +1032,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
   Widget _inlineMessageActions(Map<String, dynamic> message) {
     final own = message['sender_id'] == _userId;
     return Padding(
-      padding: EdgeInsets.only(left: own ? 0 : 42, right: own ? 6 : 0, bottom: 8, top: 1),
+      padding: EdgeInsets.only(left: own ? 0 : 42, right: 0, bottom: 8, top: 1),
       child: _TicketGlassPill(
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1211,20 +1211,34 @@ class _TicketChatPageState extends State<TicketChatPage> {
           ),
         ),
         titleSpacing: 6,
-        title: _TicketGlassPill(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-          child: _selectedMessageIds.isNotEmpty
-              ? Text('${_selectedMessageIds.length} selected', maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800))
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(ticket['subject']?.toString() ?? 'Ticket', maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                    Text('Ticket #${ticket['ticket_number']}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
-                  ],
-                ),
+        title: SizedBox(
+          width: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: _selectedMessageIds.isNotEmpty
+                ? Text(
+                    '${_selectedMessageIds.length} selected',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        ticket['subject']?.toString() ?? 'Ticket',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                      ),
+                      Text(
+                        'Ticket #${ticket['ticket_number']}',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+          ),
         ),
         actions: [
           if (_selectedMessageIds.isNotEmpty)
@@ -1548,39 +1562,24 @@ class _TicketChatPageState extends State<TicketChatPage> {
                 ),
               ) : const SizedBox.shrink(),
             ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              child: _showScrollToBottom
-                  ? Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 18, bottom: 5),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: BackdropFilter(
-                            filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: scheme.brightness == Brightness.dark
-                                    ? const Color(0xFF777B82).withValues(alpha: .22)
-                                    : const Color(0xFF777B82).withValues(alpha: .18),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white.withValues(alpha: .10)),
-                              ),
-                              child: IconButton(
-                                tooltip: 'Scroll to latest',
-                                onPressed: _scrollToBottom,
-                                color: scheme.onSurfaceVariant,
-                                icon: const Icon(Symbols.keyboard_arrow_down_rounded),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  : const SizedBox(height: 0),
-            ),
+            if (_showScrollToBottom)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 18, bottom: 12),
+                  child: Material(
+                    color: scheme.surfaceContainerHigh,
+                    shape: const CircleBorder(),
+                    elevation: 3,
+                    child: IconButton(
+                      tooltip: 'Scroll to latest',
+                      onPressed: _scrollToBottom,
+                      color: scheme.onSurface,
+                      icon: const Icon(Symbols.keyboard_arrow_down_rounded),
+                    ),
+                  ),
+                ),
+              ),
             if (_recording)
               _recordingBar(scheme)
             else
@@ -1707,9 +1706,9 @@ class _TicketBubbleTailPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = color;
     final path = Path()
-      ..moveTo(size.width, 0)
-      ..quadraticBezierTo(size.width * .18, size.height * .48, 0, size.height)
-      ..quadraticBezierTo(size.width * .62, size.height * .82, size.width, 0)
+      ..moveTo(0, size.height * .52)
+      ..quadraticBezierTo(size.width * .38, size.height * .30, size.width, 0)
+      ..quadraticBezierTo(size.width * .72, size.height * .78, size.width, size.height)
       ..close();
     canvas.drawPath(path, paint);
   }
