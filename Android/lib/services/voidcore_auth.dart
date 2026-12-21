@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'auth_validators.dart';
@@ -212,6 +213,39 @@ class VoidcoreAuthService {
       throw Exception(_friendlyAuthError(d));
     }
     return d;
+  }
+
+  Future<String> uploadAvatar(Uint8List bytes, {required String extension, required String mime}) async {
+    if (!isConfigured) throw Exception('Account service is not configured.');
+    if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) throw Exception('Choose an image smaller than 5 MB.');
+    final user = await currentUser();
+    final id = user?['id']?.toString() ?? '';
+    if (id.isEmpty || user?['_offline_session'] == true) throw Exception('Sign in with an active internet connection to change your photo.');
+    final token = await _getAccessToken();
+    if (token == null) throw Exception('Your session expired. Sign in again.');
+    final safeExtension = extension.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    if (!const {'jpg', 'jpeg', 'png', 'webp'}.contains(safeExtension)) throw Exception('Use a JPG, PNG, or WEBP image.');
+    final path = '$id/avatar.$safeExtension';
+    final response = await http.post(
+      Uri.parse('$_base/storage/v1/object/avatars/$path'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': mime, 'x-upsert': 'true'},
+      body: bytes,
+    ).timeout(const Duration(minutes: 1));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = _map(response.body);
+      throw Exception((detail['message'] ?? detail['error'] ?? 'Avatar upload failed').toString());
+    }
+    final url = '$_base/storage/v1/object/public/avatars/$path?v=${DateTime.now().millisecondsSinceEpoch}';
+    await updateUser({'data': {'avatar_url': url}});
+    final updated = await currentUser();
+    if (updated != null) await _storage.write(key: _cachedUser, value: jsonEncode(updated));
+    return url;
+  }
+
+  Future<void> removeAvatar() async {
+    await updateUser({'data': {'avatar_url': null}});
+    final updated = await currentUser();
+    if (updated != null) await _storage.write(key: _cachedUser, value: jsonEncode(updated));
   }
 
   Future<void> updateUsername(String username) async {
