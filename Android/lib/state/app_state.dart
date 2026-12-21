@@ -571,7 +571,7 @@ class AppState extends ChangeNotifier {
     unawaited(refreshUsage());
     unawaited(refreshLanIp());
     _lanTimer = Timer.periodic(
-      const Duration(seconds: 30),
+      const Duration(seconds: 5),
       (_) => refreshLanIp(),
     );
   }
