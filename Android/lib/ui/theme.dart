@@ -66,13 +66,20 @@ ThemeData buildTheme(Brightness brightness, ThemeColor color, {double fontSizeFa
 
 ThemeData _buildTheme(ColorScheme scheme) {
   final inputDecoration = InputDecorationTheme(
+    filled: true,
+    fillColor: scheme.surface.withOpacity(.58),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(kInputRadius),
-      filled: true,
-      fillColor: scheme.surface.withOpacity(.58),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(kInputRadius), borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(.35))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(kInputRadius), borderSide: BorderSide(color: scheme.primary.withOpacity(.8), width: 1.5)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(.35)),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(kInputRadius),
+      borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(.35)),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(kInputRadius),
+      borderSide: BorderSide(color: scheme.primary.withOpacity(.8), width: 1.5),
     ),
   );
   return ThemeData(
@@ -83,7 +90,7 @@ ThemeData _buildTheme(ColorScheme scheme) {
       contentPadding: EdgeInsets.symmetric(horizontal: 20),
     ),
     // Superellipse corners for every card and dialog.
-    cardTheme: CardThemeData(shape: roundedShape(kCardRadius), elevation: 0, margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5)),
+    cardTheme: CardThemeData(color: scheme.surface.withOpacity(.72), shape: roundedShape(kCardRadius, side: BorderSide(color: scheme.outlineVariant.withOpacity(.30))), elevation: 0, margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5)),
     dialogTheme: DialogThemeData(shape: roundedShape(kDialogRadius)),
     // One style for every text and dropdown field. For filled fields instead of outlined:
     // InputDecorationTheme(filled: true, border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: …)).
