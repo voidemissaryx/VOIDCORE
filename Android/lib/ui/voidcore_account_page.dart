@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import '../widgets/account_avatar.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -22,6 +24,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
   final _confirm = TextEditingController();
   final _verificationCode = TextEditingController();
   bool _creating = false, _busy = false, _hide = true, _loading = true, _forgotPassword = false;
+  bool _avatarBusy = false;
   bool _awaitingVerification = false;
   bool _signInCodeSent = false;
   bool _resetCodeSent = false;
@@ -266,6 +269,40 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     await _run(() async { await _auth.updatePassword(value); return 'Password updated successfully.'; });
   }
 
+  Future<void> _pickAvatar() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: false, withData: true);
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.single;
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) throw Exception('Could not read the selected image.');
+      final ext = (file.extension ?? '').toLowerCase();
+      final mime = switch (ext) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'jpg' || 'jpeg' => 'image/jpeg',
+        _ => '',
+      };
+      if (mime.isEmpty) throw Exception('Choose a JPG, PNG, or WEBP image.');
+      setState(() => _avatarBusy = true);
+      await _auth.uploadAvatar(bytes, extension: ext, mime: mime);
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile photo updated.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_error(e))));
+    } finally {
+      if (mounted) setState(() => _avatarBusy = false);
+    }
+  }
+
+  Future<void> _removeAvatar() async {
+    await _run(() async {
+      await _auth.removeAvatar();
+      await _load();
+      return 'Profile photo removed.';
+    });
+  }
+
   Future<void> _signOut() async {
     await _run(() async {
       await _auth.signOut();
@@ -325,18 +362,37 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
               if (!VoidcoreAuthService.isConfigured)
                 const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('Account service is not configured in this build.')))
               else if (_user != null) ...[
-                Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
-                  const CircleAvatar(radius: 42, backgroundColor: Color(0xFF251642),
-                    child: Icon(Symbols.person_rounded, size: 48, color: Color(0xFFC49AFF))),
-                  const SizedBox(height: 12),
-                  Text(username, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Text(email, style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
-                  const SizedBox(height: 12),
-                  Chip(avatar: Icon(verified ? Symbols.verified_rounded : Symbols.mark_email_unread_rounded, size: 18,
-                    color: verified ? Colors.green : scheme.onSurfaceVariant),
-                    label: Text(verified ? 'VERIFIED ACCOUNT' : 'EMAIL VERIFICATION PENDING')),
-                ]))),
+                Card(clipBehavior: Clip.antiAlias, child: Column(children: [
+                  Container(height: 76, decoration: BoxDecoration(gradient: LinearGradient(
+                    begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    colors: [scheme.primary.withValues(alpha: .85), scheme.tertiary.withValues(alpha: .48), scheme.surfaceContainerHigh],
+                  ))),
+                  Transform.translate(offset: const Offset(0, -38), child: Column(children: [
+                    Stack(alignment: Alignment.bottomRight, children: [
+                      AccountAvatar(name: username, photoUrl: (metadata is Map ? metadata['avatar_url'] : null)?.toString(), radius: 43, backgroundColor: const Color(0xFF251642)),
+                      Material(color: scheme.primary, shape: const CircleBorder(), child: InkWell(
+                        customBorder: const CircleBorder(), onTap: _avatarBusy ? null : _pickAvatar,
+                        child: Padding(padding: const EdgeInsets.all(8), child: _avatarBusy
+                          ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+                          : Icon(Symbols.camera_alt_rounded, size: 17, color: scheme.onPrimary)),
+                      )),
+                    ]),
+                    const SizedBox(height: 10),
+                    Text(username, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text(email, style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
+                    const SizedBox(height: 10),
+                    Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
+                      Chip(avatar: Icon(verified ? Symbols.verified_rounded : Symbols.mark_email_unread_rounded, size: 18,
+                        color: verified ? Colors.green : scheme.onSurfaceVariant),
+                        label: Text(verified ? 'VERIFIED' : 'NOT VERIFIED')),
+                      if ((metadata is Map ? metadata['avatar_url'] : null) != null)
+                        ActionChip(avatar: const Icon(Symbols.delete_outline_rounded, size: 17), label: const Text('Remove photo'),
+                          onPressed: _avatarBusy || _busy ? null : _removeAvatar),
+                    ]),
+                  ])),
+                  const SizedBox(height: 0),
+                ])),
                 const SizedBox(height: 16),
                 Card(child: Column(children: [
                   ListTile(leading: const Icon(Symbols.alternate_email_rounded), title: Text(appState.appearanceText('account', 'usernameLabel', 'Username')),
