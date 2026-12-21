@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/voidcore_auth.dart';
@@ -15,9 +16,12 @@ class AdminServicesPage extends StatefulWidget {
 class _AdminServicesPageState extends State<AdminServicesPage> {
   final _auth = VoidcoreAuthService();
   final _message = TextEditingController();
+  final _manualCount = TextEditingController(text: '0');
   bool _enabled = true;
   bool _maintenance = false;
   bool _forceUpdateEnabled = true;
+  bool _randomizedConnectedUsers = false;
+  bool _manualConnectedUsers = false;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -39,6 +43,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
   void dispose() {
     _refreshTimer?.cancel();
     _message.dispose();
+    _manualCount.dispose();
     super.dispose();
   }
 
@@ -52,6 +57,9 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
         _enabled = service['enabled'] != false;
         _maintenance = service['maintenance'] == true;
         _forceUpdateEnabled = service['force_update_enabled'] != false;
+        _randomizedConnectedUsers = service['randomized_connected_users'] == true;
+        _manualConnectedUsers = service['manual_connected_users'] == true;
+        _manualCount.text = ((service['manual_connected_users_count'] as num?)?.toInt() ?? 0).toString();
         _message.text = (service['message'] ?? '').toString();
         _updatedAt = DateTime.tryParse((service['updated_at'] ?? '').toString())?.toLocal();
         _loading = false;
@@ -69,6 +77,9 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
         'enabled': _enabled,
         'maintenance': _maintenance,
         'force_update_enabled': _forceUpdateEnabled,
+        'randomized_connected_users': _randomizedConnectedUsers,
+        'manual_connected_users': _manualConnectedUsers,
+        'manual_connected_users_count': int.tryParse(_manualCount.text.trim()) ?? 0,
         'message': _message.text.trim(),
       });
       final service = Map<String, dynamic>.from(result['service'] as Map? ?? {});
@@ -151,6 +162,47 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
               subtitle: const Text('Show a maintenance notice and block new connections.'),
               value: _maintenance,
               onChanged: _saving ? null : (value) => setState(() => _maintenance = value),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Column(children: [
+            SwitchListTile(
+              secondary: const Icon(Symbols.groups_rounded),
+              title: const Text('Randomized Connected Users'),
+              subtitle: const Text('Show a clearly labeled estimate that changes every 2 seconds based on Iran local time. Real VPN connections are never changed.'),
+              value: _randomizedConnectedUsers,
+              onChanged: _saving ? null : (value) => setState(() => _randomizedConnectedUsers = value),
+            ),
+            const Divider(height: 1, indent: 16, endIndent: 16),
+            SwitchListTile(
+              secondary: const Icon(Symbols.tune_rounded),
+              title: const Text('Manual Connected Users'),
+              subtitle: const Text('Add a fixed manual estimate to the real online count. It is shown separately from real connections.'),
+              value: _manualConnectedUsers,
+              onChanged: _saving ? null : (value) => setState(() => _manualConnectedUsers = value),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: TextField(
+                controller: _manualCount,
+                enabled: !_saving && _manualConnectedUsers,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Manual estimated users',
+                  hintText: '0',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Text(
+                'The home screen labels this as an estimate and displays the real online count separately.',
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
             ),
           ]),
         ),
