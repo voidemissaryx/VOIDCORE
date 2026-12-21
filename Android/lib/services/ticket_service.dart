@@ -30,7 +30,7 @@ class TicketService {
   }
 
   Future<List<Map<String, dynamic>>> list({bool admin = false, String? status, String? priority, bool unassigned = false}) async {
-    final data = await request({'action': 'list', if (admin && status != null) 'status': status, if (admin && priority != null) 'priority': priority, if (admin && unassigned) 'unassigned': true});
+    final data = await request({'action': 'list', if (admin) 'admin': true, if (admin && status != null) 'status': status, if (admin && priority != null) 'priority': priority, if (admin && unassigned) 'unassigned': true});
     return (data['tickets'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
