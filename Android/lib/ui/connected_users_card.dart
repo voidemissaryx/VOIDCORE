@@ -23,6 +23,7 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard>
   bool _loading = true;
   bool _requestInFlight = false;
   Timer? _estimateTimer;
+  Timer? _settingsRefreshTimer;
   bool _randomizedEnabled = false;
   bool _manualEnabled = false;
   int _manualCount = 0;
@@ -41,6 +42,7 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard>
     _loadEstimateSettings();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
     _estimateTimer = Timer.periodic(const Duration(seconds: 2), (_) => _advanceEstimate());
+    _settingsRefreshTimer = Timer.periodic(const Duration(seconds: 15), (_) => _loadEstimateSettings());
   }
 
   Future<void> _loadEstimateSettings() async {
@@ -88,7 +90,9 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard>
       final next = band.descending
           ? _randomizedCount - step
           : _randomizedCount + (increase ? step : -step);
-      _randomizedCount = next.clamp(band.min, band.max);
+      _randomizedCount = band.descending && next < band.min
+          ? band.max
+          : next.clamp(band.min, band.max);
     });
   }
 
@@ -119,6 +123,7 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard>
   void dispose() {
     _timer?.cancel();
     _estimateTimer?.cancel();
+    _settingsRefreshTimer?.cancel();
     _pulseController.dispose();
     super.dispose();
   }
