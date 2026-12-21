@@ -1706,49 +1706,161 @@ class _TelegramChatWallpaperPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color.withValues(alpha: .075)
+    final background = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color(0xFF090810),
+          Color(0xFF160D27),
+          Color(0xFF0D0B16),
+          Color(0xFF1B1030),
+        ],
+        stops: [0, .34, .72, 1],
+      ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, background);
+
+    // Telegram-inspired tiled doodle wallpaper: transparent-style line art
+    // over a deep black / violet gradient, kept subtle behind messages.
+    final line = Paint()
+      ..color = color.withValues(alpha: .16)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.35
-      ..strokeCap = StrokeCap.round;
-    const stepX = 116.0;
-    const stepY = 124.0;
-    for (var row = 0; row * stepY < size.height + stepY; row++) {
-      for (var col = 0; col * stepX < size.width + stepX; col++) {
-        final x = col * stepX + (row.isEven ? 8 : 54);
-        final y = row * stepY + 12;
-        final variant = (row * 3 + col) % 5;
-        if (variant == 0) {
-          canvas.drawCircle(Offset(x + 20, y + 22), 12, paint);
-          canvas.drawArc(Rect.fromCircle(center: Offset(x + 20, y + 22), radius: 6), .4, 4.8, false, paint);
-        } else if (variant == 1) {
-          final star = Path()
-            ..moveTo(x + 20, y + 4)..lineTo(x + 25, y + 17)
-            ..lineTo(x + 39, y + 20)..lineTo(x + 25, y + 24)
-            ..lineTo(x + 20, y + 38)..lineTo(x + 16, y + 24)
-            ..lineTo(x + 3, y + 20)..lineTo(x + 16, y + 17)..close();
-          canvas.drawPath(star, paint);
-        } else if (variant == 2) {
-          final wave = Path()..moveTo(x + 2, y + 20)..cubicTo(x + 12, y + 2, x + 27, y + 40, x + 39, y + 19);
-          canvas.drawPath(wave, paint);
-          canvas.drawCircle(Offset(x + 21, y + 20), 3, paint);
-        } else if (variant == 3) {
-          final cloud = Path()
-            ..moveTo(x + 4, y + 29)..cubicTo(x - 2, y + 18, x + 8, y + 9, x + 17, y + 14)
-            ..cubicTo(x + 22, y + 2, x + 40, y + 9, x + 37, y + 22)
-            ..cubicTo(x + 48, y + 31, x + 30, y + 36, x + 4, y + 29);
-          canvas.drawPath(cloud, paint);
-        } else {
-          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + 5, y + 8, 30, 25), const Radius.circular(8)), paint);
-          canvas.drawLine(Offset(x + 12, y + 16), Offset(x + 28, y + 16), paint);
-          canvas.drawLine(Offset(x + 12, y + 23), Offset(x + 23, y + 23), paint);
+      ..strokeWidth = 1.25
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final softFill = Paint()
+      ..color = color.withValues(alpha: .055)
+      ..style = PaintingStyle.fill;
+
+    const tileW = 104.0;
+    const tileH = 108.0;
+    for (var row = -1; row * tileH < size.height + tileH; row++) {
+      for (var col = -1; col * tileW < size.width + tileW; col++) {
+        final x = col * tileW + (row.isEven ? 8 : 55);
+        final y = row * tileH + 8;
+        canvas.save();
+        canvas.translate(x, y);
+        switch ((row * 7 + col * 3).abs() % 7) {
+          case 0:
+            _drawChatBubble(canvas, line, softFill);
+            break;
+          case 1:
+            _drawPlanet(canvas, line);
+            break;
+          case 2:
+            _drawSparkle(canvas, line);
+            break;
+          case 3:
+            _drawPaperPlane(canvas, line);
+            break;
+          case 4:
+            _drawHeadphones(canvas, line);
+            break;
+          case 5:
+            _drawMoon(canvas, line);
+            break;
+          default:
+            _drawHeart(canvas, line);
+            break;
         }
+        canvas.restore();
       }
     }
   }
 
+  void _drawChatBubble(Canvas canvas, Paint line, Paint fill) {
+    final bubble = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(7, 12, 35, 25),
+      const Radius.circular(9),
+    );
+    canvas.drawRRect(bubble, fill);
+    canvas.drawRRect(bubble, line);
+    final tail = Path()
+      ..moveTo(16, 36)
+      ..lineTo(12, 43)
+      ..lineTo(25, 37);
+    canvas.drawPath(tail, line);
+    canvas.drawLine(const Offset(15, 21), const Offset(33, 21), line);
+    canvas.drawLine(const Offset(15, 28), const Offset(28, 28), line);
+  }
+
+  void _drawPlanet(Canvas canvas, Paint line) {
+    canvas.drawCircle(const Offset(24, 26), 12, line);
+    final orbit = Path()
+      ..addOval(const Rect.fromLTWH(4, 17, 40, 18));
+    canvas.drawOval(
+      const Rect.fromLTWH(4, 17, 40, 18),
+      line..strokeWidth = 1.05,
+    );
+    canvas.drawCircle(const Offset(34, 15), 2.3, line..style = PaintingStyle.fill);
+    line.style = PaintingStyle.stroke;
+  }
+
+  void _drawSparkle(Canvas canvas, Paint line) {
+    final path = Path()
+      ..moveTo(24, 4)
+      ..quadraticBezierTo(26, 20, 42, 22)
+      ..quadraticBezierTo(26, 24, 24, 41)
+      ..quadraticBezierTo(22, 24, 6, 22)
+      ..quadraticBezierTo(22, 20, 24, 4);
+    canvas.drawPath(path, line);
+    canvas.drawCircle(const Offset(43, 8), 2.2, line);
+    canvas.drawCircle(const Offset(7, 40), 1.8, line);
+  }
+
+  void _drawPaperPlane(Canvas canvas, Paint line) {
+    final path = Path()
+      ..moveTo(5, 25)
+      ..lineTo(44, 8)
+      ..lineTo(31, 43)
+      ..lineTo(24, 29)
+      ..close();
+    canvas.drawPath(path, line);
+    canvas.drawLine(const Offset(24, 29), const Offset(44, 8), line);
+    canvas.drawLine(const Offset(24, 29), const Offset(20, 38), line);
+  }
+
+  void _drawHeadphones(Canvas canvas, Paint line) {
+    final arc = Path()
+      ..moveTo(9, 29)
+      ..lineTo(9, 23)
+      ..cubicTo(9, 3, 39, 3, 39, 23)
+      ..lineTo(39, 29);
+    canvas.drawPath(arc, line);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTWH(6, 25, 8, 15), const Radius.circular(4)),
+      line,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTWH(34, 25, 8, 15), const Radius.circular(4)),
+      line,
+    );
+  }
+
+  void _drawMoon(Canvas canvas, Paint line) {
+    final crescent = Path()
+      ..moveTo(31, 7)
+      ..cubicTo(13, 7, 7, 31, 23, 40)
+      ..cubicTo(10, 42, 3, 31, 5, 20)
+      ..cubicTo(7, 7, 21, 1, 31, 7);
+    canvas.drawPath(crescent, line);
+    canvas.drawCircle(const Offset(39, 12), 2, line);
+    canvas.drawCircle(const Offset(39, 34), 1.5, line);
+  }
+
+  void _drawHeart(Canvas canvas, Paint line) {
+    final heart = Path()
+      ..moveTo(24, 40)
+      ..cubicTo(19, 35, 6, 26, 7, 17)
+      ..cubicTo(8, 7, 20, 6, 24, 16)
+      ..cubicTo(29, 6, 41, 7, 42, 17)
+      ..cubicTo(43, 26, 30, 35, 24, 40);
+    canvas.drawPath(heart, line);
+  }
+
   @override
-  bool shouldRepaint(covariant _TelegramChatWallpaperPainter oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(covariant _TelegramChatWallpaperPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _TicketBubbleTailPainter extends CustomPainter {
