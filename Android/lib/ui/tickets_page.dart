@@ -322,8 +322,6 @@ class _TicketChatPageState extends State<TicketChatPage> {
         nextMessages.removeWhere((m) => m['id'] == optimistic['id']);
         nextMessages.add(optimistic);
       }
-      final previousIds = _messages.map((m) => m['id']).toSet();
-      final hasIncoming = _hasLoadedMessages && nextMessages.any((m) => !previousIds.contains(m['id']) && m['sender_id'] != _userId);
       setState(() {
         _userId = user?['id']?.toString();
         _ticket = Map<String, dynamic>.from(data['ticket'] as Map);
@@ -332,7 +330,6 @@ class _TicketChatPageState extends State<TicketChatPage> {
         _notes = (data['notes'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _loading = false; _error = null;
       });
-      if (hasIncoming && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('New support reply received.')));
       WidgetsBinding.instance.addPostFrameCallback((_) { if (_scroll.hasClients && !silent) _scroll.jumpTo(_scroll.position.maxScrollExtent); });
     } catch (e) { if (mounted) setState(() { _error = e.toString().replaceFirst('Exception: ', ''); _loading = false; }); }
   }
