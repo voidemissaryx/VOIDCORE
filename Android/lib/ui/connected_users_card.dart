@@ -92,7 +92,7 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard>
           : _randomizedCount + (increase ? step : -step);
       _randomizedCount = band.descending && next < band.min
           ? band.max
-          : next.clamp(band.min, band.max);
+          : next.clamp(band.min, band.max).toInt();
     });
   }
 
