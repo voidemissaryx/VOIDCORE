@@ -38,19 +38,14 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard>
     _requestInFlight = true;
     try {
       final count = await _auth.getOnlineUserCount();
-      if (mounted && (count != _count || _loading)) {
+      if (mounted) {
         setState(() {
           _count = count;
           _loading = false;
         });
-        if (count != null && !_pulseController.isAnimating) {
-          _pulseController.repeat();
-        } else if (count == null && _pulseController.isAnimating) {
-          _pulseController.stop();
-        }
       }
     } catch (_) {
-      if (mounted && _loading) setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     } finally {
       _requestInFlight = false;
     }
