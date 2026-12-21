@@ -433,6 +433,22 @@ class _TicketGlassPanel extends StatelessWidget {
   }
 }
 
+class _PulsingSendButton extends StatefulWidget {
+  const _PulsingSendButton({required this.onPressed});
+  final VoidCallback onPressed;
+  @override State<_PulsingSendButton> createState() => _PulsingSendButtonState();
+}
+class _PulsingSendButtonState extends State<_PulsingSendButton> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 850))..repeat(reverse: true);
+  @override void dispose() { _pulse.dispose(); super.dispose(); }
+  @override Widget build(BuildContext context) => ScaleTransition(
+    scale: Tween<double>(begin: .92, end: 1.08).animate(CurvedAnimation(parent: _pulse, curve: Curves.easeInOut)),
+    child: IconButton.filled(tooltip: 'Send voice message', onPressed: widget.onPressed,
+      style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary),
+      icon: const Icon(Symbols.send_rounded)),
+  );
+}
+
 class TicketChatPage extends StatefulWidget {
   const TicketChatPage({super.key, required this.ticket, this.admin = false});
   final Map<String, dynamic> ticket;
@@ -460,6 +476,13 @@ class _TicketChatPageState extends State<TicketChatPage> {
   Map<String, dynamic>? _replyTo;
   String? _editingMessageId;
   bool _recording = false;
+  bool _recordingLocked = false;
+  bool _recordingPaused = false;
+  bool _cancelRecordingGesture = false;
+  Offset? _recordingOrigin;
+  final Stopwatch _recordingWatch = Stopwatch();
+  Timer? _recordingTicker;
+  Duration _recordingElapsed = Duration.zero;
   bool _emojiOpen = false;
   bool _showScrollToBottom = false;
   static const _emojiGroups = <String, List<String>>{
@@ -521,7 +544,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
   }
 
   @override
-  void dispose() { _refreshTimer?.cancel(); _composer.removeListener(_composerChanged); _scroll.removeListener(_scrollChanged); _composer.dispose(); _composerFocus.dispose(); _scroll.dispose(); _recorder.dispose(); _player.dispose(); super.dispose(); }
+  void dispose() { _refreshTimer?.cancel(); _recordingTicker?.cancel(); _composer.removeListener(_composerChanged); _scroll.removeListener(_scrollChanged); _composer.dispose(); _composerFocus.dispose(); _scroll.dispose(); _recorder.dispose(); _player.dispose(); super.dispose(); }
 
   Future<void> _load({bool silent = false}) async {
     try {
@@ -580,26 +603,88 @@ class _TicketChatPageState extends State<TicketChatPage> {
     return map[ext] ?? 'application/octet-stream';
   }
 
-  Future<void> _toggleRecording() async {
-    if (_recording) {
-      final path = await _recorder.stop();
-      setState(() => _recording = false);
-      if (path != null) {
-        final file = File(path);
-        final bytes = await file.readAsBytes();
-        setState(() => _pending.add({'name': 'Voice message.m4a', 'mime': 'audio/mp4', 'size': bytes.length, 'bytes': bytes}));
-        try { await file.delete(); } catch (_) {}
-      }
-      return;
-    }
+  Future<void> _startRecording(LongPressStartDetails details) async {
+    if (_recording || _sending || _editingMessageId != null) return;
     if (!await _recorder.hasPermission()) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Microphone permission is required.')));
       return;
     }
     final path = '${Directory.systemTemp.path}/voidcore-ticket-${DateTime.now().millisecondsSinceEpoch}.m4a';
-    await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 96000, sampleRate: 44100), path: path);
-    if (mounted) setState(() => _recording = true);
+    try {
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 96000, sampleRate: 44100), path: path);
+      if (!mounted) return;
+      _recordingWatch..reset()..start();
+      _recordingOrigin = details.globalPosition;
+      _recordingTicker?.cancel();
+      _recordingTicker = Timer.periodic(const Duration(milliseconds: 100), (_) {
+        if (mounted && !_recordingPaused) setState(() => _recordingElapsed = _recordingWatch.elapsed);
+      });
+      setState(() { _recording = true; _recordingLocked = false; _recordingPaused = false; _cancelRecordingGesture = false; _recordingElapsed = Duration.zero; _emojiOpen = false; });
+      _composerFocus.unfocus();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not start recording: $e')));
+    }
   }
+  void _moveRecording(LongPressMoveUpdateDetails details) {
+    if (!_recording || _recordingLocked || _recordingOrigin == null) return;
+    final dx = details.globalPosition.dx - _recordingOrigin!.dx;
+    final dy = details.globalPosition.dy - _recordingOrigin!.dy;
+    if (dy < -75) setState(() { _recordingLocked = true; _cancelRecordingGesture = false; });
+    else { final cancel = dx < -75; if (cancel != _cancelRecordingGesture) setState(() => _cancelRecordingGesture = cancel); }
+  }
+  Future<void> _endRecordingGesture() async {
+    if (!_recording || _recordingLocked) return;
+    await _finishRecording(cancel: _cancelRecordingGesture);
+  }
+  Future<void> _toggleRecordingPause() async {
+    if (!_recording) return;
+    try {
+      if (_recordingPaused) { await _recorder.resume(); _recordingWatch.start(); }
+      else { await _recorder.pause(); _recordingWatch.stop(); }
+      if (mounted) setState(() => _recordingPaused = !_recordingPaused);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not change recording state: $e')));
+    }
+  }
+  Future<void> _finishRecording({required bool cancel}) async {
+    if (!_recording) return;
+    _recordingTicker?.cancel(); _recordingWatch.stop();
+    final durationMs = _recordingWatch.elapsedMilliseconds;
+    String? path;
+    try { path = await _recorder.stop(); } catch (_) {}
+    if (mounted) setState(() { _recording = false; _recordingLocked = false; _recordingPaused = false; _cancelRecordingGesture = false; _recordingOrigin = null; _recordingElapsed = Duration.zero; });
+    if (path == null) return;
+    final file = File(path);
+    if (cancel) { try { await file.delete(); } catch (_) {} return; }
+    try {
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() => _pending.add({'name': 'Voice message.m4a', 'mime': 'audio/mp4', 'size': bytes.length, 'bytes': bytes, 'duration_ms': durationMs}));
+      try { await file.delete(); } catch (_) {}
+      await _send();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not prepare voice message: $e')));
+    }
+  }
+  String _recordingClock(Duration value) {
+    final tenths = (value.inMilliseconds % 1000) ~/ 100;
+    return '${value.inMinutes.toString().padLeft(2, '0')}:${(value.inSeconds % 60).toString().padLeft(2, '0')}.$tenths';
+  }
+  Widget _recordingBar(ColorScheme scheme) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+    child: Row(children: [
+      if (!_recordingLocked) Icon(_cancelRecordingGesture ? Symbols.keyboard_arrow_left_rounded : Symbols.mic_rounded, color: _cancelRecordingGesture ? Colors.red : Colors.redAccent),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(_cancelRecordingGesture ? 'Slide to cancel' : (_recordingPaused ? 'Recording paused' : 'Recording voice message'), style: TextStyle(fontWeight: FontWeight.w700, color: _cancelRecordingGesture ? Colors.red : scheme.onSurface)),
+        Text(_recordingClock(_recordingElapsed), style: TextStyle(fontFeatures: const [ui.FontFeature.tabularFigures()], color: scheme.onSurfaceVariant, fontSize: 12)),
+      ])),
+      if (_recordingLocked) ...[
+        IconButton.filledTonal(tooltip: _recordingPaused ? 'Resume recording' : 'Pause recording', onPressed: _toggleRecordingPause, icon: Icon(_recordingPaused ? Symbols.play_arrow_rounded : Symbols.pause_rounded)),
+        const SizedBox(width: 8), _PulsingSendButton(onPressed: () => _finishRecording(cancel: false)),
+      ] else const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Icon(Symbols.swipe_left_rounded, color: Colors.redAccent)),
+    ]),
+  );
 
   Future<void> _send() async {
     if (_sending) return;
@@ -1285,6 +1370,9 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     )
                   : const SizedBox(height: 0),
             ),
+            if (_recording)
+              _recordingBar(scheme)
+            else
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
               child: ClipRRect(
@@ -1352,8 +1440,15 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     : (_composer.text.trim().isNotEmpty || _pending.isNotEmpty)
                       ? IconButton.filled(key: const ValueKey('send-message'), onPressed: _sending ? null : _send,
                           style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: Icon(_editingMessageId != null ? Symbols.check_rounded : Symbols.send_rounded))
-                      : IconButton.filled(key: const ValueKey('voice-message'), onPressed: _sending ? null : _toggleRecording,
-                          style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: const Icon(Symbols.mic_rounded)),
+                      : GestureDetector(
+                          key: const ValueKey('voice-message'),
+                          onLongPressStart: _startRecording,
+                          onLongPressMoveUpdate: _moveRecording,
+                          onLongPressEnd: (_) => _endRecordingGesture(),
+                          child: Tooltip(message: 'Hold to record a voice message', child: Container(width: 48, height: 48,
+                            decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+                            child: Icon(Symbols.mic_rounded, color: scheme.onPrimary))),
+                        ),
                 ),
               ]),
                 ),
