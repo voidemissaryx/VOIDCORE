@@ -1109,7 +1109,11 @@ class _TicketChatPageState extends State<TicketChatPage> {
                       ),
                       const SizedBox(height: 4),
                       Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text('${_time(message['created_at'])}${message['edited_at'] != null ? '  •  edited' : ''}', style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : incomingTextColor.withValues(alpha: .65))),
+                        Text(_time(message['created_at']), style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : incomingTextColor.withValues(alpha: .65))),
+                        if (message['edited_at'] != null) ...[
+                          const SizedBox(width: 5),
+                          Text('edited', style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : incomingTextColor.withValues(alpha: .65))),
+                        ],
                         if (own) ...[
                           const SizedBox(width: 5),
                           Icon(message['local_pending'] == true
