@@ -433,6 +433,90 @@ class _TicketGlassPanel extends StatelessWidget {
   }
 }
 
+class _VoiceMessagePlayer extends StatefulWidget {
+  const _VoiceMessagePlayer({required this.file, required this.own, required this.resolveUrl});
+  final Map<String, dynamic> file;
+  final bool own;
+  final Future<Uri> Function() resolveUrl;
+  @override State<_VoiceMessagePlayer> createState() => _VoiceMessagePlayerState();
+}
+class _VoiceMessagePlayerState extends State<_VoiceMessagePlayer> {
+  late final AudioPlayer _audio = AudioPlayer();
+  StreamSubscription<Duration>? _positionSub;
+  StreamSubscription<Duration>? _durationSub;
+  StreamSubscription<PlayerState>? _stateSub;
+  Duration _position = Duration.zero;
+  Duration _duration = Duration.zero;
+  bool _playing = false;
+  bool _loading = false;
+  @override void initState() {
+    super.initState();
+    final recorded = (widget.file['duration_ms'] as num?)?.toInt() ?? 0;
+    if (recorded > 0) _duration = Duration(milliseconds: recorded);
+    _positionSub = _audio.onPositionChanged.listen((v) { if (mounted) setState(() => _position = v); });
+    _durationSub = _audio.onDurationChanged.listen((v) { if (mounted) setState(() => _duration = v); });
+    _stateSub = _audio.onPlayerStateChanged.listen((v) {
+      if (mounted) setState(() => _playing = v == PlayerState.playing);
+    });
+    _audio.onPlayerComplete.listen((_) { if (mounted) setState(() { _playing = false; _position = _duration; }); });
+  }
+  Future<void> _toggle() async {
+    if (_loading) return;
+    if (_playing) { await _audio.pause(); return; }
+    if (_position > Duration.zero && _position < _duration) { await _audio.resume(); return; }
+    setState(() => _loading = true);
+    try {
+      final uri = await widget.resolveUrl();
+      await _audio.play(UrlSource(uri.toString()));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not play voice message: $e')));
+    } finally { if (mounted) setState(() => _loading = false); }
+  }
+  String _clock(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return h > 0 ? '${h.toString().padLeft(2, '0')}:$m:$s' : '$m:$s';
+  }
+  @override void dispose() {
+    _positionSub?.cancel(); _durationSub?.cancel(); _stateSub?.cancel(); _audio.dispose(); super.dispose();
+  }
+  @override Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = widget.own ? scheme.onPrimary : scheme.onSurface;
+    final totalMs = _duration.inMilliseconds;
+    final currentMs = _position.inMilliseconds.clamp(0, totalMs > 0 ? totalMs : 0);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: _loading ? null : _toggle,
+          icon: _loading
+            ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: foreground))
+            : Icon(_playing ? Symbols.pause_circle_filled_rounded : Symbols.play_circle_filled_rounded, color: foreground, size: 30),
+        ),
+        SizedBox(width: 190, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(trackHeight: 3, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5), overlayShape: const RoundSliderOverlayShape(overlayRadius: 10)),
+            child: Slider(
+              min: 0, max: totalMs > 0 ? totalMs.toDouble() : 1,
+              value: totalMs > 0 ? currentMs.toDouble() : 0,
+              onChanged: totalMs <= 0 ? null : (v) => setState(() => _position = Duration(milliseconds: v.round())),
+              onChangeEnd: totalMs <= 0 ? null : (v) => _audio.seek(Duration(milliseconds: v.round())),
+              activeColor: foreground, inactiveColor: foreground.withValues(alpha: .25),
+            ),
+          ),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text(_clock(_position), style: TextStyle(fontSize: 10, color: foreground.withValues(alpha: .8))),
+            Text(_clock(_duration), style: TextStyle(fontSize: 10, color: foreground.withValues(alpha: .8))),
+          ]),
+        ])),
+      ]),
+    );
+  }
+}
+
 class _PulsingSendButton extends StatefulWidget {
   const _PulsingSendButton({required this.onPressed});
   final VoidCallback onPressed;
@@ -1199,16 +1283,23 @@ class _TicketChatPageState extends State<TicketChatPage> {
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(message['body'].toString(), style: TextStyle(color: own ? scheme.onPrimary : incomingTextColor, height: 1.35)),
                       ),
-                      for (var j = 0; j < attachments.length; j++) _AttachmentTile(
-                        file: attachments[j], own: own,
-                        onTap: () => _attachmentAction(message, j, attachments[j]),
-                        onOpenMedia: () => _openMedia(attachments[j]),
-                        resolveUrl: () => _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString()),
-                        onPlay: () async {
-                          final uri = await _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString());
-                          await _player.stop(); await _player.play(UrlSource(uri.toString()));
-                        },
-                      ),
+                      for (var j = 0; j < attachments.length; j++)
+                        if ((attachments[j]['mime']?.toString() ?? '').startsWith('audio/'))
+                          _VoiceMessagePlayer(
+                            file: attachments[j], own: own,
+                            resolveUrl: () => _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString()),
+                          )
+                        else
+                          _AttachmentTile(
+                            file: attachments[j], own: own,
+                            onTap: () => _attachmentAction(message, j, attachments[j]),
+                            onOpenMedia: () => _openMedia(attachments[j]),
+                            resolveUrl: () => _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString()),
+                            onPlay: () async {
+                              final uri = await _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString());
+                              await _player.stop(); await _player.play(UrlSource(uri.toString()));
+                            },
+                          ),
                       const SizedBox(height: 4),
                       Row(mainAxisSize: MainAxisSize.min, children: [
                         Text(_time(message['created_at']), style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : incomingTextColor.withValues(alpha: .65))),
