@@ -600,7 +600,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
         ListTile(leading: const Icon(Symbols.reply_rounded), title: const Text('Reply'), onTap: () => Navigator.pop(ctx, 'reply')),
         if (own) ListTile(leading: const Icon(Symbols.edit_rounded), title: const Text('Edit'), onTap: () => Navigator.pop(ctx, 'edit')),
         ListTile(leading: const Icon(Symbols.delete_outline_rounded, color: Colors.red), title: const Text('Delete'), onTap: () => Navigator.pop(ctx, 'delete')),
-        ListTile(leading: const Icon(Symbols.content_copy_rounded), title: const Text('Copy text'), onTap: () => Navigator.pop(ctx, 'copy')),
+        ListTile(leading: const Icon(Symbols.content_copy_rounded), title: const Text('Copy'), onTap: () => Navigator.pop(ctx, 'copy')),
       ])),
     );
     if (!mounted || action == null) return;
