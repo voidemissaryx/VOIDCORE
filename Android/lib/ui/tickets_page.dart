@@ -685,7 +685,13 @@ class _TicketChatPageState extends State<TicketChatPage> {
                       ]),
                       if (message['reply_to_id'] != null) ...[
                         Builder(builder: (context) {
-                          final parent = _messages.where((m) => m['id'].toString() == message['reply_to_id'].toString()).firstOrNull;
+                          Map<String, dynamic>? parent;
+                          for (final candidate in _messages) {
+                            if (candidate['id'].toString() == message['reply_to_id'].toString()) {
+                              parent = candidate;
+                              break;
+                            }
+                          }
                           final parentSender = parent?['sender'] is Map ? (parent!['sender'] as Map)['username']?.toString() : null;
                           return Container(
                             width: double.infinity,
