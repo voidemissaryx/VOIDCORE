@@ -445,6 +445,7 @@ class _VoiceMessagePlayerState extends State<_VoiceMessagePlayer> {
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<Duration>? _durationSub;
   StreamSubscription<PlayerState>? _stateSub;
+  StreamSubscription<void>? _completeSub;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   bool _playing = false;
@@ -458,7 +459,7 @@ class _VoiceMessagePlayerState extends State<_VoiceMessagePlayer> {
     _stateSub = _audio.onPlayerStateChanged.listen((v) {
       if (mounted) setState(() => _playing = v == PlayerState.playing);
     });
-    _audio.onPlayerComplete.listen((_) { if (mounted) setState(() { _playing = false; _position = _duration; }); });
+    _completeSub = _audio.onPlayerComplete.listen((_) { if (mounted) setState(() { _playing = false; _position = _duration; }); });
   }
   Future<void> _toggle() async {
     if (_loading) return;
@@ -479,7 +480,7 @@ class _VoiceMessagePlayerState extends State<_VoiceMessagePlayer> {
     return h > 0 ? '${h.toString().padLeft(2, '0')}:$m:$s' : '$m:$s';
   }
   @override void dispose() {
-    _positionSub?.cancel(); _durationSub?.cancel(); _stateSub?.cancel(); _audio.dispose(); super.dispose();
+    _positionSub?.cancel(); _durationSub?.cancel(); _stateSub?.cancel(); _completeSub?.cancel(); _audio.dispose(); super.dispose();
   }
   @override Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
