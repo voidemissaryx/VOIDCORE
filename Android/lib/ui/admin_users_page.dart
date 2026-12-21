@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../services/voidcore_auth.dart';
 
@@ -77,6 +78,8 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     final tag = user['tag'] is Map ? Map<String, dynamic>.from(user['tag'] as Map) : <String, dynamic>{};
     final tagName = TextEditingController(text: (tag['name'] ?? '').toString());
     var selectedColor = _parseTagColor(tag['color']?.toString()) ?? const Color(0xFF9B72F2);
+    final tagHex = TextEditingController(text: _colorHex(selectedColor));
+    var invalidHex = false;
     final current = user['permissions'] is Map
         ? Map<String, dynamic>.from(user['permissions'] as Map)
         : <String, dynamic>{};
@@ -115,10 +118,37 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                         context: dialogContext,
                         builder: (_) => _FullColorPicker(initialColor: selectedColor),
                       );
-                      if (color != null) refresh(() => selectedColor = color);
+                      if (color != null) refresh(() {
+                        selectedColor = color;
+                        tagHex.text = _colorHex(color);
+                        invalidHex = false;
+                      });
                     },
                     icon: Icon(Symbols.palette_rounded, color: selectedColor),
                     label: const Text('Choose tag color'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: tagHex,
+                    maxLength: 7,
+                    textCapitalization: TextCapitalization.characters,
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[#0-9A-Fa-f]'))],
+                    decoration: InputDecoration(
+                      labelText: 'HEX color',
+                      hintText: '#9B72F2',
+                      counterText: '',
+                      errorText: invalidHex ? 'Enter a valid HEX code, e.g. #9B72F2' : null,
+                      suffixIcon: IconButton(
+                        tooltip: 'Copy HEX code',
+                        onPressed: () => Clipboard.setData(ClipboardData(text: tagHex.text.trim().toUpperCase())),
+                        icon: const Icon(Symbols.content_copy_rounded),
+                      ),
+                    ),
+                    onChanged: (value) => refresh(() {
+                      final parsed = _parseTagColor(value.trim());
+                      invalidHex = parsed == null;
+                      if (parsed != null) selectedColor = parsed;
+                    }),
                   ),
                   const SizedBox(height: 6),
                   Container(
@@ -196,7 +226,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
               child: const Text('Remove Tag'),
             ),
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save changes')),
+            FilledButton(onPressed: invalidHex ? null : () => Navigator.pop(dialogContext, true), child: const Text('Save changes')),
           ],
         ),
       ),
@@ -221,6 +251,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
       }
     }
     tagName.dispose();
+    tagHex.dispose();
   }
 
   Color? _parseTagColor(String? value) {
