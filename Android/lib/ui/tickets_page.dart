@@ -520,38 +520,113 @@ class _TicketChatPageState extends State<TicketChatPage> {
     }
   }
 
-  Future<void> _messageMenu(Map<String, dynamic> message) async {
-    final own = message['sender_id'] == _userId;
-    final action = await showModalBottomSheet<String>(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [
-      ListTile(leading: const Icon(Symbols.reply_rounded), title: const Text('Reply'), onTap: () => Navigator.pop(ctx, 'reply')),
-      ListTile(leading: const Icon(Symbols.content_copy_rounded), title: const Text('Copy message'), onTap: () => Navigator.pop(ctx, 'copy')),
-      if (own || widget.admin) ListTile(leading: const Icon(Symbols.edit_rounded), title: const Text('Edit message'), onTap: () => Navigator.pop(ctx, 'edit')),
-      if (own || widget.admin) ListTile(leading: const Icon(Symbols.delete_outline_rounded, color: Colors.red), title: const Text('Delete message'), onTap: () => Navigator.pop(ctx, 'delete')),
-    ])));
-    if (action == 'reply') {
-      setState(() => _replyTo = Map<String, dynamic>.from(message));
-      _composerFocus.requestFocus();
-    } else if (action == 'edit') {
-      final controller = TextEditingController(text: message['body']?.toString() ?? '');
-      final updated = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Edit message'), content: TextField(controller: controller, minLines: 2, maxLines: 7, maxLength: 10000), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save'))]));
-      controller.dispose();
-      if (updated != null && updated.isNotEmpty && updated != (message['body']?.toString() ?? '')) { await _service.updateMessage('${_ticket!['id']}', message['id'].toString(), updated); await _load(); }
-    } else if (action == 'copy') {
-      // Clipboard support is provided by Flutter's built-in services.
-      await Clipboard.setData(ClipboardData(text: message['body']?.toString() ?? ''));
-    } else if (action == 'delete') {
-      final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-        title: const Text('Delete message?'),
-        content: const Text('This message and its attachments will be permanently removed.'),
+  final Set<String> _selectedMessageIds = <String>{};
+
+  bool _canManageMessage(Map<String, dynamic> message) =>
+      widget.admin || message['sender_id'] == _userId;
+
+  void _toggleMessageSelection(Map<String, dynamic> message) {
+    final id = message['id']?.toString();
+    if (id == null || id.startsWith('pending-')) return;
+    setState(() {
+      if (!_selectedMessageIds.add(id)) _selectedMessageIds.remove(id);
+    });
+  }
+
+  void _clearMessageSelection() {
+    if (_selectedMessageIds.isEmpty) return;
+    setState(() => _selectedMessageIds.clear());
+  }
+
+  Future<void> _replyToMessage(Map<String, dynamic> message) async {
+    _clearMessageSelection();
+    setState(() => _replyTo = Map<String, dynamic>.from(message));
+    _composerFocus.requestFocus();
+  }
+
+  Future<void> _editMessage(Map<String, dynamic> message) async {
+    if (!_canManageMessage(message)) return;
+    _clearMessageSelection();
+    final controller = TextEditingController(text: message['body']?.toString() ?? '');
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit message'),
+        content: TextField(controller: controller, minLines: 2, maxLines: 7, maxLength: 10000),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted) return;
+    if (updated != null && updated.isNotEmpty && updated != (message['body']?.toString() ?? '')) {
+      try {
+        await _service.updateMessage('${_ticket!['id']}', message['id'].toString(), updated);
+        await _load();
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      }
+    }
+  }
+
+  Future<void> _deleteSelectedMessages() async {
+    final ids = _selectedMessageIds.toList();
+    if (ids.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${ids.length} message${ids.length == 1 ? '' : 's'}?'),
+        content: const Text('Selected messages and their attachments will be permanently removed.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), style: FilledButton.styleFrom(backgroundColor: Colors.red), child: const Text('Delete')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
         ],
-      ));
-      if (confirmed == true) {
-        await _service.deleteMessage('${_ticket!['id']}', message['id'].toString());
-        await _load();
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      for (final id in ids) {
+        await _service.deleteMessage('${_ticket!['id']}', id);
       }
+      _clearMessageSelection();
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      await _load();
+    }
+  }
+
+  Future<void> _messageMenu(Map<String, dynamic> message) async {
+    if (_selectedMessageIds.isNotEmpty) {
+      _toggleMessageSelection(message);
+      return;
+    }
+    _toggleMessageSelection(message);
+  }
+
+  Future<void> _messageToolbarAction(String action) async {
+    if (_selectedMessageIds.isEmpty) return;
+    if (action == 'delete') {
+      await _deleteSelectedMessages();
+      return;
+    }
+    if (_selectedMessageIds.length != 1) return;
+    final id = _selectedMessageIds.first;
+    Map<String, dynamic>? message;
+    for (final item in _messages) {
+      if (item['id'].toString() == id) { message = item; break; }
+    }
+    if (message == null) { _clearMessageSelection(); return; }
+    if (action == 'reply') {
+      await _replyToMessage(message);
+    } else if (action == 'edit') {
+      await _editMessage(message);
     }
   }
 
@@ -623,16 +698,32 @@ class _TicketChatPageState extends State<TicketChatPage> {
         : const Color(0xFF202124);
     return Scaffold(
       appBar: AppBar(
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(ticket['subject']?.toString() ?? 'Ticket', maxLines: 1, overflow: TextOverflow.ellipsis),
-          Text('Ticket #${ticket['ticket_number']}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
-        ]),
-        actions: [PopupMenuButton<String>(
-          tooltip: 'Ticket options',
-          icon: const Icon(Symbols.more_vert_rounded),
-          onSelected: _handleTicketAction,
-          itemBuilder: (_) => _ticketMenuItems(),
-        )],
+        leading: _selectedMessageIds.isNotEmpty
+            ? IconButton(tooltip: 'Cancel selection', onPressed: _clearMessageSelection, icon: const Icon(Symbols.close_rounded))
+            : null,
+        title: _selectedMessageIds.isNotEmpty
+            ? Text('${_selectedMessageIds.length} selected')
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(ticket['subject']?.toString() ?? 'Ticket', maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text('Ticket #${ticket['ticket_number']}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+              ]),
+        actions: _selectedMessageIds.isNotEmpty
+            ? [
+                if (_selectedMessageIds.length == 1) ...[
+                  IconButton(tooltip: 'Reply', onPressed: () => _messageToolbarAction('reply'), icon: const Icon(Symbols.reply_rounded)),
+                  if (_messages.any((m) => m['id'].toString() == _selectedMessageIds.first && _canManageMessage(m)))
+                    IconButton(tooltip: 'Edit', onPressed: () => _messageToolbarAction('edit'), icon: const Icon(Symbols.edit_rounded)),
+                ],
+                IconButton(tooltip: 'Delete', onPressed: _deleteSelectedMessages, icon: const Icon(Symbols.delete_outline_rounded)),
+              ]
+            : [
+                PopupMenuButton<String>(
+                  tooltip: 'Ticket options',
+                  icon: const Icon(Symbols.more_vert_rounded),
+                  onSelected: _handleTicketAction,
+                  itemBuilder: (_) => _ticketMenuItems(),
+                ),
+              ],
       ),
       body: Column(children: [
         Container(
@@ -739,10 +830,20 @@ class _TicketChatPageState extends State<TicketChatPage> {
                   ),
                 ),
               );
+            final selected = _selectedMessageIds.contains(message['id']?.toString());
             return GestureDetector(
               key: ValueKey(message['id']),
               onLongPress: () => _messageMenu(message),
-              child: message['local_pending'] == true
+              onTap: _selectedMessageIds.isNotEmpty ? () => _toggleMessageSelection(message) : null,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                decoration: BoxDecoration(
+                  color: selected ? scheme.primary.withValues(alpha: .14) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(20),
+                  border: selected ? Border.all(color: scheme.primary, width: 1.5) : null,
+                ),
+                padding: selected ? const EdgeInsets.all(4) : EdgeInsets.zero,
+                child: message['local_pending'] == true
                   ? TweenAnimationBuilder<double>(
                       tween: Tween(begin: 0, end: 1),
                       duration: const Duration(milliseconds: 320),
@@ -757,6 +858,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                       child: bubble,
                     )
                   : bubble,
+                ),
             );
           },
         )),
