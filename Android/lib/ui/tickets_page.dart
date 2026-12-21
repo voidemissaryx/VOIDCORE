@@ -753,7 +753,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
             ? [
                 if (_selectedMessageIds.length == 1) ...[
                   IconButton(tooltip: 'Reply', onPressed: () => _messageToolbarAction('reply'), icon: const Icon(Symbols.reply_rounded)),
-                  if (_messages.any((m) => m['id'].toString() == _selectedMessageIds.first && _canManageMessage(m)))
+                  if (_messages.any((m) => m['id'].toString() == _selectedMessageIds.first && m['sender_id'] == _userId))
                     IconButton(tooltip: 'Edit', onPressed: () => _messageToolbarAction('edit'), icon: const Icon(Symbols.edit_rounded)),
                 ],
                 if (_selectedMessageIds.every((id) => _messages.any((m) => m['id'].toString() == id && _canManageMessage(m))))
