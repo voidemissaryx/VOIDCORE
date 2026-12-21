@@ -620,7 +620,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Delete ${ids.length} message${ids.length == 1 ? '' : 's'}?'),
-        content: const Text('Selected messages and their attachments will be permanently removed.'),
+        content: const Text('Selected messages will be removed only from your chat.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
@@ -669,6 +669,9 @@ class _TicketChatPageState extends State<TicketChatPage> {
       await _replyToMessage(message);
     } else if (action == 'edit') {
       await _editMessage(message);
+    } else if (action == 'copy') {
+      final text = message['body']?.toString() ?? '';
+      if (text.isNotEmpty) await Clipboard.setData(ClipboardData(text: text));
     }
   }
 
@@ -753,11 +756,12 @@ class _TicketChatPageState extends State<TicketChatPage> {
             ? [
                 if (_selectedMessageIds.length == 1) ...[
                   IconButton(tooltip: 'Reply', onPressed: () => _messageToolbarAction('reply'), icon: const Icon(Symbols.reply_rounded)),
+                  IconButton(tooltip: 'Copy', onPressed: () => _messageToolbarAction('copy'), icon: const Icon(Symbols.copy_all_rounded)),
                   if (_messages.any((m) => m['id'].toString() == _selectedMessageIds.first && m['sender_id'] == _userId))
                     IconButton(tooltip: 'Edit', onPressed: () => _messageToolbarAction('edit'), icon: const Icon(Symbols.edit_rounded)),
                 ],
-                if (_selectedMessageIds.every((id) => _messages.any((m) => m['id'].toString() == id && _canManageMessage(m))))
-                  IconButton(tooltip: 'Delete', onPressed: _deleteSelectedMessages, icon: const Icon(Symbols.delete_outline_rounded)),
+                if (_selectedMessageIds.isNotEmpty)
+                  IconButton(tooltip: 'Delete for me', onPressed: _deleteSelectedMessages, icon: const Icon(Symbols.delete_outline_rounded)),
               ]
             : [
                 PopupMenuButton<String>(
@@ -880,7 +884,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
             return GestureDetector(
               key: ValueKey(message['id']),
               onLongPress: () => _messageMenu(message),
-              onTap: _selectedMessageIds.isNotEmpty ? () => _toggleMessageSelection(message) : () => _showMessageActions(message),
+              onTap: _selectedMessageIds.isNotEmpty ? () => _toggleMessageSelection(message) : null,
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 decoration: BoxDecoration(
