@@ -279,7 +279,7 @@ class _CreateTicketPageState extends State<CreateTicketPage> {
                   ),
                 ),
               ),
-              icon: const Icon(Symbols.info_outline_rounded),
+              icon: const Icon(Icons.info_outline_rounded),
             ),
           ),
         ],
