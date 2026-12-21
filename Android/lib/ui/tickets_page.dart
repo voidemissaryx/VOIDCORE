@@ -1033,6 +1033,642 @@ class _TicketChatPageState extends State<TicketChatPage> {
             final message = _messages[i];
             final own = message['sender_id'] == _userId;
             final sender = message['sender'] is Map ? Map<String, dynamic>.from(message['sender']) : <String, dynamic>{};
+            final senderTag = sender['tag'] is Map ? Map<String, dynamic>.from(sender['tag'] as Map) : <String, dynamic>{};
+            final senderTagHex = senderTag['color']?.toString() ?? '';
+            final senderTagColor = RegExp(r'^#[0-9A-Fa-f]{6}
+            final bubble = Align(
+                alignment: own ? Alignment.centerRight : Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .82),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      gradient: own ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [scheme.primary, Color.lerp(scheme.primary, scheme.tertiary, .28)!]) : null,
+                      color: own ? null : incomingBubbleColor,
+                      border: own ? null : Border.all(color: scheme.outlineVariant.withValues(alpha: .45)),
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: scheme.brightness == Brightness.dark ? .12 : .045), blurRadius: 12, offset: const Offset(0, 4))],
+                      borderRadius: BorderRadius.only(
+                        topLeft: const Radius.circular(18), topRight: const Radius.circular(18),
+                        bottomLeft: Radius.circular(own ? 18 : 4), bottomRight: Radius.circular(own ? 4 : 18),
+                      ),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (!own) Row(mainAxisSize: MainAxisSize.min, children: [
+                        AccountAvatar(
+                          name: (sender['username'] ?? 'VOIDCORE User').toString(),
+                          photoUrl: sender['avatar_url']?.toString(),
+                          radius: 11,
+                          backgroundColor: scheme.primary.withValues(alpha: .16),
+                          foregroundColor: scheme.primary,
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(child: Text((sender['username'] ?? 'VOIDCORE User').toString(), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: incomingTextColor))),
+                        if (senderTag['name'] != null && senderTag['name'].toString().trim().isNotEmpty && senderTagColor != null) ...[
+                          const SizedBox(width: 7),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: senderTagColor.withValues(alpha: .16),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: senderTagColor.withValues(alpha: .42), width: .7),
+                            ),
+                            child: Text(
+                              senderTag['name'].toString().toUpperCase(),
+                              style: TextStyle(color: senderTagColor, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .35),
+                            ),
+                          ),
+                        ],
+                        if (sender['badge'] != null) ...[
+                          const SizedBox(width: 7),
+                          Text(sender['badge'].toString(), style: const TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                        ],
+                      ]),
+                      if (message['reply_to_id'] != null) ...[
+                        Builder(builder: (context) {
+                          Map<String, dynamic>? parent;
+                          for (final candidate in _messages) {
+                            if (candidate['id'].toString() == message['reply_to_id'].toString()) {
+                              parent = candidate;
+                              break;
+                            }
+                          }
+                          final parentSender = parent?['sender'] is Map ? (parent!['sender'] as Map)['username']?.toString() : null;
+                          return Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(top: 7, bottom: 2),
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: (own ? scheme.onPrimary : scheme.primary).withValues(alpha: .10),
+                              border: Border(left: BorderSide(color: own ? scheme.onPrimary : scheme.primary, width: 3)),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(parentSender ?? 'Reply', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: own ? scheme.onPrimary : scheme.primary)),
+                              Text(parent == null ? 'Original message unavailable' : ((parent['body']?.toString().isNotEmpty == true) ? parent['body'].toString() : 'Attachment'), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: own ? scheme.onPrimary : incomingTextColor)),
+                            ]),
+                          );
+                        }),
+                      ],
+                      if ((message['body'] ?? '').toString().isNotEmpty) Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(message['body'].toString(), style: TextStyle(color: own ? scheme.onPrimary : incomingTextColor, height: 1.35)),
+                      ),
+                      for (var j = 0; j < attachments.length; j++) _AttachmentTile(
+                        file: attachments[j], own: own,
+                        onTap: () => _attachmentAction(message, j, attachments[j]),
+                        onOpenMedia: () => _openMedia(attachments[j]),
+                        resolveUrl: () => _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString()),
+                        onPlay: () async {
+                          final uri = await _service.downloadUrl('${ticket['id']}', attachments[j]['path'].toString());
+                          await _player.stop(); await _player.play(UrlSource(uri.toString()));
+                        },
+                      ),
+                      const SizedBox(height: 4),
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(_time(message['created_at']), style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : incomingTextColor.withValues(alpha: .65))),
+                        if (message['edited_at'] != null) ...[
+                          const SizedBox(width: 5),
+                          Text('edited', style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : incomingTextColor.withValues(alpha: .65))),
+                        ],
+                        if (own) ...[
+                          const SizedBox(width: 5),
+                          Icon(message['local_pending'] == true
+                              ? Symbols.schedule_rounded
+                              : (message['read_by_other'] == true ? Symbols.done_all_rounded : Symbols.done_rounded),
+                            size: 13,
+                            color: scheme.onPrimary.withValues(alpha: .78)),
+                        ],
+                      ],)
+                    ]),
+                  ),
+                ),
+              );
+            final selected = _selectedMessageIds.contains(message['id']?.toString());
+            return GestureDetector(
+              key: ValueKey(message['id']),
+              onLongPress: () => _messageMenu(message),
+              onTap: _selectedMessageIds.isNotEmpty ? () => _toggleMessageSelection(message) : () => _showMessageActions(message),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                decoration: BoxDecoration(
+                  color: selected ? scheme.primary.withValues(alpha: .14) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(20),
+                  border: selected ? Border.all(color: scheme.primary, width: 1.5) : null,
+                ),
+                padding: selected ? const EdgeInsets.symmetric(vertical: 3) : EdgeInsets.zero,
+                child: Row(
+                  children: [
+                    if (_selectedMessageIds.isNotEmpty && !own)
+                      _MessageSelectionControl(selected: selected, color: scheme.primary, onTap: () => _toggleMessageSelection(message)),
+                    Expanded(
+                      child: message['local_pending'] == true
+                        ? TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 1),
+                            duration: const Duration(milliseconds: 320),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, value, child) => Opacity(
+                              opacity: value,
+                              child: Transform.translate(
+                                offset: Offset(18 * (1 - value), 14 * (1 - value)),
+                                child: child,
+                              ),
+                            ),
+                            child: bubble,
+                          )
+                        : bubble,
+                    ),
+                    if (_selectedMessageIds.isNotEmpty && own)
+                      _MessageSelectionControl(selected: selected, color: scheme.primary, onTap: () => _toggleMessageSelection(message)),
+                  ],
+                ),
+                ),
+            );
+          },
+        )),
+        if (_editingMessageId != null) Container(
+          width: double.infinity, margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: scheme.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(12), border: Border(left: BorderSide(color: scheme.primary, width: 3))),
+          child: Row(children: [Icon(Symbols.edit_rounded, color: scheme.primary, size: 18), const SizedBox(width: 8), const Expanded(child: Text('Editing message', style: TextStyle(fontWeight: FontWeight.w800))), IconButton(onPressed: _cancelEdit, icon: const Icon(Symbols.close_rounded))]),
+        ),
+        if (_replyTo != null && _editingMessageId == null) Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(12),
+            border: Border(left: BorderSide(color: scheme.primary, width: 3)),
+          ),
+          child: Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Replying to ${(_replyTo!['sender'] is Map ? (_replyTo!['sender'] as Map)['username'] : null) ?? (_replyTo!['sender_id'] == _userId ? 'You' : 'Support')}', style: TextStyle(fontWeight: FontWeight.w800, color: scheme.primary, fontSize: 12)),
+              Text((_replyTo!['body']?.toString().isNotEmpty == true) ? _replyTo!['body'].toString() : 'Attachment', maxLines: 1, overflow: TextOverflow.ellipsis),
+            ])),
+            IconButton(tooltip: 'Cancel reply', onPressed: () => setState(() => _replyTo = null), icon: const Icon(Symbols.close_rounded)),
+          ]),
+        ),
+        if (_pending.isNotEmpty) SizedBox(height: 80, child: ListView(
+          scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          children: [for (var i=0;i<_pending.length;i++) Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: InputChip(label: SizedBox(width: 110, child: Text(_pending[i]['name'].toString(), overflow: TextOverflow.ellipsis)), onDeleted: () => setState(() => _pending.removeAt(i))),
+          )],
+        )),
+        if (ticket['status'] != 'closed') SafeArea(top: false, child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: _emojiOpen ? Container(
+                height: 252, width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                color: scheme.surfaceContainer,
+                child: DefaultTabController(
+                  length: _emojiGroups.length,
+                  child: Column(children: [
+                    Row(children: [
+                      const Expanded(child: Text('Emoji', style: TextStyle(fontWeight: FontWeight.w800))),
+                      Text('VOIDCORE', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    ]),
+                    const SizedBox(height: 8),
+                    Expanded(child: Column(children: [
+                      TabBar(
+                        isScrollable: true, tabAlignment: TabAlignment.start,
+                        labelColor: scheme.primary, unselectedLabelColor: scheme.onSurfaceVariant,
+                        indicatorColor: scheme.primary, dividerColor: Colors.transparent,
+                        tabs: _emojiGroups.keys.map((name) => Tab(text: name)).toList(),
+                      ),
+                      Expanded(
+                        child: TabBarView(
+                          children: _emojiGroups.values.map((items) {
+                            return GridView.builder(
+                              padding: const EdgeInsets.only(top: 8),
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 8,
+                                mainAxisSpacing: 2,
+                                crossAxisSpacing: 2,
+                              ),
+                              itemCount: items.length,
+                              itemBuilder: (context, index) => InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () => _insertEmoji(items[index]),
+                                child: Center(
+                                  child: Text(items[index], style: const TextStyle(fontSize: 25)),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ])),
+                  ]),
+                ),
+              ) : const SizedBox.shrink(),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: _showScrollToBottom
+                  ? Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 18, bottom: 5),
+                        child: IconButton.filledTonal(
+                          tooltip: 'Scroll to latest',
+                          onPressed: _scrollToBottom,
+                          icon: const Icon(Symbols.keyboard_arrow_down_rounded),
+                        ),
+                      ),
+                    )
+                  : const SizedBox(height: 0),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: scheme.surface.withValues(alpha: .34),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: scheme.outlineVariant.withValues(alpha: .28)),
+                    ),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                IconButton(
+                  tooltip: _emojiOpen ? 'Show keyboard' : 'Show emoji',
+                  onPressed: _toggleEmojiKeyboard,
+                  icon: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    reverseDuration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutBack,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => RotationTransition(
+                      turns: Tween<double>(begin: .22, end: 0).animate(animation),
+                      child: ScaleTransition(
+                        scale: Tween<double>(begin: .65, end: 1).animate(animation),
+                        child: FadeTransition(opacity: animation, child: child),
+                      ),
+                    ),
+                    child: Icon(
+                      _emojiOpen ? Symbols.keyboard_rounded : Symbols.emoji_emotions_rounded,
+                      key: ValueKey(_emojiOpen ? 'keyboard-toggle-icon' : 'emoji-toggle-icon'),
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Expanded(child: TextField(
+                  controller: _composer, focusNode: _composerFocus, minLines: 1, maxLines: 5,
+                  onTap: () { if (_emojiOpen) setState(() => _emojiOpen = false); },
+                  decoration: InputDecoration(
+                    hintText: _recording ? 'Recording voice message...' : (_editingMessageId != null ? 'Edit your message...' : 'Write a message...'),
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                  ),
+                )),
+                IconButton(
+                  tooltip: 'Attach files',
+                  onPressed: _sending || _editingMessageId != null ? null : _pickFiles,
+                  icon: const Icon(Symbols.attach_file_rounded),
+                ),
+                const SizedBox(width: 2),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 230),
+                  reverseDuration: const Duration(milliseconds: 180),
+                  transitionBuilder: (child, animation) => RotationTransition(
+                    turns: Tween<double>(begin: .18, end: 0).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutBack)),
+                    child: ScaleTransition(scale: animation, child: FadeTransition(opacity: animation, child: child)),
+                  ),
+                  child: _recording
+                    ? IconButton.filled(key: const ValueKey('stop-recording'), onPressed: _sending ? null : _toggleRecording,
+                        style: IconButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white), icon: const Icon(Symbols.stop_rounded))
+                    : (_composer.text.trim().isNotEmpty || _pending.isNotEmpty)
+                      ? IconButton.filled(key: const ValueKey('send-message'), onPressed: _sending ? null : _send,
+                          style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: Icon(_editingMessageId != null ? Symbols.check_rounded : Symbols.send_rounded))
+                      : IconButton.filled(key: const ValueKey('voice-message'), onPressed: _sending ? null : _toggleRecording,
+                          style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: const Icon(Symbols.mic_rounded)),
+                ),
+              ]),
+                ),
+              ),
+            ),
+        if (ticket['status'] == 'closed') Padding(padding: const EdgeInsets.all(16), child: Text('This ticket is closed.', style: TextStyle(color: scheme.onSurfaceVariant))),
+      ]),
+    );
+  }
+}
+
+class _MessageSelectionControl extends StatelessWidget {
+  const _MessageSelectionControl({
+    required this.selected,
+    required this.color,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 34,
+    child: Center(
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: selected ? color : Colors.transparent,
+            border: Border.all(
+              color: selected ? color : Theme.of(context).colorScheme.outline,
+              width: 1.7,
+            ),
+          ),
+          child: selected
+              ? const Icon(Icons.check, size: 15, color: Colors.white)
+              : null,
+        ),
+      ),
+    ),
+  );
+}
+
+class AdminTicketsPage extends StatelessWidget {
+  const AdminTicketsPage({super.key});
+  @override
+  Widget build(BuildContext context) => const TicketInboxPage(admin: true);
+}
+
+class _TicketCard extends StatelessWidget {
+  const _TicketCard({required this.ticket, required this.admin, required this.onTap, this.onAction});
+  final Map<String, dynamic> ticket;
+  final bool admin;
+  final VoidCallback onTap;
+  final ValueChanged<String>? onAction;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Card(
+      margin: EdgeInsets.zero, elevation: 0, color: scheme.surfaceContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65))),
+      child: InkWell(borderRadius: BorderRadius.circular(18), onTap: onTap, child: Padding(
+        padding: const EdgeInsets.all(15),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Text('#${ticket['ticket_number']}', style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800)),
+            if (admin && ((ticket['unread_count'] as num?)?.toInt() ?? 0) > 0) ...[
+              const SizedBox(width: 8),
+              Container(
+                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                alignment: Alignment.center,
+                child: Text(
+                  ((ticket['unread_count'] as num?)?.toInt() ?? 0) > 99
+                      ? '99+'
+                      : '${(ticket['unread_count'] as num?)?.toInt() ?? 0}',
+                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+            const Spacer(),
+            _StatusPill(value: ticket['status']?.toString() ?? 'open'),
+            if (admin && onAction != null) PopupMenuButton<String>(
+              tooltip: 'Manage ticket',
+              icon: Icon(Symbols.more_vert_rounded, color: scheme.onSurfaceVariant, size: 20),
+              onSelected: onAction,
+              itemBuilder: (_) => [
+                if (ticket['status'] != 'closed') const PopupMenuItem(value: 'close', child: Text('Close ticket')),
+                const PopupMenuItem(value: 'rename', child: Text('Rename ticket')),
+                const PopupMenuDivider(),
+                const PopupMenuItem(value: 'delete', child: Text('Delete ticket')),
+              ],
+            ),
+          ]),
+          const SizedBox(height: 10),
+          Text(ticket['subject']?.toString() ?? 'Untitled ticket', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          if (admin) Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: Row(children: [
+              AccountAvatar(
+                name: (ticket['username'] ?? 'user').toString(),
+                photoUrl: ticket['avatar_url']?.toString(),
+                radius: 13,
+              ),
+              const SizedBox(width: 7),
+              Text('@${ticket['username'] ?? 'user'}', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          _LatestMessagePreview(message: ticket['latest_message'] is Map
+              ? Map<String, dynamic>.from(ticket['latest_message'] as Map)
+              : null),
+          const SizedBox(height: 12),
+          Row(children: [
+            _PriorityPill(value: ticket['priority']?.toString() ?? 'normal'),
+            const Spacer(),
+            Text(_time(ticket['updated_at']), style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+            const SizedBox(width: 5), Icon(Symbols.chevron_right_rounded, size: 18, color: scheme.onSurfaceVariant),
+          ]),
+        ]),
+      )),
+    );
+  }
+}
+
+class _LatestMessagePreview extends StatelessWidget {
+  const _LatestMessagePreview({required this.message});
+  final Map<String, dynamic>? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final body = message?['body']?.toString().trim() ?? '';
+    final attachments = message?['attachments'];
+    final files = attachments is List
+        ? attachments.whereType<Map>().toList()
+        : <Map>[];
+    final hasAttachments = files.isNotEmpty;
+    final fileNames = files
+        .map((file) => file['name']?.toString().trim() ?? '')
+        .where((name) => name.isNotEmpty)
+        .toList();
+    final fileLabel = fileNames.isEmpty
+        ? 'Attachment'
+        : fileNames.length == 1
+            ? fileNames.first
+            : '${fileNames.first} +${fileNames.length - 1}';
+    final preview = body.isNotEmpty
+        ? (hasAttachments ? '$body · $fileLabel' : body)
+        : hasAttachments
+            ? fileLabel
+            : 'No messages yet';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: .55),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [
+        Icon(
+          hasAttachments && body.isEmpty
+              ? Symbols.attach_file_rounded
+              : Symbols.chat_bubble_outline_rounded,
+          size: 16,
+          color: scheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            preview,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: message == null ? scheme.onSurfaceVariant : scheme.onSurface,
+            ),
+          ),
+        ),
+        if (message?['created_at'] != null) ...[
+          const SizedBox(width: 8),
+          Text(
+            _time(message?['created_at']),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({required this.label, required this.value, required this.icon});
+  final String label, value; final IconData icon;
+  @override
+  Widget build(BuildContext context) => Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
+    const SizedBox(height: 5), Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+    Text(label, style: Theme.of(context).textTheme.labelSmall),
+  ])));
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.value});
+  final String value;
+  @override
+  Widget build(BuildContext context) {
+    final color = switch(value) {'open' => Colors.blue, 'in_progress' => Colors.orange, 'answered' => Colors.green, 'closed' => Colors.grey, _ => Colors.grey};
+    final label = value.replaceAll('_', ' ').toUpperCase();
+    return Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(30)), child: Text(label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .35)));
+  }
+}
+
+class _PriorityPill extends StatelessWidget {
+  const _PriorityPill({required this.value});
+  final String value;
+  @override
+  Widget build(BuildContext context) {
+    final color = switch(value) {'urgent' => Colors.red, 'high' => Colors.deepOrange, 'normal' => Colors.blueGrey, _ => Colors.grey};
+    return Row(mainAxisSize: MainAxisSize.min, children: [Icon(Symbols.flag_rounded, size: 14, color: color), const SizedBox(width: 4), Text(value.toUpperCase(), style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800))]);
+  }
+}
+
+class _AttachmentTile extends StatelessWidget {
+  const _AttachmentTile({required this.file, required this.own, required this.onTap, required this.onOpenMedia, required this.onPlay, required this.resolveUrl});
+  final Map<String, dynamic> file; final bool own; final VoidCallback onTap, onOpenMedia, onPlay; final Future<Uri> Function() resolveUrl;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final mime = file['mime']?.toString() ?? '';
+    final isAudio = mime.startsWith('audio/');
+    final isImage = mime.startsWith('image/');
+    final isVideo = mime.startsWith('video/');
+    return Padding(padding: const EdgeInsets.only(top: 9), child: Material(
+      color: own ? scheme.onPrimary.withValues(alpha: .12) : scheme.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(onTap: isAudio ? onPlay : (isImage || isVideo) ? onOpenMedia : onTap, onLongPress: onTap, borderRadius: BorderRadius.circular(12), child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          if (isImage) ClipRRect(borderRadius: BorderRadius.circular(9), child: FutureBuilder<Uri>(
+            future: resolveUrl(),
+            builder: (context, snapshot) => snapshot.hasData
+              ? Image.network(snapshot.data.toString(), width: 220, height: 150, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 220, height: 70, child: Center(child: Icon(Symbols.broken_image_rounded))))
+              : snapshot.hasError
+                ? const SizedBox(width: 220, height: 70, child: Center(child: Icon(Symbols.broken_image_rounded)))
+                : const SizedBox(width: 220, height: 70, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+          )),
+          if (isVideo) Row(children: [Icon(Symbols.play_circle_rounded, color: own ? scheme.onPrimary : scheme.primary), const SizedBox(width: 8), Text('Video attachment', style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface))]),
+          if (!isImage && !isVideo) Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(isAudio ? Symbols.play_circle_rounded : Symbols.insert_drive_file_rounded, color: own ? scheme.onPrimary : scheme.primary),
+            const SizedBox(width: 8),
+            Flexible(child: Text(file['name']?.toString() ?? 'Attachment', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface, fontWeight: FontWeight.w600))),
+          ]),
+          if (isImage || isVideo) Padding(padding: const EdgeInsets.only(top: 5), child: Text(file['name']?.toString() ?? 'Attachment', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own ? scheme.onPrimary : scheme.onSurface, fontWeight: FontWeight.w600))),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(_size(file['size']), style: TextStyle(color: own ? scheme.onPrimary.withValues(alpha: .7) : scheme.onSurfaceVariant, fontSize: 10)),
+            const SizedBox(width: 6), Icon(Symbols.more_vert_rounded, size: 16, color: own ? scheme.onPrimary : scheme.onSurfaceVariant),
+          ]),
+        ]),
+      )),
+    ));
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({required this.icon, required this.title});
+  final IconData icon; final String title;
+  @override
+  Widget build(BuildContext context) => Row(children: [Icon(icon, color: Theme.of(context).colorScheme.primary, size: 28), const SizedBox(width: 10), Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))]);
+}
+
+class _EmptyTickets extends StatelessWidget {
+  const _EmptyTickets({required this.admin}); final bool admin;
+  @override
+  Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(30), child: Column(mainAxisSize: MainAxisSize.min, children: [
+    Icon(Symbols.support_agent_rounded, size: 54, color: Theme.of(context).colorScheme.primary.withValues(alpha: .65)),
+    const SizedBox(height: 12), Text(admin ? 'No tickets found' : 'No support tickets yet', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+    const SizedBox(height: 5), Text(admin ? 'New requests will appear here.' : 'Create a ticket and our team will help you.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+  ])));
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.message, required this.onRetry});
+  final String message; final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+    const Icon(Symbols.cloud_off_rounded, size: 42), const SizedBox(height: 10), Text(message, textAlign: TextAlign.center), const SizedBox(height: 12), OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Symbols.refresh_rounded), label: const Text('Try again')),
+  ])));
+}
+
+String _time(dynamic value) {
+  final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+  if (date == null) return '';
+  final now = DateTime.now();
+  if (date.year == now.year && date.month == now.month && date.day == now.day) return '${date.hour.toString().padLeft(2,'0')}:${date.minute.toString().padLeft(2,'0')}';
+  return '${date.month}/${date.day}';
+}
+String _size(dynamic value) {
+  final n = (value as num?)?.toDouble() ?? 0;
+  if (n < 1024) return '${n.toInt()} B';
+  if (n < 1024*1024) return '${(n/1024).toStringAsFixed(1)} KB';
+  return '${(n/1024/1024).toStringAsFixed(1)} MB';
+}
+).hasMatch(senderTagHex)
+                ? Color(int.parse(senderTagHex.substring(1), radix: 16) | 0xFF000000)
+                : null;
             final attachments = (message['attachments'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
             final bubble = Align(
                 alignment: own ? Alignment.centerRight : Alignment.centerLeft,
