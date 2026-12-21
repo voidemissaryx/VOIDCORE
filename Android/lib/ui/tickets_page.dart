@@ -851,7 +851,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
     );
     if (confirmed != true || !mounted) return;
     try {
-      for (final id of ids) {
+      for (final id in ids) {
         await _service.deleteMessage(
           '${_ticket!['id']}',
           id,
