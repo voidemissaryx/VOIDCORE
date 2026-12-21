@@ -196,6 +196,9 @@ Deno.serve(async (req: Request) => {
         path: String(a.path), name: String(a.name ?? "Attachment").slice(0, 180),
         mime: String(a.mime ?? "application/octet-stream").slice(0, 120),
         size: Math.max(0, Math.min(Number(a.size) || 0, 52428800)),
+        ...(String(a.mime ?? "").startsWith("audio/") && Number.isFinite(Number(a.duration_ms)) && Number(a.duration_ms) >= 0
+          ? { duration_ms: Math.min(Math.round(Number(a.duration_ms)), 86400000) }
+          : {}),
       }));
       if (safeAttachments.length !== attachments.length) return reply({ error: "One or more attachments are invalid." }, 400);
       const replyToId = body.replyToId == null ? null : String(body.replyToId);
