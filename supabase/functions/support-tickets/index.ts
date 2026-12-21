@@ -64,7 +64,13 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       const ids = [...new Set((data ?? []).flatMap((t) => [t.user_id, t.assigned_to].filter(Boolean)))];
       const names: Record<string, string> = {};
-      for (const id of ids) names[id] = await usernameFor(id);
+      const avatars: Record<string, string | null> = {};
+      for (const id of ids) {
+        names[id] = await usernameFor(id);
+        const { data: account } = await supabase.auth.admin.getUserById(id);
+        const photo = account.user?.user_metadata?.avatar_url;
+        avatars[id] = typeof photo === "string" && photo.startsWith("https://") ? photo : null;
+      }
 
       const unreadByTicket: Record<string, number> = {};
       const latestMessageByTicket: Record<string, Record<string, unknown>> = {};
@@ -109,6 +115,7 @@ Deno.serve(async (req: Request) => {
       return reply({ tickets: (data ?? []).map((t) => ({
         ...t,
         username: names[t.user_id],
+        avatar_url: avatars[t.user_id] ?? null,
         assignee: t.assigned_to ? names[t.assigned_to] : null,
         unread_count: unreadByTicket[t.id] ?? 0,
         latest_message: latestMessageByTicket[t.id] ?? null,
@@ -149,12 +156,17 @@ Deno.serve(async (req: Request) => {
         : { data: [], error: null };
       if (notesError) throw notesError;
       const senderIds = [...new Set((data ?? []).map((m) => m.sender_id))];
-      const senders: Record<string, { username: string; badge: string | null }> = {};
+      const senders: Record<string, { username: string; badge: string | null; avatar_url: string | null }> = {};
       for (const id of senderIds) {
         const { data: authUser } = await supabase.auth.admin.getUserById(id);
         const meta = authUser.user?.app_metadata?.voidcore_admin;
         const perms = meta?.permissions && typeof meta.permissions === "object" ? meta.permissions : {};
-        senders[id] = { username: await usernameFor(id), badge: id === OWNER_USER_ID ? "OWNER" : (perms.full_access === true || perms.manage_tickets === true ? "STAFF" : null) };
+        const photo = authUser.user?.user_metadata?.avatar_url;
+        senders[id] = {
+          username: await usernameFor(id),
+          badge: id === OWNER_USER_ID ? "OWNER" : (perms.full_access === true || perms.manage_tickets === true ? "STAFF" : null),
+          avatar_url: typeof photo === "string" && photo.startsWith("https://") ? photo : null,
+        };
       }
       const reads = readRows ?? [];
       const messages = (data ?? []).map((m) => {
@@ -196,7 +208,13 @@ Deno.serve(async (req: Request) => {
         updated_at: new Date().toISOString(),
         status: isStaff ? (ticket.status === "open" ? "answered" : ticket.status) : "open",
       }).eq("id", ticket.id);
-      return reply({ message: { ...data, sender: { username: await usernameFor(user.id), badge: isOwner ? "OWNER" : isStaff ? "STAFF" : null } } });
+      const { data: senderAccount } = await supabase.auth.admin.getUserById(user.id);
+      const senderPhoto = senderAccount.user?.user_metadata?.avatar_url;
+      return reply({ message: { ...data, sender: {
+        username: await usernameFor(user.id),
+        badge: isOwner ? "OWNER" : isStaff ? "STAFF" : null,
+        avatar_url: typeof senderPhoto === "string" && senderPhoto.startsWith("https://") ? senderPhoto : null,
+      } } });
     }
 
     if (action === "upload-url") {
