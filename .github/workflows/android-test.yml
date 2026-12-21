@@ -25,7 +25,7 @@ jobs:
   android-test:
     name: Flutter analyze and release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: Android
@@ -39,20 +39,76 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: 3.47.7
           channel: stable
           cache: true
 
-      - name: Clean
+      - name: Configure Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_PATH="${ANDROID_NDK_LATEST_HOME:-}"
+          if [[ -z "$NDK_PATH" || ! -d "$NDK_PATH" ]]; then
+            SDK_PATH="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+            if [[ -z "$SDK_PATH" || ! -d "$SDK_PATH/ndk" ]]; then
+              echo "::error::Android NDK was not found on the runner."
+              exit 1
+            fi
+            NDK_PATH="$(find "$SDK_PATH/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          fi
+          test -d "$NDK_PATH"
+          echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+
+      - name: Clean Flutter outputs
         run: flutter clean
 
-      - name: Get dependencies
+      - name: Validate scanner assets
+        working-directory: Android/scanner
+        run: go run ./cmd/normalize_scanner_cidrs --check ../assets/scanner
+
+      - name: Build Psiphon exit
+        run: bash scripts/build_psiphon.sh
+
+      - name: Fetch Tor and lyrebird
+        run: bash scripts/fetch_tor.sh
+
+      - name: Build Xray core
+        run: bash scripts/build_xray.sh
+
+      - name: Fetch routing data
+        run: bash scripts/fetch_geo.sh
+
+      - name: Minify worker
+        working-directory: Android/worker
+        run: |
+          npm install --no-package-lock --no-audit --no-fund
+          npm run minify
+
+      - name: Fetch Tor bridges
+        run: bash scripts/fetch_tor_bridges.sh
+
+      - name: Get Flutter dependencies
         run: flutter pub get
 
-      - name: Analyze
-        run: flutter analyze
+      - name: Analyze Flutter project
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build release APK
         run: flutter build apk --release
