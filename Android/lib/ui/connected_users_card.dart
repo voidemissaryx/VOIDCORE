@@ -28,9 +28,9 @@ class _ConnectedUsersCardState extends State<ConnectedUsersCard>
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1450),
-    );
+    )..repeat();
     _refresh();
-    _timer = Timer.periodic(const Duration(seconds: 15), (_) => _refresh());
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
   }
 
   Future<void> _refresh() async {
