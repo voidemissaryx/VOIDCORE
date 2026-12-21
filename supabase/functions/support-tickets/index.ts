@@ -67,18 +67,31 @@ Deno.serve(async (req: Request) => {
       for (const id of ids) names[id] = await usernameFor(id);
 
       const unreadByTicket: Record<string, number> = {};
+      const latestMessageByTicket: Record<string, Record<string, unknown>> = {};
       const ticketIds = (data ?? []).map((t) => t.id);
       if (ticketIds.length) {
-        const [{ data: readRows, error: readsError }, { data: incomingMessages, error: messagesError }] = await Promise.all([
+        const [{ data: readRows, error: readsError }, { data: incomingMessages, error: messagesError }, { data: latestMessages, error: latestMessagesError }] = await Promise.all([
           supabase.from("support_ticket_reads").select("ticket_id,last_read_at").eq("user_id", user.id).in("ticket_id", ticketIds),
           supabase.from("support_ticket_messages").select("ticket_id,sender_id,created_at").in("ticket_id", ticketIds).is("deleted_at", null),
+          supabase.from("support_ticket_messages").select("ticket_id,body,message_type,attachments,created_at").in("ticket_id", ticketIds).is("deleted_at", null).order("created_at", { ascending: false }),
         ]);
         if (readsError) throw readsError;
         if (messagesError) throw messagesError;
+        if (latestMessagesError) throw latestMessagesError;
         const lastReadByTicket: Record<string, number> = {};
         const ownerByTicket: Record<string, string> = {};
         for (const ticket of data ?? []) ownerByTicket[ticket.id] = ticket.user_id;
         for (const row of readRows ?? []) lastReadByTicket[row.ticket_id] = Date.parse(row.last_read_at);
+        for (const message of latestMessages ?? []) {
+          if (!latestMessageByTicket[message.ticket_id]) {
+            latestMessageByTicket[message.ticket_id] = {
+              body: message.body,
+              message_type: message.message_type,
+              attachments: message.attachments,
+              created_at: message.created_at,
+            };
+          }
+        }
         for (const message of incomingMessages ?? []) {
           // In the admin inbox, only customer-authored messages count as new.
           // In a user's inbox, messages from anyone other than that user count.
@@ -97,6 +110,7 @@ Deno.serve(async (req: Request) => {
         username: names[t.user_id],
         assignee: t.assigned_to ? names[t.assigned_to] : null,
         unread_count: unreadByTicket[t.id] ?? 0,
+        latest_message: latestMessageByTicket[t.id] ?? null,
       })) });
     }
 
