@@ -97,8 +97,26 @@ ThemeData _buildTheme(ColorScheme scheme) {
       },
     ),
     fontFamily: 'Baloo',
-    listTileTheme: const ListTileThemeData(
-      contentPadding: EdgeInsets.symmetric(horizontal: 20),
+    listTileTheme: ListTileThemeData(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+      shape: roundedShape(16),
+      selectedTileColor: scheme.primary.withOpacity(.12),
+      iconColor: scheme.onSurfaceVariant,
+      textColor: scheme.onSurface,
+    ),
+    drawerTheme: DrawerThemeData(
+      backgroundColor: scheme.surface.withOpacity(.94),
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(28)),
+      ),
+      elevation: 12,
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: scheme.surface.withOpacity(.96),
+      surfaceTintColor: Colors.transparent,
+      shape: roundedShape(kMenuRadius, side: BorderSide(color: scheme.outlineVariant.withOpacity(.28))),
+      elevation: 14,
     ),
     // Superellipse corners for every card and dialog.
     cardTheme: CardThemeData(color: scheme.surface.withOpacity(.72), shape: roundedShape(kCardRadius, side: BorderSide(color: scheme.outlineVariant.withOpacity(.30))), elevation: 0, margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5)),
