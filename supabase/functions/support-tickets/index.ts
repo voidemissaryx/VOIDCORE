@@ -54,11 +54,12 @@ Deno.serve(async (req: Request) => {
 
   try {
     if (action === "list") {
+      const adminView = isStaff && body.admin === true;
       let query = supabase.from("support_tickets").select("*").is("deleted_at", null).order("updated_at", { ascending: false }).limit(200);
-      if (!isStaff) query = query.eq("user_id", user.id);
-      if (isStaff && typeof body.status === "string" && statuses.includes(body.status)) query = query.eq("status", body.status);
-      if (isStaff && typeof body.priority === "string" && priorities.includes(body.priority)) query = query.eq("priority", body.priority);
-      if (isStaff && body.unassigned === true) query = query.is("assigned_to", null);
+      if (!adminView) query = query.eq("user_id", user.id);
+      if (adminView && typeof body.status === "string" && statuses.includes(body.status)) query = query.eq("status", body.status);
+      if (adminView && typeof body.priority === "string" && priorities.includes(body.priority)) query = query.eq("priority", body.priority);
+      if (adminView && body.unassigned === true) query = query.is("assigned_to", null);
       const { data, error } = await query;
       if (error) throw error;
       const ids = [...new Set((data ?? []).flatMap((t) => [t.user_id, t.assigned_to].filter(Boolean)))];
@@ -67,7 +68,7 @@ Deno.serve(async (req: Request) => {
 
       const unreadByTicket: Record<string, number> = {};
       const ticketIds = (data ?? []).map((t) => t.id);
-      if (!isStaff && ticketIds.length) {
+      if (!adminView && ticketIds.length) {
         const [{ data: readRows, error: readsError }, { data: incomingMessages, error: messagesError }] = await Promise.all([
           supabase.from("support_ticket_reads").select("ticket_id,last_read_at").eq("user_id", user.id).in("ticket_id", ticketIds),
           supabase.from("support_ticket_messages").select("ticket_id,sender_id,created_at").in("ticket_id", ticketIds).neq("sender_id", user.id).is("deleted_at", null),
