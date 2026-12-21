@@ -1302,10 +1302,12 @@ class _TicketChatPageState extends State<TicketChatPage> {
                           ? Border.all(color: scheme.primary, width: 1.5)
                           : (own ? null : Border.all(color: scheme.outlineVariant.withValues(alpha: .45))),
                       boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: scheme.brightness == Brightness.dark ? .12 : .045), blurRadius: 12, offset: const Offset(0, 4))],
-                      borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(18), topRight: const Radius.circular(18),
-                        bottomLeft: Radius.circular(own ? 18 : 4), bottomRight: Radius.circular(own ? 4 : 18),
-                      ),
+                      borderRadius: selected
+                          ? BorderRadius.circular(22)
+                          : BorderRadius.only(
+                              topLeft: const Radius.circular(18), topRight: const Radius.circular(18),
+                              bottomLeft: Radius.circular(own ? 18 : 4), bottomRight: Radius.circular(own ? 4 : 18),
+                            ),
                     ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       if (!own) Row(mainAxisSize: MainAxisSize.min, children: [
