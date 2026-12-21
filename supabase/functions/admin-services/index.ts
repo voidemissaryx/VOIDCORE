@@ -27,12 +27,12 @@ Deno.serve(async (req: Request) => {
   const { data: { user }, error: authError } = await admin.auth.getUser(authorization.slice(7));
   if (authError || !user) return reply({ error: "Invalid session" }, 401);
 
-  let body: { action?: string; enabled?: boolean; maintenance?: boolean; force_update_enabled?: boolean; message?: string };
+  let body: { action?: string; enabled?: boolean; maintenance?: boolean; force_update_enabled?: boolean; randomized_connected_users?: boolean; manual_connected_users?: boolean; manual_connected_users_count?: number; message?: string };
   try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
 
   if (body.action === "get") {
     const { data, error } = await admin.from("vpn_service_config")
-      .select("enabled,maintenance,force_update_enabled,message,updated_at").eq("id", 1).maybeSingle();
+      .select("enabled,maintenance,force_update_enabled,message,randomized_connected_users,manual_connected_users,manual_connected_users_count,updated_at").eq("id", 1).maybeSingle();
     if (error) return reply({ error: error.message }, 500);
     if (!data) return reply({ error: "VPN service configuration is missing" }, 404);
     return reply({ service: data });
@@ -50,7 +50,7 @@ Deno.serve(async (req: Request) => {
   if (access.full_access !== true && access.manage_services !== true) {
     return reply({ error: "manage services permission required" }, 403);
   }
-  if (typeof body.enabled !== "boolean" || typeof body.maintenance !== "boolean" || typeof body.force_update_enabled !== "boolean") {
+  if (typeof body.enabled !== "boolean" || typeof body.maintenance !== "boolean" || typeof body.force_update_enabled !== "boolean" || typeof body.randomized_connected_users !== "boolean" || typeof body.manual_connected_users !== "boolean" || !Number.isInteger(body.manual_connected_users_count) || (body.manual_connected_users_count ?? -1) < 0 || (body.manual_connected_users_count ?? 1000001) > 1000000) {
     return reply({ error: "Invalid service settings" }, 400);
   }
   const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -58,8 +58,12 @@ Deno.serve(async (req: Request) => {
 
   const { data, error } = await admin.from("vpn_service_config").upsert({
     id: 1, enabled: body.enabled, maintenance: body.maintenance,
-    force_update_enabled: body.force_update_enabled, message, updated_at: new Date().toISOString(), updated_by: user.id,
-  }).select("enabled,maintenance,message,updated_at").single();
+    force_update_enabled: body.force_update_enabled,
+    randomized_connected_users: body.randomized_connected_users,
+    manual_connected_users: body.manual_connected_users,
+    manual_connected_users_count: body.manual_connected_users_count,
+    message, updated_at: new Date().toISOString(), updated_by: user.id,
+  }).select("enabled,maintenance,force_update_enabled,message,randomized_connected_users,manual_connected_users,manual_connected_users_count,updated_at").single();
   if (error) return reply({ error: error.message }, 500);
   return reply({ success: true, service: data });
 });
