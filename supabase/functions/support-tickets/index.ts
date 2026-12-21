@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
         const [{ data: readRows, error: readsError }, { data: incomingMessages, error: messagesError }, { data: latestMessages, error: latestMessagesError }] = await Promise.all([
           supabase.from("support_ticket_reads").select("ticket_id,last_read_at").eq("user_id", user.id).in("ticket_id", ticketIds),
           supabase.from("support_ticket_messages").select("ticket_id,sender_id,created_at").in("ticket_id", ticketIds).is("deleted_at", null),
-          supabase.from("support_ticket_messages").select("ticket_id,body,message_type,attachments,created_at").in("ticket_id", ticketIds).is("deleted_at", null).order("created_at", { ascending: false }),
+          supabase.from("support_ticket_messages").select("ticket_id,body,message_type,attachments,created_at,deleted_for").in("ticket_id", ticketIds).is("deleted_at", null).order("created_at", { ascending: false }),
         ]);
         if (readsError) throw readsError;
         if (messagesError) throw messagesError;
@@ -83,6 +83,7 @@ Deno.serve(async (req: Request) => {
         for (const ticket of data ?? []) ownerByTicket[ticket.id] = ticket.user_id;
         for (const row of readRows ?? []) lastReadByTicket[row.ticket_id] = Date.parse(row.last_read_at);
         for (const message of latestMessages ?? []) {
+          if (Array.isArray(message.deleted_for) && message.deleted_for.includes(user.id)) continue;
           if (!latestMessageByTicket[message.ticket_id]) {
             latestMessageByTicket[message.ticket_id] = {
               body: message.body,
