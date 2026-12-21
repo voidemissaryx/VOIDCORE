@@ -570,6 +570,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
   Duration _recordingElapsed = Duration.zero;
   bool _emojiOpen = false;
   bool _showScrollToBottom = false;
+  String? _activeMessageId;
   static const _emojiGroups = <String, List<String>>{
     'Smileys': ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','🙃','😉','😍','🥰','😘','😎','🤔','😭','😢','😡','🥳','🤯','💀'],
     'Gestures': ['👋','🤚','✋','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👍','👎','👏','🙌','🙏','💪','🫶'],
@@ -964,12 +965,24 @@ class _TicketChatPageState extends State<TicketChatPage> {
     setState(() { _editingMessageId = null; _composer.clear(); });
   }
 
+  String _otherParticipantName() {
+    if (widget.admin) {
+      final name = (_ticket?['display_name'] ?? _ticket?['full_name'] ?? _ticket?['username'] ?? '').toString().trim();
+      return name.isEmpty ? 'the other person' : name;
+    }
+    for (final item in _messages) {
+      if (item['sender_id'] == _userId) continue;
+      final sender = item['sender'] is Map ? Map<String, dynamic>.from(item['sender'] as Map) : <String, dynamic>{};
+      final name = (sender['display_name'] ?? sender['full_name'] ?? sender['username'] ?? '').toString().trim();
+      if (name.isNotEmpty) return name;
+    }
+    return 'Support team';
+  }
+
   Future<void> _deleteMessageFromMenu(Map<String, dynamic> message) async {
     final own = message['sender_id'] == _userId;
     bool alsoForEveryone = own;
-    final recipientName = widget.admin
-        ? (_ticket?['username']?.toString() ?? 'user')
-        : 'support';
+    final recipientName = _otherParticipantName();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
@@ -998,26 +1011,38 @@ class _TicketChatPageState extends State<TicketChatPage> {
     }
   }
 
-  Future<void> _showMessageActions(Map<String, dynamic> message) async {
+  void _showMessageActions(Map<String, dynamic> message) {
     if (message['local_pending'] == true) return;
-    final own = message['sender_id'] == _userId;
-    final action = await showModalBottomSheet<String>(
-      context: context, showDragHandle: true,
-      builder: (ctx) => SafeArea(child: Wrap(children: [
-        ListTile(leading: const Icon(Symbols.reply_rounded), title: const Text('Reply'), onTap: () => Navigator.pop(ctx, 'reply')),
-        if (own) ListTile(leading: const Icon(Symbols.edit_rounded), title: const Text('Edit'), onTap: () => Navigator.pop(ctx, 'edit')),
-        ListTile(leading: const Icon(Symbols.delete_outline_rounded, color: Colors.red), title: const Text('Delete'), onTap: () => Navigator.pop(ctx, 'delete')),
-        ListTile(leading: const Icon(Symbols.content_copy_rounded), title: const Text('Copy'), onTap: () => Navigator.pop(ctx, 'copy')),
-      ])),
-    );
-    if (!mounted || action == null) return;
+    final id = message['id']?.toString();
+    if (id == null) return;
+    setState(() => _activeMessageId = _activeMessageId == id ? null : id);
+  }
+
+  Future<void> _performInlineMessageAction(Map<String, dynamic> message, String action) async {
+    if (mounted) setState(() => _activeMessageId = null);
     if (action == 'reply') await _replyToMessage(message);
     if (action == 'edit') await _editMessage(message);
     if (action == 'delete') await _deleteMessageFromMenu(message);
     if (action == 'copy') {
-      final text = message['body']?.toString() ?? '';
-      if (text.isNotEmpty) await Clipboard.setData(ClipboardData(text: text));
+      final body = message['body']?.toString() ?? '';
+      if (body.isNotEmpty) await Clipboard.setData(ClipboardData(text: body));
     }
+  }
+
+  Widget _inlineMessageActions(Map<String, dynamic> message) {
+    final own = message['sender_id'] == _userId;
+    return Padding(
+      padding: EdgeInsets.only(left: own ? 0 : 42, right: own ? 6 : 0, bottom: 8, top: 1),
+      child: _TicketGlassPill(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(tooltip: 'Reply', visualDensity: VisualDensity.compact, onPressed: () => _performInlineMessageAction(message, 'reply'), icon: const Icon(Symbols.reply_rounded, size: 19)),
+          if (own) IconButton(tooltip: 'Edit', visualDensity: VisualDensity.compact, onPressed: () => _performInlineMessageAction(message, 'edit'), icon: const Icon(Symbols.edit_rounded, size: 19)),
+          if (_canManageMessage(message)) IconButton(tooltip: 'Delete', visualDensity: VisualDensity.compact, onPressed: () => _performInlineMessageAction(message, 'delete'), icon: const Icon(Symbols.delete_outline_rounded, color: Colors.redAccent, size: 19)),
+          IconButton(tooltip: 'Copy', visualDensity: VisualDensity.compact, onPressed: () => _performInlineMessageAction(message, 'copy'), icon: const Icon(Symbols.content_copy_rounded, size: 18)),
+        ]),
+      ),
+    );
   }
 
   Future<void> _deleteSelectedMessages() async {
@@ -1027,9 +1052,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
     final allOwn = selectedMessages.isNotEmpty &&
         selectedMessages.every((m) => m['sender_id'] == _userId);
     bool alsoForEveryone = allOwn;
-    final recipientName = widget.admin
-        ? (_ticket?['username']?.toString() ?? 'user')
-        : 'support';
+    final recipientName = _otherParticipantName();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
@@ -1243,7 +1266,9 @@ class _TicketChatPageState extends State<TicketChatPage> {
             child: Text('INTERNAL NOTE  •  ${_notes[i]['body']}', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface)),
           )),
         ),
-        Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? _ErrorState(message: _error!, onRetry: _load) : ListView.builder(
+        Expanded(child: Stack(fit: StackFit.expand, children: [
+          CustomPaint(painter: _TelegramChatWallpaperPainter(color: scheme.primary)),
+          _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? _ErrorState(message: _error!, onRetry: _load) : ListView.builder(
           controller: _scroll, padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
           itemCount: _messages.length,
           itemBuilder: (context, i) {
@@ -1404,21 +1429,28 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     if (_selectedMessageIds.isNotEmpty && !own)
                       _MessageSelectionControl(selected: selected, color: scheme.primary, onTap: () => _toggleMessageSelection(message)),
                     Expanded(
-                      child: message['local_pending'] == true
-                        ? TweenAnimationBuilder<double>(
-                            tween: Tween(begin: 0, end: 1),
-                            duration: const Duration(milliseconds: 320),
-                            curve: Curves.easeOutCubic,
-                            builder: (context, value, child) => Opacity(
-                              opacity: value,
-                              child: Transform.translate(
-                                offset: Offset(18 * (1 - value), 14 * (1 - value)),
-                                child: child,
-                              ),
-                            ),
-                            child: bubble,
-                          )
-                        : bubble,
+                      child: Column(
+                        crossAxisAlignment: own ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                        children: [
+                          message['local_pending'] == true
+                            ? TweenAnimationBuilder<double>(
+                                tween: Tween(begin: 0, end: 1),
+                                duration: const Duration(milliseconds: 320),
+                                curve: Curves.easeOutCubic,
+                                builder: (context, value, child) => Opacity(
+                                  opacity: value,
+                                  child: Transform.translate(
+                                    offset: Offset(18 * (1 - value), 14 * (1 - value)),
+                                    child: child,
+                                  ),
+                                ),
+                                child: bubble,
+                              )
+                            : bubble,
+                          if (_activeMessageId == message['id']?.toString() && message['local_pending'] != true)
+                            _inlineMessageActions(message),
+                        ],
+                      ),
                     ),
                     if (_selectedMessageIds.isNotEmpty && own)
                       _MessageSelectionControl(selected: selected, color: scheme.primary, onTap: () => _toggleMessageSelection(message)),
@@ -1427,7 +1459,8 @@ class _TicketChatPageState extends State<TicketChatPage> {
               ),
             );
           },
-        )),
+        ),
+        ])),
         if (_editingMessageId != null) Container(
           width: double.infinity, margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1524,10 +1557,26 @@ class _TicketChatPageState extends State<TicketChatPage> {
                       alignment: Alignment.centerRight,
                       child: Padding(
                         padding: const EdgeInsets.only(right: 18, bottom: 5),
-                        child: IconButton.filledTonal(
-                          tooltip: 'Scroll to latest',
-                          onPressed: _scrollToBottom,
-                          icon: const Icon(Symbols.keyboard_arrow_down_rounded),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: BackdropFilter(
+                            filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: scheme.brightness == Brightness.dark
+                                    ? const Color(0xFF777B82).withValues(alpha: .22)
+                                    : const Color(0xFF777B82).withValues(alpha: .18),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white.withValues(alpha: .10)),
+                              ),
+                              child: IconButton(
+                                tooltip: 'Scroll to latest',
+                                onPressed: _scrollToBottom,
+                                color: scheme.onSurfaceVariant,
+                                icon: const Icon(Symbols.keyboard_arrow_down_rounded),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     )
@@ -1648,6 +1697,58 @@ class _TicketChatPageState extends State<TicketChatPage> {
       ]),
     );
   }
+}
+
+
+class _TelegramChatWallpaperPainter extends CustomPainter {
+  const _TelegramChatWallpaperPainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color.withValues(alpha: .075)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.35
+      ..strokeCap = StrokeCap.round;
+    const stepX = 116.0;
+    const stepY = 124.0;
+    for (var row = 0; row * stepY < size.height + stepY; row++) {
+      for (var col = 0; col * stepX < size.width + stepX; col++) {
+        final x = col * stepX + (row.isEven ? 8 : 54);
+        final y = row * stepY + 12;
+        final variant = (row * 3 + col) % 5;
+        if (variant == 0) {
+          canvas.drawCircle(Offset(x + 20, y + 22), 12, paint);
+          canvas.drawArc(Rect.fromCircle(center: Offset(x + 20, y + 22), radius: 6), .4, 4.8, false, paint);
+        } else if (variant == 1) {
+          final star = Path()
+            ..moveTo(x + 20, y + 4)..lineTo(x + 25, y + 17)
+            ..lineTo(x + 39, y + 20)..lineTo(x + 25, y + 24)
+            ..lineTo(x + 20, y + 38)..lineTo(x + 16, y + 24)
+            ..lineTo(x + 3, y + 20)..lineTo(x + 16, y + 17)..close();
+          canvas.drawPath(star, paint);
+        } else if (variant == 2) {
+          final wave = Path()..moveTo(x + 2, y + 20)..cubicTo(x + 12, y + 2, x + 27, y + 40, x + 39, y + 19);
+          canvas.drawPath(wave, paint);
+          canvas.drawCircle(Offset(x + 21, y + 20), 3, paint);
+        } else if (variant == 3) {
+          final cloud = Path()
+            ..moveTo(x + 4, y + 29)..cubicTo(x - 2, y + 18, x + 8, y + 9, x + 17, y + 14)
+            ..cubicTo(x + 22, y + 2, x + 40, y + 9, x + 37, y + 22)
+            ..cubicTo(x + 48, y + 31, x + 30, y + 36, x + 4, y + 29);
+          canvas.drawPath(cloud, paint);
+        } else {
+          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + 5, y + 8, 30, 25), const Radius.circular(8)), paint);
+          canvas.drawLine(Offset(x + 12, y + 16), Offset(x + 28, y + 16), paint);
+          canvas.drawLine(Offset(x + 12, y + 23), Offset(x + 23, y + 23), paint);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TelegramChatWallpaperPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class _TicketBubbleTailPainter extends CustomPainter {
