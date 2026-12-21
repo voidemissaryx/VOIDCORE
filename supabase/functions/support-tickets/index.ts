@@ -369,8 +369,25 @@ Deno.serve(async (req: Request) => {
 
     return reply({ error: "Unknown support action." }, 400);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Support request failed.";
-    return reply({ error: message }, message === "Ticket not found" ? 404 : 400);
+    // Supabase/PostgREST errors are plain objects, not always Error instances.
+    // Preserve their useful message instead of hiding every database failure
+    // behind the generic "Support request failed" text.
+    const details = error && typeof error === "object"
+      ? error as Record<string, unknown>
+      : {};
+    const candidates = [
+      error instanceof Error ? error.message : null,
+      typeof error === "string" ? error : null,
+      details.message,
+      details.details,
+      details.hint,
+    ];
+    const message = candidates.find((value): value is string =>
+      typeof value === "string" && value.trim().length > 0
+    )?.trim() ?? "Support request failed.";
+    const code = typeof details.code === "string" ? details.code : undefined;
+    console.error("support-tickets request failed", { action, code, message });
+    return reply({ error: message, ...(code ? { code } : {}) }, message === "Ticket not found" ? 404 : 400);
   }
 });
 
