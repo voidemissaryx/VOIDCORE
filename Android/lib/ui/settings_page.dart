@@ -646,8 +646,8 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
-          const SectionHeader('Theme'),
-          const SettingsCard(children: [_ThemeModeTile(), _ThemeColorTile()]),
+          const SectionHeader('Theme color'),
+          const SettingsCard(children: [_ThemeColorTile()]),
 
           const SectionHeader('About'),
           SettingsCard(
@@ -685,43 +685,6 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Light / dark / follow the OS.
-class _ThemeModeTile extends StatelessWidget {
-  const _ThemeModeTile();
-
-  @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    return ValueListenableBuilder(
-      valueListenable: state.themeMode,
-      builder: (context, mode, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ListTile(
-            leading: const Icon(Symbols.contrast_rounded),
-            title: Text(state.appearanceText('settings', 'themeMode', 'Theme mode')),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Center(
-              child: SegmentedButton<ThemeMode>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(value: ThemeMode.system, label: Text(state.appearanceText('settings', 'systemTheme', 'System'))),
-                  ButtonSegment(value: ThemeMode.light, label: Text(state.appearanceText('settings', 'lightTheme', 'Light'))),
-                  ButtonSegment(value: ThemeMode.dark, label: Text(state.appearanceText('settings', 'darkTheme', 'Dark'))),
-                ],
-                selected: {mode},
-                onSelectionChanged: (v) => state.setThemeMode(v.first),
-              ),
-            ),
           ),
         ],
       ),
