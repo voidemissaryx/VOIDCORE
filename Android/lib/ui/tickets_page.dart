@@ -1268,6 +1268,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                 .whereType<Map>()
                 .map((e) => Map<String, dynamic>.from(e))
                 .toList();
+            final selected = _selectedMessageIds.contains(message['id']?.toString());
             final bubble = Align(
                 alignment: own ? Alignment.centerRight : Alignment.centerLeft,
                 child: Row(
@@ -1395,7 +1396,6 @@ class _TicketChatPageState extends State<TicketChatPage> {
                   ],
                 ),
               );
-            final selected = _selectedMessageIds.contains(message['id']?.toString());
             return GestureDetector(
               key: ValueKey(message['id']),
               onLongPress: () => _messageMenu(message),
@@ -1798,70 +1798,3 @@ class _LatestMessagePreview extends StatelessWidget {
     final preview = body.isNotEmpty
         ? (hasAttachments ? '$body · $fileLabel' : body)
         : hasAttachments
-            ? fileLabel
-            : 'No messages yet';
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: .55),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(children: [
-        Icon(
-          hasAttachments && body.isEmpty
-              ? Symbols.attach_file_rounded
-              : Symbols.chat_bubble_outline_rounded,
-          size: 16,
-          color: scheme.onSurfaceVariant,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            preview,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: message == null ? scheme.onSurfaceVariant : scheme.onSurface,
-            ),
-          ),
-        ),
-        if (message?['created_at'] != null) ...[
-          const SizedBox(width: 8),
-          Text(
-            _time(message?['created_at']),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ],
-      ]),
-    );
-  }
-}
-
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({required this.label, required this.value, required this.icon});
-  final String label, value; final IconData icon;
-  @override
-  Widget build(BuildContext context) => Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
-    const SizedBox(height: 5), Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-    Text(label, style: Theme.of(context).textTheme.labelSmall),
-  ])));
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.value});
-  final String value;
-  @override
-  Widget build(BuildContext context) {
-    final color = switch(value) {'open' => Colors.blue, 'in_progress' => Colors.orange, 'answered' => Colors.green, 'closed' => Colors.grey, _ => Colors.grey};
-    final label = value.replaceAll('_', ' ').toUpperCase();
-    return Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(30)), child: Text(label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .35)));
-  }
-}
-
-class _PriorityPill extends StatelessWidget {
-  const _PriorityPill({required this.value});
-  final String value;
-  @override
