@@ -260,6 +260,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
   bool _sending = false;
   Map<String, dynamic>? _optimisticMessage;
   Map<String, dynamic>? _replyTo;
+  String? _editingMessageId;
   bool _recording = false;
   bool _emojiOpen = false;
   static const _emojiGroups = <String, List<String>>{
@@ -390,25 +391,30 @@ class _TicketChatPageState extends State<TicketChatPage> {
   }
 
   Future<void> _send() async {
-    if (_sending || (_composer.text.trim().isEmpty && _pending.isEmpty)) return;
+    if (_sending) return;
     final body = _composer.text.trim();
+    if (_editingMessageId != null) {
+      if (body.isEmpty) return;
+      final id = _editingMessageId!;
+      setState(() => _sending = true);
+      try {
+        await _service.updateMessage('${_ticket!['id']}', id, body);
+        if (mounted) setState(() { _editingMessageId = null; _composer.clear(); });
+        await _load();
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      } finally { if (mounted) setState(() => _sending = false); }
+      return;
+    }
+    if (body.isEmpty && _pending.isEmpty) return;
     final pendingFiles = List<Map<String, dynamic>>.from(_pending);
     final replyTarget = _replyTo;
     final optimisticId = 'pending-${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
       _sending = true;
-      _optimisticMessage = {
-        'id': optimisticId,
-        'sender_id': _userId,
-        'body': body,
-        'created_at': DateTime.now().toUtc().toIso8601String(),
-        'attachments': <Map<String, dynamic>>[],
-        'local_pending': true,
-      };
+      _optimisticMessage = {'id': optimisticId, 'sender_id': _userId, 'body': body, 'created_at': DateTime.now().toUtc().toIso8601String(), 'attachments': <Map<String, dynamic>>[], 'local_pending': true};
       _messages = [..._messages, _optimisticMessage!];
-      _composer.clear();
-      _pending.clear();
-      _replyTo = null;
+      _composer.clear(); _pending.clear(); _replyTo = null;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
@@ -416,8 +422,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
     try {
       final attachments = <Map<String, dynamic>>[];
       for (final file in pendingFiles) {
-        final bytes = file['bytes'] as Uint8List;
-        attachments.add(await _service.upload('${_ticket!['id']}', file['name'].toString(), file['mime'].toString(), bytes));
+        attachments.add(await _service.upload('${_ticket!['id']}', file['name'].toString(), file['mime'].toString(), file['bytes'] as Uint8List));
       }
       await _service.reply('${_ticket!['id']}', body, attachments, replyToId: replyTarget?['id']?.toString());
       if (mounted) setState(() => _optimisticMessage = null);
@@ -425,17 +430,12 @@ class _TicketChatPageState extends State<TicketChatPage> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _messages.removeWhere((m) => m['id'] == optimisticId);
-          _optimisticMessage = null;
-          _composer.text = body;
-          _pending = pendingFiles;
-          _replyTo = replyTarget;
+          _messages.removeWhere((m) => m['id'] == optimisticId); _optimisticMessage = null;
+          _composer.text = body; _pending = pendingFiles; _replyTo = replyTarget;
         });
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
       }
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
+    } finally { if (mounted) setState(() => _sending = false); }
   }
 
   Future<void> _openMedia(Map<String, dynamic> file) async {
@@ -545,29 +545,71 @@ class _TicketChatPageState extends State<TicketChatPage> {
   }
 
   Future<void> _editMessage(Map<String, dynamic> message) async {
-    if (!_canManageMessage(message)) return;
+    if (message['sender_id'] != _userId || message['local_pending'] == true) return;
     _clearMessageSelection();
-    final controller = TextEditingController(text: message['body']?.toString() ?? '');
-    final updated = await showDialog<String>(
+    setState(() {
+      _replyTo = null;
+      _editingMessageId = message['id'].toString();
+      _composer.text = message['body']?.toString() ?? '';
+      _composer.selection = TextSelection.collapsed(offset: _composer.text.length);
+      _emojiOpen = false;
+    });
+    _composerFocus.requestFocus();
+  }
+
+  void _cancelEdit() {
+    setState(() { _editingMessageId = null; _composer.clear(); });
+  }
+
+  Future<void> _deleteMessageFromMenu(Map<String, dynamic> message) async {
+    final own = message['sender_id'] == _userId;
+    bool alsoForEveryone = false;
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit message'),
-        content: TextField(controller: controller, minLines: 2, maxLines: 7, maxLength: 10000),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
+        title: const Text('Delete message?'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('This message will be removed from your chat.'),
+          if (own) CheckboxListTile(
+            contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading,
+            value: alsoForEveryone, title: const Text('Also delete for everyone'),
+            onChanged: (v) => setDialogState(() => alsoForEveryone = v ?? false),
+          ),
+        ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), style: FilledButton.styleFrom(backgroundColor: Colors.red), child: const Text('Delete')),
         ],
-      ),
+      )),
     );
-    controller.dispose();
-    if (!mounted) return;
-    if (updated != null && updated.isNotEmpty && updated != (message['body']?.toString() ?? '')) {
-      try {
-        await _service.updateMessage('${_ticket!['id']}', message['id'].toString(), updated);
-        await _load();
-      } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
-      }
+    if (confirmed != true || !mounted) return;
+    try {
+      await _service.deleteMessage('${_ticket!['id']}', message['id'].toString(), forEveryone: own && alsoForEveryone);
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
+  Future<void> _showMessageActions(Map<String, dynamic> message) async {
+    if (message['local_pending'] == true) return;
+    final own = message['sender_id'] == _userId;
+    final action = await showModalBottomSheet<String>(
+      context: context, showDragHandle: true,
+      builder: (ctx) => SafeArea(child: Wrap(children: [
+        ListTile(leading: const Icon(Symbols.reply_rounded), title: const Text('Reply'), onTap: () => Navigator.pop(ctx, 'reply')),
+        if (own) ListTile(leading: const Icon(Symbols.edit_rounded), title: const Text('Edit'), onTap: () => Navigator.pop(ctx, 'edit')),
+        ListTile(leading: const Icon(Symbols.delete_outline_rounded, color: Colors.red), title: const Text('Delete'), onTap: () => Navigator.pop(ctx, 'delete')),
+        ListTile(leading: const Icon(Symbols.content_copy_rounded), title: const Text('Copy text'), onTap: () => Navigator.pop(ctx, 'copy')),
+      ])),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'reply') await _replyToMessage(message);
+    if (action == 'edit') await _editMessage(message);
+    if (action == 'delete') await _deleteMessageFromMenu(message);
+    if (action == 'copy') {
+      final text = message['body']?.toString() ?? '';
+      if (text.isNotEmpty) await Clipboard.setData(ClipboardData(text: text));
     }
   }
 
@@ -761,7 +803,10 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: own ? scheme.primary : incomingBubbleColor,
+                      gradient: own ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [scheme.primary, Color.lerp(scheme.primary, scheme.tertiary, .28)!]) : null,
+                      color: own ? null : incomingBubbleColor,
+                      border: own ? null : Border.all(color: scheme.outlineVariant.withValues(alpha: .45)),
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: scheme.brightness == Brightness.dark ? .12 : .045), blurRadius: 12, offset: const Offset(0, 4))],
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(18), topRight: const Radius.circular(18),
                         bottomLeft: Radius.circular(own ? 18 : 4), bottomRight: Radius.circular(own ? 4 : 18),
@@ -835,7 +880,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
             return GestureDetector(
               key: ValueKey(message['id']),
               onLongPress: () => _messageMenu(message),
-              onTap: _selectedMessageIds.isNotEmpty ? () => _toggleMessageSelection(message) : null,
+              onTap: _selectedMessageIds.isNotEmpty ? () => _toggleMessageSelection(message) : () => _showMessageActions(message),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 decoration: BoxDecoration(
@@ -863,7 +908,13 @@ class _TicketChatPageState extends State<TicketChatPage> {
             );
           },
         )),
-        if (_replyTo != null) Container(
+        if (_editingMessageId != null) Container(
+          width: double.infinity, margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: scheme.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(12), border: Border(left: BorderSide(color: scheme.primary, width: 3))),
+          child: Row(children: [Icon(Symbols.edit_rounded, color: scheme.primary, size: 18), const SizedBox(width: 8), const Expanded(child: Text('Editing message', style: TextStyle(fontWeight: FontWeight.w800))), IconButton(onPressed: _cancelEdit, icon: const Icon(Symbols.close_rounded))]),
+        ),
+        if (_replyTo != null && _editingMessageId == null) Container(
           width: double.infinity,
           margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -968,11 +1019,11 @@ class _TicketChatPageState extends State<TicketChatPage> {
                   controller: _composer, focusNode: _composerFocus, minLines: 1, maxLines: 5,
                   onTap: () { if (_emojiOpen) setState(() => _emojiOpen = false); },
                   decoration: InputDecoration(
-                    hintText: _recording ? 'Recording voice message...' : 'Write a message...',
+                    hintText: _recording ? 'Recording voice message...' : (_editingMessageId != null ? 'Edit your message...' : 'Write a message...'),
                     filled: true,
                     suffixIcon: IconButton(
                       tooltip: 'Attach files',
-                      onPressed: _sending ? null : _pickFiles,
+                      onPressed: _sending || _editingMessageId != null ? null : _pickFiles,
                       icon: const Icon(Symbols.attach_file_rounded),
                     ),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
@@ -992,7 +1043,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                         style: IconButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white), icon: const Icon(Symbols.stop_rounded))
                     : (_composer.text.trim().isNotEmpty || _pending.isNotEmpty)
                       ? IconButton.filled(key: const ValueKey('send-message'), onPressed: _sending ? null : _send,
-                          style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: const Icon(Symbols.send_rounded))
+                          style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: Icon(_editingMessageId != null ? Symbols.check_rounded : Symbols.send_rounded))
                       : IconButton.filled(key: const ValueKey('voice-message'), onPressed: _sending ? null : _toggleRecording,
                           style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: const Icon(Symbols.mic_rounded)),
                 ),
