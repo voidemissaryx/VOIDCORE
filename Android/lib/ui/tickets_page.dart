@@ -758,16 +758,35 @@ class _TicketChatPageState extends State<TicketChatPage> {
   Widget _recordingBar(ColorScheme scheme) => Padding(
     padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
     child: Row(children: [
-      if (!_recordingLocked) Icon(_cancelRecordingGesture ? Symbols.keyboard_arrow_left_rounded : Symbols.mic_rounded, color: _cancelRecordingGesture ? Colors.red : Colors.redAccent),
-      const SizedBox(width: 10),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(_cancelRecordingGesture ? 'Slide to cancel' : (_recordingPaused ? 'Recording paused' : 'Recording voice message'), style: TextStyle(fontWeight: FontWeight.w700, color: _cancelRecordingGesture ? Colors.red : scheme.onSurface)),
-        Text(_recordingClock(_recordingElapsed), style: TextStyle(fontFeatures: const [ui.FontFeature.tabularFigures()], color: scheme.onSurfaceVariant, fontSize: 12)),
-      ])),
+      Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_recordingPaused ? 'Paused' : 'Recording', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant)),
+        Text(_recordingClock(_recordingElapsed), style: TextStyle(fontFeatures: const [ui.FontFeature.tabularFigures()], color: scheme.onSurface, fontSize: 15, fontWeight: FontWeight.w700)),
+      ]),
+      const SizedBox(width: 12),
+      if (_recordingLocked)
+        const Spacer()
+      else
+        Expanded(child: Center(child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 160),
+          child: Row(
+            key: ValueKey(_cancelRecordingGesture),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Symbols.keyboard_arrow_left_rounded, size: 20, color: _cancelRecordingGesture ? Colors.red : scheme.onSurfaceVariant),
+              const SizedBox(width: 3),
+              Text('Slide to cancel', style: TextStyle(fontWeight: FontWeight.w600, color: _cancelRecordingGesture ? Colors.red : scheme.onSurfaceVariant)),
+            ],
+          ),
+        ))),
       if (_recordingLocked) ...[
-        IconButton.filledTonal(tooltip: _recordingPaused ? 'Resume recording' : 'Pause recording', onPressed: _toggleRecordingPause, icon: Icon(_recordingPaused ? Symbols.play_arrow_rounded : Symbols.pause_rounded)),
-        const SizedBox(width: 8), _PulsingSendButton(onPressed: () => _finishRecording(cancel: false)),
-      ] else const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Icon(Symbols.swipe_left_rounded, color: Colors.redAccent)),
+        IconButton.filledTonal(
+          tooltip: _recordingPaused ? 'Resume recording' : 'Pause recording',
+          onPressed: _toggleRecordingPause,
+          icon: Icon(_recordingPaused ? Symbols.play_arrow_rounded : Symbols.pause_rounded),
+        ),
+        const SizedBox(width: 8),
+        _PulsingSendButton(onPressed: () => _finishRecording(cancel: false)),
+      ],
     ]),
   );
 
@@ -1505,7 +1524,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                   controller: _composer, focusNode: _composerFocus, minLines: 1, maxLines: 5,
                   onTap: () { if (_emojiOpen) setState(() => _emojiOpen = false); },
                   decoration: InputDecoration(
-                    hintText: _recording ? 'Recording voice message...' : (_editingMessageId != null ? 'Edit your message...' : 'Message'),
+                    hintText: _recording ? 'Recording voice message...' : ('Message'),
                     filled: false,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -2131,7 +2150,7 @@ String _size(dynamic value) {
                   controller: _composer, focusNode: _composerFocus, minLines: 1, maxLines: 5,
                   onTap: () { if (_emojiOpen) setState(() => _emojiOpen = false); },
                   decoration: InputDecoration(
-                    hintText: _recording ? 'Recording voice message...' : (_editingMessageId != null ? 'Edit your message...' : 'Message'),
+                    hintText: _recording ? 'Recording voice message...' : ('Message'),
                     filled: false,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
