@@ -11,6 +11,7 @@ import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/ticket_service.dart';
 import '../services/voidcore_auth.dart';
+import '../widgets/account_avatar.dart';
 
 class TicketInboxPage extends StatefulWidget {
   const TicketInboxPage({super.key, this.admin = false, this.showAppBar = true});
@@ -1015,6 +1016,14 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(mainAxisSize: MainAxisSize.min, children: [
+                        AccountAvatar(
+                          name: (sender['username'] ?? (own ? 'You' : 'VOIDCORE User')).toString(),
+                          photoUrl: sender['avatar_url']?.toString(),
+                          radius: 11,
+                          backgroundColor: own ? scheme.onPrimary.withValues(alpha: .18) : scheme.primary.withValues(alpha: .16),
+                          foregroundColor: own ? scheme.onPrimary : scheme.primary,
+                        ),
+                        const SizedBox(width: 7),
                         Flexible(child: Text(own ? 'You' : (sender['username'] ?? 'VOIDCORE User').toString(), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: own ? scheme.onPrimary : incomingTextColor))),
                         if (sender['badge'] != null) ...[
                           const SizedBox(width: 7),
