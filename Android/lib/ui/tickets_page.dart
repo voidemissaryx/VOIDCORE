@@ -761,7 +761,10 @@ class _TicketChatPageState extends State<TicketChatPage> {
 
   Future<void> _deleteMessageFromMenu(Map<String, dynamic> message) async {
     final own = message['sender_id'] == _userId;
-    bool alsoForEveryone = false;
+    bool alsoForEveryone = own;
+    final recipientName = widget.admin
+        ? (_ticket?['username']?.toString() ?? 'user')
+        : 'support';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
@@ -770,7 +773,8 @@ class _TicketChatPageState extends State<TicketChatPage> {
           const Text('This message will be removed from your chat.'),
           if (own) CheckboxListTile(
             contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading,
-            value: alsoForEveryone, title: const Text('Also delete for everyone'),
+            value: alsoForEveryone,
+            title: Text('Also delete for $recipientName'),
             onChanged: (v) => setDialogState(() => alsoForEveryone = v ?? false),
           ),
         ]),
@@ -814,11 +818,27 @@ class _TicketChatPageState extends State<TicketChatPage> {
   Future<void> _deleteSelectedMessages() async {
     final ids = _selectedMessageIds.toList();
     if (ids.isEmpty) return;
+    final selectedMessages = _messages.where((m) => ids.contains(m['id']?.toString())).toList();
+    final allOwn = selectedMessages.isNotEmpty &&
+        selectedMessages.every((m) => m['sender_id'] == _userId);
+    bool alsoForEveryone = allOwn;
+    final recipientName = widget.admin
+        ? (_ticket?['username']?.toString() ?? 'user')
+        : 'support';
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
         title: Text('Delete ${ids.length} message${ids.length == 1 ? '' : 's'}?'),
-        content: const Text('Selected messages will be removed only from your chat.'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Selected messages will be removed from your chat.'),
+          if (allOwn) CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: alsoForEveryone,
+            title: Text('Also delete for $recipientName'),
+            onChanged: (v) => setDialogState(() => alsoForEveryone = v ?? false),
+          ),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
@@ -832,7 +852,11 @@ class _TicketChatPageState extends State<TicketChatPage> {
     if (confirmed != true || !mounted) return;
     try {
       for (final id in ids) {
-        await _service.deleteMessage('${_ticket!['id']}', id);
+        await _service.deleteMessage(
+          '${_ticket!['id']}',
+          id,
+          forEveryone: allOwn && alsoForEveryone,
+        );
       }
       _clearMessageSelection();
       await _load();
@@ -942,7 +966,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
     return Scaffold(
       appBar: AppBar(
         leading: _selectedMessageIds.isNotEmpty
-            ? IconButton(tooltip: 'Cancel selection', onPressed: _clearMessageSelection, icon: const Icon(Symbols.close_rounded))
+            ? IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Cancel selection', onPressed: _clearMessageSelection, icon: const Icon(Symbols.close_rounded))
             : null,
         title: _selectedMessageIds.isNotEmpty
             ? Text('${_selectedMessageIds.length} selected')
@@ -953,13 +977,13 @@ class _TicketChatPageState extends State<TicketChatPage> {
         actions: _selectedMessageIds.isNotEmpty
             ? [
                 if (_selectedMessageIds.length == 1) ...[
-                  IconButton(tooltip: 'Reply', onPressed: () => _messageToolbarAction('reply'), icon: const Icon(Symbols.reply_rounded)),
-                  IconButton(tooltip: 'Copy', onPressed: () => _messageToolbarAction('copy'), icon: const Icon(Symbols.content_copy_rounded)),
+                  IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Reply', onPressed: () => _messageToolbarAction('reply'), icon: const Icon(Symbols.reply_rounded)),
+                  IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Copy', onPressed: () => _messageToolbarAction('copy'), icon: const Icon(Symbols.content_copy_rounded)),
                   if (_messages.any((m) => m['id'].toString() == _selectedMessageIds.first && m['sender_id'] == _userId))
-                    IconButton(tooltip: 'Edit', onPressed: () => _messageToolbarAction('edit'), icon: const Icon(Symbols.edit_rounded)),
+                    IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Edit', onPressed: () => _messageToolbarAction('edit'), icon: const Icon(Symbols.edit_rounded)),
                 ],
                 if (_selectedMessageIds.isNotEmpty)
-                  IconButton(tooltip: 'Delete for me', onPressed: _deleteSelectedMessages, icon: const Icon(Symbols.delete_outline_rounded)),
+                  IconButton(style: IconButton.styleFrom(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)), tooltip: 'Delete for me', onPressed: _deleteSelectedMessages, icon: const Icon(Symbols.delete_outline_rounded)),
               ]
             : [
                 PopupMenuButton<String>(
@@ -1090,7 +1114,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
             return GestureDetector(
               key: ValueKey(message['id']),
               onLongPress: () => _messageMenu(message),
-              onTap: _selectedMessageIds.isNotEmpty ? () => _toggleMessageSelection(message) : null,
+              onTap: _selectedMessageIds.isNotEmpty ? () => _toggleMessageSelection(message) : () => _showMessageActions(message),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 decoration: BoxDecoration(
@@ -1098,22 +1122,32 @@ class _TicketChatPageState extends State<TicketChatPage> {
                   borderRadius: BorderRadius.circular(20),
                   border: selected ? Border.all(color: scheme.primary, width: 1.5) : null,
                 ),
-                padding: selected ? const EdgeInsets.all(4) : EdgeInsets.zero,
-                child: message['local_pending'] == true
-                  ? TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: 1),
-                      duration: const Duration(milliseconds: 320),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, value, child) => Opacity(
-                        opacity: value,
-                        child: Transform.translate(
-                          offset: Offset(18 * (1 - value), 14 * (1 - value)),
-                          child: child,
-                        ),
-                      ),
-                      child: bubble,
-                    )
-                  : bubble,
+                padding: selected ? const EdgeInsets.symmetric(vertical: 3) : EdgeInsets.zero,
+                child: Row(
+                  children: [
+                    if (_selectedMessageIds.isNotEmpty && !own)
+                      _MessageSelectionControl(selected: selected, color: scheme.primary, onTap: () => _toggleMessageSelection(message)),
+                    Expanded(
+                      child: message['local_pending'] == true
+                        ? TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 1),
+                            duration: const Duration(milliseconds: 320),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, value, child) => Opacity(
+                              opacity: value,
+                              child: Transform.translate(
+                                offset: Offset(18 * (1 - value), 14 * (1 - value)),
+                                child: child,
+                              ),
+                            ),
+                            child: bubble,
+                          )
+                        : bubble,
+                    ),
+                    if (_selectedMessageIds.isNotEmpty && own)
+                      _MessageSelectionControl(selected: selected, color: scheme.primary, onTap: () => _toggleMessageSelection(message)),
+                  ],
+                ),
                 ),
             );
           },
@@ -1236,7 +1270,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                       onPressed: _sending || _editingMessageId != null ? null : _pickFiles,
                       icon: const Icon(Symbols.attach_file_rounded),
                     ),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   ),
                 )),
@@ -1265,6 +1299,45 @@ class _TicketChatPageState extends State<TicketChatPage> {
       ]),
     );
   }
+}
+
+class _MessageSelectionControl extends StatelessWidget {
+  const _MessageSelectionControl({
+    required this.selected,
+    required this.color,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 34,
+    child: Center(
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: selected ? color : Colors.transparent,
+            border: Border.all(
+              color: selected ? color : Theme.of(context).colorScheme.outline,
+              width: 1.7,
+            ),
+          ),
+          child: selected
+              ? const Icon(Icons.check, size: 15, color: Colors.white)
+              : null,
+        ),
+      ),
+    ),
+  );
 }
 
 class AdminTicketsPage extends StatelessWidget {
