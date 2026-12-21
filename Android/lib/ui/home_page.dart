@@ -26,6 +26,7 @@ import 'tickets_page.dart';
 import 'connected_users_card.dart';
 import '../services/voidcore_auth.dart';
 import '../services/ticket_service.dart';
+import '../widgets/account_avatar.dart';
 
 enum _AppSection { voidCore, v2rayNg, dnsChanger, ticket }
 enum _DrawerTool { ticket, ipChanger }
@@ -218,11 +219,7 @@ class _HomePageState extends State<HomePage> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                           child: Row(children: [
-                            CircleAvatar(
-                              radius: 28,
-                              backgroundColor: const Color(0xFF251642),
-                              child: const Icon(Symbols.person_rounded, size: 31, color: Color(0xFFC49AFF)),
-                            ),
+                            AccountAvatar(name: username, photoUrl: (metadata is Map ? metadata['avatar_url'] : null)?.toString(), radius: 28),
                             const SizedBox(width: 14),
                             Expanded(child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
