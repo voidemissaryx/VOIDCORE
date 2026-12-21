@@ -1325,7 +1325,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                   controller: _composer, focusNode: _composerFocus, minLines: 1, maxLines: 5,
                   onTap: () { if (_emojiOpen) setState(() => _emojiOpen = false); },
                   decoration: InputDecoration(
-                    hintText: _recording ? 'Recording voice message...' : (_editingMessageId != null ? 'Edit your message...' : 'Write a message...'),
+                    hintText: _recording ? 'Recording voice message...' : (_editingMessageId != null ? 'Edit your message...' : 'Message'),
                     filled: false,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -1944,7 +1944,7 @@ String _size(dynamic value) {
                   controller: _composer, focusNode: _composerFocus, minLines: 1, maxLines: 5,
                   onTap: () { if (_emojiOpen) setState(() => _emojiOpen = false); },
                   decoration: InputDecoration(
-                    hintText: _recording ? 'Recording voice message...' : (_editingMessageId != null ? 'Edit your message...' : 'Write a message...'),
+                    hintText: _recording ? 'Recording voice message...' : (_editingMessageId != null ? 'Edit your message...' : 'Message'),
                     filled: false,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
