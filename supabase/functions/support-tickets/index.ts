@@ -68,16 +68,24 @@ Deno.serve(async (req: Request) => {
 
       const unreadByTicket: Record<string, number> = {};
       const ticketIds = (data ?? []).map((t) => t.id);
-      if (!adminView && ticketIds.length) {
+      if (ticketIds.length) {
         const [{ data: readRows, error: readsError }, { data: incomingMessages, error: messagesError }] = await Promise.all([
           supabase.from("support_ticket_reads").select("ticket_id,last_read_at").eq("user_id", user.id).in("ticket_id", ticketIds),
-          supabase.from("support_ticket_messages").select("ticket_id,sender_id,created_at").in("ticket_id", ticketIds).neq("sender_id", user.id).is("deleted_at", null),
+          supabase.from("support_ticket_messages").select("ticket_id,sender_id,created_at").in("ticket_id", ticketIds).is("deleted_at", null),
         ]);
         if (readsError) throw readsError;
         if (messagesError) throw messagesError;
         const lastReadByTicket: Record<string, number> = {};
+        const ownerByTicket: Record<string, string> = {};
+        for (const ticket of data ?? []) ownerByTicket[ticket.id] = ticket.user_id;
         for (const row of readRows ?? []) lastReadByTicket[row.ticket_id] = Date.parse(row.last_read_at);
         for (const message of incomingMessages ?? []) {
+          // In the admin inbox, only customer-authored messages count as new.
+          // In a user's inbox, messages from anyone other than that user count.
+          const isIncoming = adminView
+            ? message.sender_id === ownerByTicket[message.ticket_id]
+            : message.sender_id !== user.id;
+          if (!isIncoming) continue;
           const lastReadAt = lastReadByTicket[message.ticket_id] ?? 0;
           if (Date.parse(message.created_at) > lastReadAt) {
             unreadByTicket[message.ticket_id] = (unreadByTicket[message.ticket_id] ?? 0) + 1;
