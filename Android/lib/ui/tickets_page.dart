@@ -1431,7 +1431,6 @@ class _TicketChatPageState extends State<TicketChatPage> {
                       _MessageSelectionControl(selected: selected, color: scheme.primary, onTap: () => _toggleMessageSelection(message)),
                   ],
                 ),
-                ),
               ),
             );
           },
@@ -1798,27 +1797,3 @@ class _TicketCard extends StatelessWidget {
 }
 
 class _LatestMessagePreview extends StatelessWidget {
-  const _LatestMessagePreview({required this.message});
-  final Map<String, dynamic>? message;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final body = message?['body']?.toString().trim() ?? '';
-    final attachments = message?['attachments'];
-    final files = attachments is List
-        ? attachments.whereType<Map>().toList()
-        : <Map>[];
-    final hasAttachments = files.isNotEmpty;
-    final fileNames = files
-        .map((file) => file['name']?.toString().trim() ?? '')
-        .where((name) => name.isNotEmpty)
-        .toList();
-    final fileLabel = fileNames.isEmpty
-        ? 'Attachment'
-        : fileNames.length == 1
-            ? fileNames.first
-            : '${fileNames.first} +${fileNames.length - 1}';
-    final preview = body.isNotEmpty
-        ? (hasAttachments ? '$body · $fileLabel' : body)
-        : hasAttachments
