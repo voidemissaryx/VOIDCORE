@@ -1507,11 +1507,19 @@ class _TicketChatPageState extends State<TicketChatPage> {
         if (ticket['status'] != 'closed') SafeArea(top: false, child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AnimatedSize(
-              alignment: Alignment.bottomCenter,
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutCubic,
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 280),
+              reverseDuration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => SizeTransition(
+                sizeFactor: animation,
+                axis: Axis.vertical,
+                axisAlignment: 1.0,
+                child: child,
+              ),
               child: _emojiOpen ? Container(
+                key: const ValueKey('ticket-emoji-panel'),
                 height: 252, width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
                 decoration: BoxDecoration(
@@ -1560,7 +1568,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     ])),
                   ]),
                 ),
-              ) : const SizedBox.shrink(),
+              ) : const SizedBox.shrink(key: ValueKey('ticket-emoji-hidden')),
             ),
             if (_showScrollToBottom)
               Align(
