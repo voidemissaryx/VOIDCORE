@@ -1216,11 +1216,14 @@ class _TicketChatPageState extends State<TicketChatPage> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             child: _selectedMessageIds.isNotEmpty
-                ? Text(
-                    '${_selectedMessageIds.length} selected',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                ? _TicketGlassPill(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                    child: Text(
+                      '${_selectedMessageIds.length} Selected',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                    ),
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1245,14 +1248,36 @@ class _TicketChatPageState extends State<TicketChatPage> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: _TicketGlassPill(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (_selectedMessageIds.length == 1 &&
+                      _messages.any((m) => m['id'].toString() == _selectedMessageIds.first && m['sender_id'] == _userId))
+                    IconButton(
+                      tooltip: 'Edit',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _messageToolbarAction('edit'),
+                      icon: const Icon(Symbols.edit_rounded, size: 23),
+                    ),
                   if (_selectedMessageIds.length == 1) ...[
-                    IconButton(tooltip: 'Reply', onPressed: () => _messageToolbarAction('reply'), icon: const Icon(Symbols.reply_rounded)),
-                    IconButton(tooltip: 'Copy', onPressed: () => _messageToolbarAction('copy'), icon: const Icon(Symbols.content_copy_rounded)),
-                    if (_messages.any((m) => m['id'].toString() == _selectedMessageIds.first && m['sender_id'] == _userId))
-                      IconButton(tooltip: 'Edit', onPressed: () => _messageToolbarAction('edit'), icon: const Icon(Symbols.edit_rounded)),
+                    IconButton(
+                      tooltip: 'Copy',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _messageToolbarAction('copy'),
+                      icon: const Icon(Symbols.content_copy_rounded, size: 22),
+                    ),
+                    IconButton(
+                      tooltip: 'Forward',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: null,
+                      icon: const Icon(Symbols.forward_rounded, size: 23),
+                    ),
                   ],
-                  IconButton(tooltip: 'Delete', onPressed: _deleteSelectedMessages, icon: const Icon(Symbols.delete_outline_rounded, color: Colors.redAccent)),
+                  IconButton(
+                    tooltip: 'Delete',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _deleteSelectedMessages,
+                    icon: const Icon(Symbols.delete_outline_rounded, size: 23),
+                  ),
                 ]),
               ),
             )
