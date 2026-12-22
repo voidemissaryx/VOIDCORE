@@ -1665,6 +1665,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                 ),
               ),
             ),
+            ),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 280),
               reverseDuration: const Duration(milliseconds: 220),
