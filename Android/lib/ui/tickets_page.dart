@@ -1265,12 +1265,6 @@ class _TicketChatPageState extends State<TicketChatPage> {
                       onPressed: () => _messageToolbarAction('copy'),
                       icon: const Icon(Symbols.content_copy_rounded, size: 22),
                     ),
-                    IconButton(
-                      tooltip: 'Forward',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: null,
-                      icon: const Icon(Symbols.forward_rounded, size: 23),
-                    ),
                   ],
                   IconButton(
                     tooltip: 'Delete',
