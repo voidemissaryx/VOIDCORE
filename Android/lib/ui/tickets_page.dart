@@ -1199,11 +1199,13 @@ class _TicketChatPageState extends State<TicketChatPage> {
         scrolledUnderElevation: 0,
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        leadingWidth: 58,
+        leadingWidth: 66,
         leading: Padding(
-          padding: const EdgeInsets.only(left: 8, top: 8, bottom: 8),
+          padding: const EdgeInsets.only(left: 8, right: 4, top: 8, bottom: 8),
           child: _TicketGlassPill(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
             child: IconButton(
+              visualDensity: VisualDensity.compact,
               tooltip: _selectedMessageIds.isNotEmpty ? 'Cancel selection' : 'Back',
               onPressed: _selectedMessageIds.isNotEmpty ? _clearMessageSelection : () => Navigator.maybePop(context),
               icon: Icon(_selectedMessageIds.isNotEmpty ? Symbols.close_rounded : Symbols.arrow_back_rounded),
@@ -1211,36 +1213,36 @@ class _TicketChatPageState extends State<TicketChatPage> {
           ),
         ),
         titleSpacing: 6,
-        title: SizedBox(
-          width: double.infinity,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            child: _selectedMessageIds.isNotEmpty
-                ? _TicketGlassPill(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-                    child: Text(
+        title: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: SizedBox(
+            width: double.infinity,
+            child: _TicketGlassPill(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+              child: _selectedMessageIds.isNotEmpty
+                  ? Text(
                       '${_selectedMessageIds.length} Selected',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          ticket['subject']?.toString() ?? 'Ticket',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                        ),
+                        Text(
+                          'Ticket #${ticket['ticket_number']}',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
                     ),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        ticket['subject']?.toString() ?? 'Ticket',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                      ),
-                      Text(
-                        'Ticket #${ticket['ticket_number']}',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
+            ),
           ),
         ),
         actions: [
@@ -1279,8 +1281,11 @@ class _TicketChatPageState extends State<TicketChatPage> {
             Padding(
               padding: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
               child: _TicketGlassPill(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 child: PopupMenuButton<String>(
                   tooltip: 'Ticket options',
+                  padding: const EdgeInsets.all(7),
+                  constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
                   icon: const Icon(Symbols.more_vert_rounded),
                   onSelected: _handleTicketAction,
                   itemBuilder: (_) => _ticketMenuItems(),
