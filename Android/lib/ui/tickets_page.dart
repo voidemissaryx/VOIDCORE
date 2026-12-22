@@ -1217,16 +1217,20 @@ class _TicketChatPageState extends State<TicketChatPage> {
           padding: const EdgeInsets.symmetric(vertical: 7),
           child: SizedBox(
             width: double.infinity,
+            height: 48,
             child: _TicketGlassPill(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 3),
               child: _selectedMessageIds.isNotEmpty
-                  ? Text(
-                      '${_selectedMessageIds.length} Selected',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                  ? Center(
+                      child: Text(
+                        '${_selectedMessageIds.length} Selected',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                      ),
                     )
                   : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1234,11 +1238,11 @@ class _TicketChatPageState extends State<TicketChatPage> {
                           ticket['subject']?.toString() ?? 'Ticket',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, height: 1.05),
                         ),
                         Text(
                           'Ticket #${ticket['ticket_number']}',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.0),
                         ),
                       ],
                     ),
