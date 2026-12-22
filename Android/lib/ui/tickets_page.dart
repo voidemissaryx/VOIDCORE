@@ -1410,7 +1410,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
                             },
                           ),
                       const SizedBox(height: 4),
-                      Row(mainAxisSize: MainAxisSize.max, mainAxisAlignment: MainAxisAlignment.end, children: [
+                      Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end, children: [
                         Text(_time(message['created_at']), style: TextStyle(fontSize: 10, color: own ? scheme.onPrimary.withValues(alpha: .72) : incomingTextColor.withValues(alpha: .65))),
                         if (message['edited_at'] != null) ...[
                           const SizedBox(width: 5),
@@ -1666,22 +1666,20 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     : (_composer.text.trim().isNotEmpty || _pending.isNotEmpty)
                       ? IconButton.filled(key: const ValueKey('send-message'), onPressed: _sending ? null : _send,
                           style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: Icon(_editingMessageId != null ? Symbols.check_rounded : Symbols.send_rounded))
-                      : GestureDetector(
+                      : IconButton.filled(
                           key: const ValueKey('voice-message'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _sending || _editingMessageId != null
+                          tooltip: 'Tap to record a voice message',
+                          onPressed: _sending || _editingMessageId != null
                               ? null
                               : () => _startRecordingAt(Offset.zero),
-                          child: Tooltip(
-                            message: 'Tap to record a voice message',
-                            child: SizedBox(
-                              width: 48,
-                              height: 48,
-                              child: Center(
-                                child: Icon(Symbols.mic_rounded, color: scheme.onSurfaceVariant, size: 25),
-                              ),
-                            ),
+                          style: IconButton.styleFrom(
+                            backgroundColor: scheme.primary,
+                            foregroundColor: scheme.onPrimary,
+                            minimumSize: const Size(48, 48),
+                            fixedSize: const Size(48, 48),
+                            padding: EdgeInsets.zero,
                           ),
+                          icon: const Icon(Symbols.mic_rounded, size: 25),
                         ),
                 ),
               ]),
