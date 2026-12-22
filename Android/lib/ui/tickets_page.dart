@@ -1507,69 +1507,6 @@ class _TicketChatPageState extends State<TicketChatPage> {
         if (ticket['status'] != 'closed') SafeArea(top: false, child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 280),
-              reverseDuration: const Duration(milliseconds: 220),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) => SizeTransition(
-                sizeFactor: animation,
-                axis: Axis.vertical,
-                axisAlignment: 1.0,
-                child: child,
-              ),
-              child: _emojiOpen ? Container(
-                key: const ValueKey('ticket-emoji-panel'),
-                height: 252, width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-                decoration: BoxDecoration(
-                  color: scheme.brightness == Brightness.dark
-                      ? const Color(0xFF34363B).withValues(alpha: .96)
-                      : const Color(0xFFE2E4E8).withValues(alpha: .98),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-                ),
-                child: DefaultTabController(
-                  length: _emojiGroups.length,
-                  child: Column(children: [
-                    Row(children: [
-                      const Expanded(child: Text('Emoji', style: TextStyle(fontWeight: FontWeight.w800))),
-                      Text('VOIDCORE', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
-                    ]),
-                    const SizedBox(height: 8),
-                    Expanded(child: Column(children: [
-                      TabBar(
-                        isScrollable: true, tabAlignment: TabAlignment.start,
-                        labelColor: scheme.primary, unselectedLabelColor: scheme.onSurfaceVariant,
-                        indicatorColor: scheme.primary, dividerColor: Colors.transparent,
-                        tabs: _emojiGroups.keys.map((name) => Tab(text: name)).toList(),
-                      ),
-                      Expanded(
-                        child: TabBarView(
-                          children: _emojiGroups.values.map((items) {
-                            return GridView.builder(
-                              padding: const EdgeInsets.only(top: 8),
-                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 8,
-                                mainAxisSpacing: 2,
-                                crossAxisSpacing: 2,
-                              ),
-                              itemCount: items.length,
-                              itemBuilder: (context, index) => InkWell(
-                                borderRadius: BorderRadius.circular(10),
-                                onTap: () => _insertEmoji(items[index]),
-                                child: Center(
-                                  child: Text(items[index], style: const TextStyle(fontSize: 25)),
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                    ])),
-                  ]),
-                ),
-              ) : const SizedBox.shrink(key: ValueKey('ticket-emoji-hidden')),
-            ),
             if (_showScrollToBottom)
               Align(
                 alignment: Alignment.centerRight,
@@ -1693,6 +1630,69 @@ class _TicketChatPageState extends State<TicketChatPage> {
               ]),
                 ),
               ),
+            ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 280),
+              reverseDuration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => SizeTransition(
+                sizeFactor: animation,
+                axis: Axis.vertical,
+                axisAlignment: 1.0,
+                child: child,
+              ),
+              child: _emojiOpen ? Container(
+                key: const ValueKey('ticket-emoji-panel'),
+                height: 252, width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                decoration: BoxDecoration(
+                  color: scheme.brightness == Brightness.dark
+                      ? const Color(0xFF34363B).withValues(alpha: .96)
+                      : const Color(0xFFE2E4E8).withValues(alpha: .98),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                ),
+                child: DefaultTabController(
+                  length: _emojiGroups.length,
+                  child: Column(children: [
+                    Row(children: [
+                      const Expanded(child: Text('Emoji', style: TextStyle(fontWeight: FontWeight.w800))),
+                      Text('VOIDCORE', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    ]),
+                    const SizedBox(height: 8),
+                    Expanded(child: Column(children: [
+                      TabBar(
+                        isScrollable: true, tabAlignment: TabAlignment.start,
+                        labelColor: scheme.primary, unselectedLabelColor: scheme.onSurfaceVariant,
+                        indicatorColor: scheme.primary, dividerColor: Colors.transparent,
+                        tabs: _emojiGroups.keys.map((name) => Tab(text: name)).toList(),
+                      ),
+                      Expanded(
+                        child: TabBarView(
+                          children: _emojiGroups.values.map((items) {
+                            return GridView.builder(
+                              padding: const EdgeInsets.only(top: 8),
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 8,
+                                mainAxisSpacing: 2,
+                                crossAxisSpacing: 2,
+                              ),
+                              itemCount: items.length,
+                              itemBuilder: (context, index) => InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () => _insertEmoji(items[index]),
+                                child: Center(
+                                  child: Text(items[index], style: const TextStyle(fontSize: 25)),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ])),
+                  ]),
+                ),
+              ) : const SizedBox.shrink(key: ValueKey('ticket-emoji-hidden')),
             ),
             ),
            ]),
