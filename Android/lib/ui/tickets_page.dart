@@ -1644,7 +1644,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
               ),
               child: _emojiOpen ? Container(
                 key: const ValueKey('ticket-emoji-panel'),
-                height: 252, width: double.infinity,
+                height: 280, width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
                 decoration: BoxDecoration(
                   color: scheme.brightness == Brightness.dark
