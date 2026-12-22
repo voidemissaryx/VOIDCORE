@@ -1199,6 +1199,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
         scrolledUnderElevation: 0,
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
+        forceMaterialTransparency: true,
         leadingWidth: 66,
         leading: Padding(
           padding: const EdgeInsets.only(left: 8, right: 4, top: 8, bottom: 8),
@@ -1215,37 +1216,42 @@ class _TicketChatPageState extends State<TicketChatPage> {
         titleSpacing: 6,
         title: Padding(
           padding: const EdgeInsets.symmetric(vertical: 7),
-          child: SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: _TicketGlassPill(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 3),
-              child: _selectedMessageIds.isNotEmpty
-                  ? Center(
-                      child: Text(
-                        '${_selectedMessageIds.length} Selected',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
-                      ),
-                    )
-                  : Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          ticket['subject']?.toString() ?? 'Ticket',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, height: 1.05),
+          child: Align(
+            alignment: Alignment.center,
+            child: FractionallySizedBox(
+              widthFactor: .88,
+              child: SizedBox(
+                height: 48,
+                child: _TicketGlassPill(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 3),
+                  child: _selectedMessageIds.isNotEmpty
+                      ? Center(
+                          child: Text(
+                            '${_selectedMessageIds.length} Selected',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                          ),
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              ticket['subject']?.toString() ?? 'Ticket',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, height: 1.05),
+                            ),
+                            Text(
+                              'Ticket #${ticket['ticket_number']}',
+                              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.0),
+                            ),
+                          ],
                         ),
-                        Text(
-                          'Ticket #${ticket['ticket_number']}',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.0),
-                        ),
-                      ],
-                    ),
+                ),
+              ),
             ),
           ),
         ),
@@ -1283,7 +1289,7 @@ class _TicketChatPageState extends State<TicketChatPage> {
             )
           else
             Padding(
-              padding: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
+              padding: const EdgeInsets.only(left: 5, right: 10, top: 8, bottom: 8),
               child: _TicketGlassPill(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 child: PopupMenuButton<String>(
