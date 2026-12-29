@@ -80,18 +80,18 @@ class _AdminOverview extends StatelessWidget{
   Widget build(BuildContext context){
     final theme=Theme.of(context);
     return ListView(padding:const EdgeInsets.all(20),children:[
-      Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(
+      AppStaggeredEntrance(index:0,child:Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(
         borderRadius:BorderRadius.circular(22),
         gradient:LinearGradient(colors:[theme.colorScheme.primary.withValues(alpha:.28),theme.colorScheme.surfaceContainerHigh]),
       ),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Icon(Symbols.admin_panel_settings_rounded,size:34),
         SizedBox(height:14),Text('VOIDCORE Control Center',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800)),
         SizedBox(height:6),Text('Manage accounts, subscription plans, VCoin packages, payment methods and customer orders.'),
-      ])),
+      ]))),
       const SizedBox(height:18),
-      _feature(context,Symbols.group_rounded,'Accounts','User balances, wallet adjustments and manual subscription grants.'),
-      _feature(context,Symbols.storefront_rounded,'Store','Manage Plus and Pro plans, VCoin packages, payment cards and categories.'),
-      _feature(context,Symbols.receipt_long_rounded,'Payments & Orders','Review uploaded receipts and approve or reject pending orders.'),
+      AppStaggeredEntrance(index:1,child:_feature(context,Symbols.group_rounded,'Accounts','User balances, wallet adjustments and manual subscription grants.')),
+      AppStaggeredEntrance(index:2,child:_feature(context,Symbols.storefront_rounded,'Store','Manage Plus and Pro plans, VCoin packages, payment cards and categories.')),
+      AppStaggeredEntrance(index:3,child:_feature(context,Symbols.receipt_long_rounded,'Payments & Orders','Review uploaded receipts and approve or reject pending orders.')),
     ]);
   }
   Widget _feature(BuildContext context,IconData icon,String title,String description)=>Card(
