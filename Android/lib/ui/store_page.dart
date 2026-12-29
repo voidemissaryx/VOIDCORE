@@ -102,14 +102,12 @@ class _StorePageState extends State<StorePage> {
     );
     if (method == null || !mounted) return;
 
-    final picked = await FilePicker.platform.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
-      withData: true,
-      allowMultiple: false,
     );
-    if (picked == null || picked.files.isEmpty || picked.files.first.bytes == null) return;
-    final file = picked.files.first;
+    if (file == null) return;
+    final fileBytes = await file.readAsBytes();
     final extension = (file.extension ?? '').toLowerCase();
     final mime = switch (extension) {
       'jpg' || 'jpeg' => 'image/jpeg',
@@ -136,7 +134,7 @@ class _StorePageState extends State<StorePage> {
         orderId: orderId,
         userId: userId,
         fileName: file.name,
-        bytes: file.bytes!,
+        bytes: fileBytes,
         mimeType: mime,
       );
       if (!mounted) return;
