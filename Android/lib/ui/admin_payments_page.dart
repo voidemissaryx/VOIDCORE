@@ -18,7 +18,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage>{
   Future<void> _load()async{
     setState(()=>_loading=true);
     try{
-      final rows=await _service.adminList('orders',query:'select=*,payments(*,payment_methods(*)),subscription_plans(name),vcoin_packages(name,base_vcoins,bonus_vcoins)&status=eq.pending_review&order=created_at.asc');
+      final rows=await _service.adminList('orders',query:'select=*,payments(*,payment_methods(*)),subscription_plans(name),vcoin_packages(name,base_vcoins,bonus_vcoins)&order=created_at.desc&limit=100');
       if(mounted)setState(()=>_orders=rows);
     }catch(e){if(mounted)setState(()=>_error=e.toString().replaceFirst('Exception: ',''));}
     if(mounted)setState(()=>_loading=false);
@@ -92,11 +92,13 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage>{
       else
         const Text('Receipt not uploaded',style:TextStyle(color:Colors.orange)),
       const SizedBox(height:8),
-      Row(children:[
+      if(order['status']=='pending_review') Row(children:[
         Expanded(child:OutlinedButton(onPressed:_busy?null:()=>_review(order,false),child:const Text('Reject'))),
         const SizedBox(width:10),
         Expanded(child:FilledButton(onPressed:_busy||receipt==null?null:()=>_review(order,true),child:const Text('Approve'))),
-      ]),
+      ]) else
+        Align(alignment:Alignment.centerRight,child:Chip(label:Text((order['status']??'unknown').toString().replaceAll('_',' ')))),
+
     ])));
   }
 }
