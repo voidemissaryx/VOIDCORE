@@ -16,10 +16,10 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage>{
   @override
   void initState(){super.initState();_load();}
   Future<void> _load()async{
-    setState(()=>_loading=true);
+    setState(()=>{_loading=true;_error=null;});
     try{
       final rows=await _service.adminList('orders',query:'select=*,payments(*,payment_methods(*)),subscription_plans(name),vcoin_packages(name,base_vcoins,bonus_vcoins)&order=created_at.desc&limit=100');
-      if(mounted)setState(()=>_orders=rows);
+      if(mounted)setState(()=>{_orders=rows;_error=null;});
     }catch(e){if(mounted)setState(()=>_error=e.toString().replaceFirst('Exception: ',''));}
     if(mounted)setState(()=>_loading=false);
   }
