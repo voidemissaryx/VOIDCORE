@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/monetization_service.dart';
+import 'app_motion.dart';
 
 class AdminPaymentsPage extends StatefulWidget {
   const AdminPaymentsPage({super.key});
@@ -64,7 +65,12 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage>{
     return Stack(children:[RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[
       Text('Pending payments',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
       const SizedBox(height:12),
-      for(final order in _orders)_orderCard(order),
+      for(var index=0;index<_orders.length;index++)
+        AppStaggeredEntrance(
+          key:ValueKey('admin-order-${_orders[index]['id']}'),
+          index:index,
+          child:_orderCard(_orders[index]),
+        ),
     ])),if(_busy)const Positioned.fill(child:ColoredBox(color:Color(0x55000000),child:Center(child:CircularProgressIndicator())))]);
   }
   Widget _orderCard(Map<String,dynamic> order){
