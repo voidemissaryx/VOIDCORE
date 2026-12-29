@@ -4,7 +4,9 @@ A monetization release track for subscriptions, VCoin wallets, manual payments, 
 
 ## 💳 Store & Wallet
 - Added a Store workspace with subscription catalog, VCoin wallet balance, transaction history, order history, and account notifications.
-- Added eight Plus and Pro subscription variants: 1, 3, 6, and 12 months.
+- Added eight standard Plus and Pro subscription variants: 1, 3, 6, and 12 months.
+- Added eight Plus Unlimited and Pro Unlimited variants across the same four durations.
+- Admins can mark a plan as Unlimited or configure a finite daily quota; Unlimited plans have no daily data cap.
 - Free: 2 GB/day; Plus: 50 GB/day; Pro: 150 GB/day.
 - Daily quota windows use the `Asia/Tehran` calendar day and reset at 00:00 Iran time.
 - Subscription purchases can use VCoins or manual cash with a private receipt upload and administrator review.
@@ -23,7 +25,8 @@ Apply these migrations in order before using the Store:
 1. `202612290001_voidcore_monetization.sql`
 2. `202612290002_subscription_tiers_and_daily_quota.sql`
 3. `202612290003_monetization_checkout_and_admin.sql`
-4. `202612290004_store_categories_and_admin_policies.sql`
+4. `202612290003_unlimited_subscription_plans.sql`
+5. `202612290004_store_categories_and_admin_policies.sql`
 
 These migrations have been committed to the feature branch but have **not** been applied to the live Supabase project.
 
