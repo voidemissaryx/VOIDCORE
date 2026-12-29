@@ -232,6 +232,10 @@ drop trigger if exists orders_sync_promo_redemption on public.orders;
 create trigger orders_sync_promo_redemption after update of status on public.orders
 for each row execute function public.sync_promo_redemption_status();
 
+revoke all on function public.promo_quote(text,uuid,text,text) from public,anon;
+revoke all on function public.validate_promo_code(text,uuid,text,text) from public,anon;
+revoke all on function public.purchase_subscription_with_vcoins(uuid,uuid,text) from public,anon;
+revoke all on function public.create_manual_cash_order(text,uuid,uuid,uuid,text) from public,anon;
 grant execute on function public.promo_quote(text,uuid,text,text) to authenticated;
 grant execute on function public.validate_promo_code(text,uuid,text,text) to authenticated;
 grant execute on function public.purchase_subscription_with_vcoins(uuid,uuid,text) to authenticated;
