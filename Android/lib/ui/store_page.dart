@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/monetization_service.dart';
 import '../services/voidcore_auth.dart';
+import 'app_motion.dart';
 
 class StorePage extends StatefulWidget {
   const StorePage({super.key});
@@ -177,7 +178,7 @@ class _StorePageState extends State<StorePage> {
         onRefresh: _load,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          children: [
+          children: _staggeredChildren([
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -259,7 +260,7 @@ class _StorePageState extends State<StorePage> {
                 trailing: Text('${(raw['amount'] as num? ?? 0) >= 0 ? '+' : ''}${raw['amount']}',
                   style: TextStyle(fontWeight: FontWeight.w800, color: (raw['amount'] as num? ?? 0) >= 0 ? Colors.green : theme.colorScheme.error)),
               ),
-          ],
+          ]),
         ),
       ),
       if (_busy) Positioned.fill(child: ColoredBox(
@@ -268,6 +269,15 @@ class _StorePageState extends State<StorePage> {
       )),
     ]);
   }
+
+  List<Widget> _staggeredChildren(List<Widget> children) => [
+    for (var index = 0; index < children.length; index++)
+      AppStaggeredEntrance(
+        key: ValueKey('store-${_selectedCategoryId ?? 'all'}-$index'),
+        index: index,
+        child: children[index],
+      ),
+  ];
 
   Widget _sectionTitle(BuildContext context, String title, IconData icon) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
