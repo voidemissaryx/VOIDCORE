@@ -16,6 +16,7 @@ import 'ip_changer_page.dart';
 import 'dns_page.dart';
 import 'smart_connection_card.dart';
 import 'theme.dart';
+import 'app_motion.dart';
 import 'status_card.dart';
 import 'update_banner.dart';
 import 'v2rayng_page.dart';
@@ -308,16 +309,7 @@ class _HomePageState extends State<HomePage> {
         reverseDuration: const Duration(milliseconds: 220),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0.035, 0),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
-          ),
-        ),
+        transitionBuilder: appBottomUpTransition,
         child: _section == _AppSection.ticket
             ? const TicketInboxPage(key: ValueKey('workspace-ticket'), showAppBar: false)
             : _section == _AppSection.v2rayNg
