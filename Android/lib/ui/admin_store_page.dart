@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../services/monetization_service.dart';
+import 'app_motion.dart';
 
 class AdminStorePage extends StatefulWidget {
   const AdminStorePage({super.key});
@@ -150,7 +151,7 @@ class _AdminStorePageState extends State<AdminStorePage> {
   Widget build(BuildContext context) {
     if(_loading)return const Center(child:CircularProgressIndicator());
     if(_error!=null)return Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(_error!,textAlign:TextAlign.center),const SizedBox(height:12),FilledButton(onPressed:_load,child:const Text('Retry'))])));
-    return RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[
+    return RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:_staggeredChildren([
       _header('Subscription plans',Symbols.workspace_premium_rounded),
       for(final p in _plans) Card(child:ListTile(
         leading:Icon(p['tier_key']=='pro'?Symbols.workspace_premium_rounded:Symbols.shield_rounded),
@@ -181,8 +182,13 @@ class _AdminStorePageState extends State<AdminStorePage> {
         subtitle:Text((p['slug']??'').toString()),
         trailing:IconButton(icon:const Icon(Symbols.delete_outline_rounded),onPressed:()=>_confirmDelete('store_categories',p['id'].toString())),
       )),
-    ]));
+    ])));
   }
+
+  List<Widget> _staggeredChildren(List<Widget> children)=>[
+    for(var index=0;index<children.length;index++)
+      AppStaggeredEntrance(key:ValueKey('admin-store-$index'),index:index,child:children[index]),
+  ];
 
   Future<void> _confirmDelete(String table,String id) async {
     final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
