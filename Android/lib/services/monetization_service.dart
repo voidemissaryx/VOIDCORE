@@ -70,6 +70,9 @@ class MonetizationService {
     return '${hex.substring(0,8)}-${hex.substring(8,12)}-${hex.substring(12,16)}-${hex.substring(16,20)}-${hex.substring(20)}';
   }
 
+  /// Returns the authenticated user's current subscription entitlement from Supabase.
+  Future<Map<String, dynamic>> getVpnAccess() => _rpc('get_vpn_access', const {});
+
   Future<Map<String, dynamic>> loadStore() async {
     final user = await _auth.currentUser();
     final userId = user?['id']?.toString();
