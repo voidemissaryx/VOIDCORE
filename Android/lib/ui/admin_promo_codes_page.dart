@@ -72,7 +72,7 @@ class _AdminPromoCodesPageState extends State<AdminPromoCodesPage> {
           DropdownMenuItem(value:'subscription',child:Text('All subscriptions')),
           DropdownMenuItem(value:'vcoin_package',child:Text('All VCoin packages')),
           DropdownMenuItem(value:'specific_item',child:Text('One specific product')),
-        ],onChanged:(v)=>setDialog(()=>{applies=v??'all';targetId=null;})),
+        ],onChanged:(v)=>setDialog(() { applies=v??'all'; targetId=null; })),
         if(applies=='specific_item') DropdownButtonFormField<String>(
           value:targetId,decoration:const InputDecoration(labelText:'Choose product'),
           items:[..._plans.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['name'].toString()))),..._packages.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['name'].toString())))],
