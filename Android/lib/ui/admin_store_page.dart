@@ -71,7 +71,7 @@ class _AdminStorePageState extends State<AdminStorePage> {
         TextField(controller:base,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Base VCoins')),
         TextField(controller:bonus,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Bonus VCoins')),
         TextField(controller:cash,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Cash price')),
-        DropdownButtonFormField<String>(value:'',decoration:const InputDecoration(labelText:'Category'),items:[const DropdownMenuItem(value:'',child:Text('Uncategorized')),..._categories.map((cat)=>DropdownMenuItem(value:cat['id'].toString(),child:Text(cat['name'].toString())))],onChanged:(v)=>setDialog(()=>categoryId=v),),
+        DropdownButtonFormField<String>(value:categoryId??'',decoration:const InputDecoration(labelText:'Category'),items:[const DropdownMenuItem(value:'',child:Text('Uncategorized')),..._categories.map((cat)=>DropdownMenuItem(value:cat['id'].toString(),child:Text(cat['name'].toString())))],onChanged:(v)=>setDialog(()=>categoryId=v),),
       ]),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Create'))],
     )));
