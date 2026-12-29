@@ -37,7 +37,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>{
       body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
         const Icon(Symbols.lock_rounded,size:44),const SizedBox(height:12),
         Text(_error??'You do not have permission to access the admin panel.',textAlign:TextAlign.center),
-        const SizedBox(height:12),OutlinedButton.icon(onPressed:()=>setState(()=>_loading=true).._load(),icon:const Icon(Symbols.refresh_rounded),label:const Text('Try again')),
+        const SizedBox(height:12),OutlinedButton.icon(onPressed:(){setState(()=>_loading=true);_load();},icon:const Icon(Symbols.refresh_rounded),label:const Text('Try again')),
       ]))),
     );
 
