@@ -206,11 +206,11 @@ class _StorePageState extends State<StorePage> {
                 final plan = s['subscription_plans'] is Map ? Map<String, dynamic>.from(s['subscription_plans']) : <String, dynamic>{};
                 final expiry = DateTime.tryParse(s['expires_at']?.toString() ?? '');
                 return _infoCard(context, (plan['name'] ?? 'Active subscription').toString(),
-                  '${plan['is_unlimited'] == true ? 'Unlimited daily quota' : '${((plan['daily_quota_bytes'] as num?)?.toInt() ?? 0) ~/ 1000000000} GB daily'} · Expires ${expiry?.toLocal().toString().split('.').first ?? '—'}',
+                  '${s['is_unlimited_override'] == true ? 'Unlimited daily data' : '${((plan['daily_quota_bytes'] as num?)?.toInt() ?? 0) ~/ 1000000000} GB daily'} · Expires ${expiry?.toLocal().toString().split('.').first ?? '—'}',
                   Symbols.workspace_premium_rounded);
               }),
             const SizedBox(height: 20),
-            _infoCard(context, 'Daily quota status', 'Free: 2 GB · Plus: 50 GB · Pro: 150 GB per day. Unlimited variants have no daily data cap. Trusted VPN traffic enforcement is not active yet.', Symbols.info_rounded),
+            _infoCard(context, 'Daily quota status', 'Free: 2 GB · Plus: 50 GB · Pro: 150 GB per day. Unlimited access can be granted by an administrator. Trusted VPN traffic enforcement is not active yet.', Symbols.info_rounded),
             const SizedBox(height: 18),
             _sectionTitle(context, 'VOIDCORE Plus & Pro', Symbols.workspace_premium_rounded),
             const Text('Choose a subscription duration. Daily quota resets at midnight in Iran and unused data does not roll over.'),
@@ -294,7 +294,6 @@ class _StorePageState extends State<StorePage> {
     final pro = plan['tier_key'] == 'pro';
     final days = (plan['duration_days'] as num?)?.toInt() ?? 0;
     final quota = ((plan['daily_quota_bytes'] as num?)?.toInt() ?? 0) / 1000000000;
-    final isUnlimited = plan['is_unlimited'] == true;
     final vcoin = (plan['price_vcoin'] as num?)?.toInt() ?? 0;
     final cash = plan['price_cash'];
     final canCoins = plan['allow_vcoin'] == true && vcoin > 0;
@@ -311,7 +310,7 @@ class _StorePageState extends State<StorePage> {
             Text('$days days', style: theme.textTheme.labelLarge),
           ]),
           const SizedBox(height: 8),
-          Text(isUnlimited ? 'Unlimited daily data' : '${quota.toStringAsFixed(0)} GB daily quota'),
+          Text('${quota.toStringAsFixed(0)} GB daily quota'),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
             if (canCoins) FilledButton.icon(onPressed: _busy ? null : () => _buyWithVcoins(plan),
