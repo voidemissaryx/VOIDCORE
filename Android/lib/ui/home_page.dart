@@ -22,6 +22,7 @@ import 'update_banner.dart';
 import 'v2rayng_page.dart';
 import 'voidcore_account_page.dart';
 import 'store_page.dart';
+import 'subscription_access_banner.dart';
 import 'cf_accounts_page.dart';
 import 'admin_dashboard_page.dart';
 import 'tickets_page.dart';
@@ -332,6 +333,7 @@ class _HomePageState extends State<HomePage> {
                     const SizedBox(height: 12),
                     const SmartConnectionCard(),
                     const SizedBox(height: 16),
+                    SubscriptionAccessBanner(onOpenStore: () => setState(() => _section = _AppSection.store)),
                     const StatusCard(),
                     const SizedBox(height: 16),
                     const _TrafficRow(),
