@@ -217,9 +217,9 @@ class MonetizationService {
     return (value as num?)?.toInt() ?? 0;
   }
 
-  Future<String> adminGrantSubscription({required String userId, required String planId, required int durationDays}) async {
+  Future<String> adminGrantSubscription({required String userId, required String planId, required int durationDays, bool unlimited = false}) async {
     final result = await _rpc('admin_grant_subscription', {
-      'p_user_id': userId, 'p_plan_id': planId, 'p_duration_days': durationDays,
+      'p_user_id': userId, 'p_plan_id': planId, 'p_duration_days': durationDays, 'p_is_unlimited': unlimited,
     });
     return (result['result'] ?? result['order_id'] ?? '').toString();
   }
