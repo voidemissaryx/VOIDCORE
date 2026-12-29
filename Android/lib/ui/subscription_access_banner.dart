@@ -76,15 +76,17 @@ class _SubscriptionAccessBannerState extends State<SubscriptionAccessBanner> {
             ]),
             const SizedBox(height: 8),
             Text(description, style: Theme.of(context).textTheme.bodyMedium),
-            const SizedBox(height: 12),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.icon(
-                onPressed: widget.onOpenStore,
-                icon: const Icon(Symbols.storefront_rounded),
-                label: const Text('Store'),
+            if (expiredToday || freeTier) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.icon(
+                  onPressed: widget.onOpenStore,
+                  icon: const Icon(Symbols.storefront_rounded),
+                  label: const Text('Store'),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
