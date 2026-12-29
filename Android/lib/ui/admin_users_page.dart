@@ -337,6 +337,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     }
     String? selected = _plans.first['id']?.toString();
     final days = TextEditingController(text: '${_plans.first['duration_days'] ?? 30}');
+    bool unlimited = false;
     final result = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
       title: Text('Grant subscription · ${user['username']}'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -350,6 +351,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             days.text = '${plan['duration_days'] ?? 30}';
           }),
         ),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Unlimited subscription'), subtitle: const Text('Remove the daily data quota for this user only.'), value: unlimited, onChanged: (value) => refresh(() => unlimited = value)),
         TextField(controller: days, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Duration in days')),
       ]),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -362,7 +364,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
       return;
     }
     try {
-      await _money.adminGrantSubscription(userId: user['id'].toString(), planId: selected!, durationDays: duration);
+      await _money.adminGrantSubscription(userId: user['id'].toString(), planId: selected!, durationDays: duration, unlimited: unlimited);
       await _load();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Subscription activated.')));
     } catch (e) {
