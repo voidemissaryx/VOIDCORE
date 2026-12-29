@@ -84,11 +84,14 @@ class MonetizationService {
       _rows('wallet_transactions', 'select=*&user_id=eq.$userId&order=created_at.desc&limit=30'),
       _rows('user_subscriptions', 'select=*,subscription_plans(name,tier_key,daily_quota_bytes)&user_id=eq.$userId&status=eq.active&expires_at=gt.${Uri.encodeComponent(DateTime.now().toUtc().toIso8601String())}&order=expires_at.desc&limit=1'),
       _rows('orders', 'select=*&user_id=eq.$userId&order=created_at.desc&limit=30'),
+      _rows('notifications', 'select=*&user_id=eq.$userId&order=created_at.desc&limit=20'),
+      _rows('store_categories', 'select=*&is_active=eq.true&order=sort_order.asc'),
     ]);
     return {
       'plans': results[0], 'packages': results[1], 'payment_methods': results[2],
       'balance': results[3].isEmpty ? 0 : (results[3].first['balance'] as num).toInt(),
       'transactions': results[4], 'subscriptions': results[5], 'orders': results[6],
+      'notifications': results[7], 'categories': results[8],
     };
   }
 
