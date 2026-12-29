@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../services/monetization_service.dart';
 import 'app_motion.dart';
+import 'admin_promo_codes_page.dart';
 
 class AdminStorePage extends StatefulWidget {
   const AdminStorePage({super.key});
@@ -156,6 +157,13 @@ class _AdminStorePageState extends State<AdminStorePage> {
     if(_loading)return const Center(child:CircularProgressIndicator());
     if(_error!=null)return Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(_error!,textAlign:TextAlign.center),const SizedBox(height:12),FilledButton(onPressed:_load,child:const Text('Retry'))])));
     return RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:_staggeredChildren([
+      Card(child:ListTile(
+        leading:const Icon(Symbols.local_offer_rounded),
+        title:const Text('Promo codes',style:TextStyle(fontWeight:FontWeight.w800)),
+        subtitle:const Text('Create discounts for all products or selected plans and VCoin packages.'),
+        trailing:const Icon(Symbols.chevron_right_rounded),
+        onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const Scaffold(appBar:AppBar(title:Text('Promo codes')),body:AdminPromoCodesPage()))),
+      )),
       _header('Subscription plans',Symbols.workspace_premium_rounded),
       for(final p in _plans) Card(child:ListTile(
         leading:Icon(p['tier_key']=='pro'?Symbols.workspace_premium_rounded:Symbols.shield_rounded),
