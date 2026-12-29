@@ -98,18 +98,23 @@ class MonetizationService {
     };
   }
 
-  Future<Map<String, dynamic>> buySubscriptionWithVcoins(String planId) =>
+  Future<Map<String, dynamic>> validatePromoCode({required String itemType, required String itemId, required String paymentMethod, required String code}) =>
+      _rpc('validate_promo_code', {'p_item_type': itemType, 'p_item_id': itemId, 'p_payment_method': paymentMethod, 'p_code': code.trim().toUpperCase()});
+
+  Future<Map<String, dynamic>> buySubscriptionWithVcoins(String planId, {String? promoCode}) =>
       _rpc('purchase_subscription_with_vcoins', {
-        'p_plan_id': planId, 'p_idempotency_key': _uuid(),
+        'p_plan_id': planId, 'p_idempotency_key': _uuid(), 'p_promo_code': promoCode,
       });
 
   Future<Map<String, dynamic>> createCashOrder({
     required String itemType,
     required String itemId,
     required String paymentMethodId,
+    String? promoCode,
   }) => _rpc('create_manual_cash_order', {
     'p_item_type': itemType, 'p_item_id': itemId,
     'p_payment_method_id': paymentMethodId, 'p_idempotency_key': _uuid(),
+    'p_promo_code': promoCode,
   });
 
   Future<void> uploadReceipt({
