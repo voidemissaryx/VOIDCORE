@@ -1,29 +1,41 @@
 # 🚀 VOIDCORE VPN 2.4.0
 
-A monetization foundation update introducing VCoin wallets, subscription plans, and daily VPN quota entitlements.
+A monetization release track for subscriptions, VCoin wallets, manual payments, and account entitlements.
 
 ## 💳 Store & Wallet
-- Added the 2.4.0 release track for VCoin wallets, subscription products, and manual payment review.
-- Subscriptions are designed for both VCoin checkout and manual cash payment with receipt review.
-- Added eight subscription catalog variants: Plus and Pro, each available for 1, 3, 6, and 12 months.
-- Plus includes a 50 GB daily quota; Pro includes a 150 GB daily quota.
-- Free accounts use a 2 GB daily quota.
-- Daily quota dates and reset timestamps use the `Asia/Tehran` timezone (00:00 Iran time).
-- Plan prices remain disabled until configured by an administrator; no prices are assumed.
+- Added a Store workspace with subscription catalog, VCoin wallet balance, transaction history, order history, and account notifications.
+- Added eight Plus and Pro subscription variants: 1, 3, 6, and 12 months.
+- Free: 2 GB/day; Plus: 50 GB/day; Pro: 150 GB/day.
+- Daily quota windows use the `Asia/Tehran` calendar day and reset at 00:00 Iran time.
+- Subscription purchases can use VCoins or manual cash with a private receipt upload and administrator review.
+- VCoin packages support base credits and bonus credits; approved manual payments credit the wallet through a server-side transaction.
+- Prices and payment methods are managed by administrators; new plans remain disabled until configured.
 
 ## 🛡️ Admin Panel
-- Keep administration focused on four sections: Dashboard, Accounts, Store, and Payments & Orders.
-- Account management will include VCoin balance adjustments and subscription grants.
-- Store management will include VCoin packages, the eight subscription variants, prices, and categories.
+- Restructured the panel into four sections: Dashboard, Accounts, Store, and Payments & Orders.
+- Accounts show wallet balances and active subscriptions, with audited VCoin adjustments and manual subscription grants.
+- Store administration supports subscription pricing and activation, VCoin package management, payment cards, and product categories.
+- Payments & Orders supports private receipt review and atomic approve/reject actions.
+- Added separate `manage_store` and `manage_payments` permissions.
+
+## 🗄️ Supabase migrations
+Apply these migrations in order before using the Store:
+1. `202612290001_voidcore_monetization.sql`
+2. `202612290002_subscription_tiers_and_daily_quota.sql`
+3. `202612290003_monetization_checkout_and_admin.sql`
+4. `202612290004_store_categories_and_admin_policies.sql`
+
+These migrations have been committed to the feature branch but have **not** been applied to the live Supabase project.
 
 ## ⚠️ Quota enforcement status
-- Added database fields for plan tier, daily quota, device limit, and connection priority.
-- Added the daily-usage ledger and a read-only entitlement RPC.
-- Usage writes are intentionally not exposed to the mobile client. Trusted traffic collection and enforcement in the primary VOIDCORE tunnel are still required before quotas can be treated as tamper-resistant or enabled for users.
-- V2RayNG, DNS Changer, and other independent app features must remain outside the primary VOIDCORE VPN quota.
+- Added plan entitlement fields, a daily-usage ledger, and the `get_vpn_access()` read-only RPC.
+- The mobile client does not write usage counters and does not pretend that its local traffic meter is authoritative.
+- Trusted traffic collection and enforcement in the primary VOIDCORE tunnel are still required before quotas can be treated as tamper-resistant or enforced. Until that is implemented, the displayed daily limits are entitlement settings, not a hard network cutoff.
+- V2RayNG, DNS Changer, and other independent app features remain outside the primary VOIDCORE quota.
 
 ## 🔧 Stability
 - Android app version: **2.4.0** (build **38**).
+- Android CI runs Flutter analysis and a release APK build on this feature branch.
 
 ---
 
