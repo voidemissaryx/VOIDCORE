@@ -17,7 +17,9 @@ create table if not exists public.promo_codes (
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint promo_code_normalized check (code = upper(trim(code)) and code ~ '^[A-Z0-9_-]{3,32}
+  constraint promo_code_normalized check (code = upper(trim(code)) and code ~ '^[A-Z0-9_-]{3,32}' and char_length(code) between 3 and 32),
+  constraint promo_code_percent_limit check (discount_type <> 'percent' or discount_value < 100),
+  constraint promo_code_fixed_currency check (discount_type <> 'fixed' or discount_currency in ('cash','vcoin'))
 );
 create index if not exists promo_codes_active_idx on public.promo_codes(is_active, starts_at, expires_at);
 alter table public.orders add column if not exists promo_code_id uuid references public.promo_codes(id) on delete set null;
