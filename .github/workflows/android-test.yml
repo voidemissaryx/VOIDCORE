@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - default
+      - feature/monetization-v2.4.0
     paths:
       - "Android/**"
       - ".github/workflows/android-test.yml"
