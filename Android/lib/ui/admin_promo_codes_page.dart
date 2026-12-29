@@ -61,12 +61,12 @@ class _AdminPromoCodesPageState extends State<AdminPromoCodesPage> {
         DropdownButtonFormField<String>(value:discountType,decoration:const InputDecoration(labelText:'Discount type'),items:const [
           DropdownMenuItem(value:'percent',child:Text('Percentage')),
           DropdownMenuItem(value:'fixed',child:Text('Fixed amount')),
-        ],onChanged:(v)=>setDialog(()=>discountType=v??'percent')),
+        ],onChanged:(v)=>setDialog(() { discountType=v??'percent'; if(discountType=='fixed'){payment=currency;} })),
         TextField(controller:value,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:discountType=='percent'?'Discount percent':'Discount amount')),
         if(discountType=='fixed') DropdownButtonFormField<String>(value:currency,decoration:const InputDecoration(labelText:'Fixed discount currency'),items:const [
           DropdownMenuItem(value:'cash',child:Text('Cash')),
           DropdownMenuItem(value:'vcoin',child:Text('VCoin')),
-        ],onChanged:(v)=>setDialog(()=>currency=v??'cash')),
+        ],onChanged:(v)=>setDialog(() { currency=v??'cash'; payment=currency; })),
         DropdownButtonFormField<String>(value:applies,decoration:const InputDecoration(labelText:'Applies to'),items:const [
           DropdownMenuItem(value:'all',child:Text('All products')),
           DropdownMenuItem(value:'subscription',child:Text('All subscriptions')),
@@ -76,18 +76,18 @@ class _AdminPromoCodesPageState extends State<AdminPromoCodesPage> {
         if(applies=='specific_item') DropdownButtonFormField<String>(
           value:targetId,decoration:const InputDecoration(labelText:'Choose product'),
           items:[..._plans.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['name'].toString()))),..._packages.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['name'].toString())))],
-          onChanged:(v)=>setDialog(()=>targetId=v),
+          onChanged:(v)=>setDialog(() { targetId=v; }),
         ),
         DropdownButtonFormField<String>(value:payment,decoration:const InputDecoration(labelText:'Payment method'),items:const [
           DropdownMenuItem(value:'both',child:Text('Cash and VCoin')),
           DropdownMenuItem(value:'cash',child:Text('Cash only')),
           DropdownMenuItem(value:'vcoin',child:Text('VCoin only')),
-        ],onChanged:(v)=>setDialog(()=>payment=v??'both')),
+        ],onChanged:(v)=>setDialog(() { payment=v??'both'; })),
         TextField(controller:maxUses,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Maximum total uses (blank = unlimited)')),
         TextField(controller:perUser,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Maximum uses per user')),
         ListTile(contentPadding:EdgeInsets.zero,title:Text(starts==null?'Start date: immediately':'Starts: ${starts!.toLocal()}'),trailing:const Icon(Symbols.calendar_month_rounded),onTap:()async{final d=await showDatePicker(context:ctx,firstDate:DateTime.now().subtract(const Duration(days:1)),lastDate:DateTime(2100),initialDate:starts??DateTime.now());if(d!=null)setDialog(()=>starts=d);}),
         ListTile(contentPadding:EdgeInsets.zero,title:Text(expires==null?'Expiry: no expiry':'Expires: ${expires!.toLocal()}'),trailing:const Icon(Symbols.event_busy_rounded),onTap:()async{final d=await showDatePicker(context:ctx,firstDate:DateTime.now(),lastDate:DateTime(2100),initialDate:expires??DateTime.now().add(const Duration(days:30)));if(d!=null)setDialog(()=>expires=d.add(const Duration(days:1)));}),
-        SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Active'),value:active,onChanged:(v)=>setDialog(()=>active=v)),
+        SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Active'),value:active,onChanged:(v)=>setDialog(() { active=v; })),
       ]))),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Create code'))],
     )));
@@ -98,8 +98,7 @@ class _AdminPromoCodesPageState extends State<AdminPromoCodesPage> {
     final per=int.tryParse(perUser.text.trim());
     if(!RegExp(r'^[A-Z0-9_-]{3,32}$').hasMatch(normalized)||amount==null||amount<=0||
       (discountType=='percent'&&amount>100)||(per==null||per<1)||(maxUses.text.trim().isNotEmpty&&(max==null||max<1))||
-      (applies=='specific_item'&&targetId==null)||(discountType=='fixed'&&currency=='vcoin'&&payment=='cash')||
-      (discountType=='fixed'&&currency=='cash'&&payment=='vcoin')) {
+      (applies=='specific_item'&&targetId==null)||(discountType=='fixed'&&payment!=currency)) {
       _message('Check the code, discount, product and usage limits.'); return;
     }
     await _run(()=>_service.adminInsert('promo_codes',{
