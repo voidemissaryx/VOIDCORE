@@ -50,7 +50,7 @@ class _AdminStorePageState extends State<AdminStorePage> {
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:vcoin,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (VCoin)')),
         TextField(controller:cash,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Price (cash)')),
-        TextField(controller:quota,enabled:!unlimited,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Daily quota (GB)')),
+        TextField(controller:quota,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Daily quota (GB)')),
         DropdownButtonFormField<String>(value:categoryId??'',decoration:const InputDecoration(labelText:'Category'),items:[const DropdownMenuItem(value:'',child:Text('Uncategorized')),..._categories.map((cat)=>DropdownMenuItem(value:cat['id'].toString(),child:Text(cat['name'].toString())))],onChanged:(v)=>setDialog(()=>categoryId=v),),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Allow VCoin'),value:allowCoins,onChanged:(v)=>setDialog(()=>allowCoins=v)),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Allow manual cash'),value:allowCash,onChanged:(v)=>setDialog(()=>allowCash=v)),
@@ -162,7 +162,7 @@ class _AdminStorePageState extends State<AdminStorePage> {
         title:const Text('Promo codes',style:TextStyle(fontWeight:FontWeight.w800)),
         subtitle:const Text('Create discounts for all products or selected plans and VCoin packages.'),
         trailing:const Icon(Symbols.chevron_right_rounded),
-        onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const Scaffold(appBar:AppBar(title:Text('Promo codes')),body:AdminPromoCodesPage()))),
+        onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>Scaffold(appBar:AppBar(title:const Text('Promo codes')),body:const AdminPromoCodesPage()))),
       )),
       _header('Subscription plans',Symbols.workspace_premium_rounded),
       for(final p in _plans) Card(child:ListTile(
