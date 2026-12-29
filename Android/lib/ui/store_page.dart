@@ -17,6 +17,7 @@ class _StorePageState extends State<StorePage> {
   bool _busy = false;
   String? _error;
   Map<String, dynamic> _data = {};
+  String? _selectedCategoryId;
 
   @override
   void initState() {
@@ -40,6 +41,10 @@ class _StorePageState extends State<StorePage> {
       .map((e) => Map<String, dynamic>.from(e)).toList();
   List<Map<String, dynamic>> get _methods => (_data['payment_methods'] as List? ?? const []).whereType<Map>()
       .map((e) => Map<String, dynamic>.from(e)).toList();
+  List<Map<String, dynamic>> get _categories => (_data['categories'] as List? ?? const []).whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e)).toList();
+  List<Map<String, dynamic>> get _visiblePlans => _plans.where((p) => _selectedCategoryId == null || p['category_id']?.toString() == _selectedCategoryId).toList();
+  List<Map<String, dynamic>> get _visiblePackages => _packages.where((p) => _selectedCategoryId == null || p['category_id']?.toString() == _selectedCategoryId).toList();
 
   String _cash(dynamic value) {
     final n = (value as num?)?.toDouble() ?? 0;
@@ -206,16 +211,26 @@ class _StorePageState extends State<StorePage> {
                   Symbols.workspace_premium_rounded);
               }),
             const SizedBox(height: 20),
+            _infoCard(context, 'Daily quota status', 'Free: 2 GB · Plus: 50 GB · Pro: 150 GB per Tehran day. The entitlement is configured, but trusted VPN traffic enforcement is not active yet.', Symbols.info_rounded),
+            const SizedBox(height: 18),
             _sectionTitle(context, 'VOIDCORE Plus & Pro', Symbols.workspace_premium_rounded),
             const Text('Choose a subscription duration. Daily quota resets at midnight in Iran and unused data does not roll over.'),
+            if (_categories.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                ChoiceChip(label: const Text('All'), selected: _selectedCategoryId == null, onSelected: (_) => setState(() => _selectedCategoryId = null)),
+                for (final category in _categories)
+                  ChoiceChip(label: Text(category['name'].toString()), selected: _selectedCategoryId == category['id'].toString(), onSelected: (_) => setState(() => _selectedCategoryId = category['id'].toString())),
+              ]),
+            ],
             const SizedBox(height: 10),
-            for (final plan in _plans) _planCard(plan),
+            for (final plan in _visiblePlans) _planCard(plan),
             const SizedBox(height: 20),
             _sectionTitle(context, 'VCoin Packages', Symbols.toll_rounded),
-            if (_packages.isEmpty)
+            if (_visiblePackages.isEmpty)
               _infoCard(context, 'Coming soon', 'VCoin packages will appear here when enabled by an administrator.', Symbols.card_giftcard_rounded)
             else
-              for (final pack in _packages) _packageCard(pack),
+              for (final pack in _visiblePackages) _packageCard(pack),
             const SizedBox(height: 20),
             _sectionTitle(context, 'Recent Orders', Symbols.receipt_long_rounded),
             for (final raw in (_data['orders'] as List? ?? const []).take(8).whereType<Map>())
@@ -225,6 +240,15 @@ class _StorePageState extends State<StorePage> {
                 title: Text((raw['item_type'] ?? 'Order').toString().replaceAll('_', ' ')),
                 subtitle: Text('${raw['created_at'] ?? ''}'.replaceFirst('T', ' ').split('.').first),
                 trailing: _statusChip((raw['status'] ?? 'pending').toString()),
+              ),
+            const SizedBox(height: 20),
+            _sectionTitle(context, 'Notifications', Symbols.notifications_rounded),
+            for (final raw in (_data['notifications'] as List? ?? const []).take(8).whereType<Map>())
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Symbols.notifications_active_rounded),
+                title: Text((raw['title'] ?? 'VOIDCORE').toString()),
+                subtitle: Text((raw['body'] ?? '').toString()),
               ),
             const SizedBox(height: 20),
             _sectionTitle(context, 'Wallet Transactions', Symbols.history_rounded),
@@ -272,7 +296,7 @@ class _StorePageState extends State<StorePage> {
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(pro ? Symbols.workspace_premium_rounded : Symbols.shield_moon_rounded, color: pro ? const Color(0xffffc45c) : theme.colorScheme.primary),
+            Icon(pro ? Symbols.workspace_premium_rounded : Symbols.shield_rounded, color: pro ? const Color(0xffffc45c) : theme.colorScheme.primary),
             const SizedBox(width: 8),
             Expanded(child: Text((plan['name'] ?? 'Subscription').toString(), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
             Text('$days days', style: theme.textTheme.labelLarge),
