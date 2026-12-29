@@ -20,6 +20,7 @@ import 'status_card.dart';
 import 'update_banner.dart';
 import 'v2rayng_page.dart';
 import 'voidcore_account_page.dart';
+import 'store_page.dart';
 import 'cf_accounts_page.dart';
 import 'admin_dashboard_page.dart';
 import 'tickets_page.dart';
@@ -28,7 +29,7 @@ import '../services/voidcore_auth.dart';
 import '../services/ticket_service.dart';
 import '../widgets/account_avatar.dart';
 
-enum _AppSection { voidCore, v2rayNg, dnsChanger, ticket }
+enum _AppSection { voidCore, v2rayNg, dnsChanger, store, ticket }
 enum _DrawerTool { ticket, ipChanger }
 
 class HomePage extends StatefulWidget {
@@ -144,6 +145,13 @@ class _HomePageState extends State<HomePage> {
                 icon: Symbols.dns_rounded,
                 selected: _section == _AppSection.dnsChanger,
                 onTap: () { setState(() => _section = _AppSection.dnsChanger); Navigator.pop(context); },
+              ),
+              _WorkspaceButton(
+                title: 'Store',
+                subtitle: 'Subscriptions, VCoins & orders',
+                icon: Symbols.storefront_rounded,
+                selected: _section == _AppSection.store,
+                onTap: () { setState(() => _section = _AppSection.store); Navigator.pop(context); },
               ),
               _WorkspaceButton(
                 title: 'Ticket',
@@ -276,7 +284,7 @@ class _HomePageState extends State<HomePage> {
         centerTitle: _section != _AppSection.voidCore,
         title: _section == _AppSection.voidCore
           ? const Text('VOIDCORE', maxLines: 1, overflow: TextOverflow.ellipsis)
-          : Text(_section == _AppSection.v2rayNg ? 'V2RayNG' : _section == _AppSection.dnsChanger ? 'DNS Changer' : 'Support Tickets', maxLines: 1, overflow: TextOverflow.ellipsis),
+          : Text(_section == _AppSection.v2rayNg ? 'V2RayNG' : _section == _AppSection.dnsChanger ? 'DNS Changer' : _section == _AppSection.store ? 'Store' : 'Support Tickets', maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: _section == _AppSection.ticket ? [] : _section == _AppSection.voidCore ? [
           ChipMenu(values: AppMode.values, selected: state.device.appMode, label: (v) => v == AppMode.proxy ? 'Proxy mode' : 'VPN mode', onSelected: state.setAppMode, enabled: !state.isBusy),
           const SizedBox(width: 4),
@@ -316,7 +324,9 @@ class _HomePageState extends State<HomePage> {
             ? const V2rayNgPage(key: ValueKey('workspace-v2ray'))
             : _section == _AppSection.dnsChanger
                 ? const DnsPage(key: ValueKey('workspace-dns'), showAppBar: false)
-                : SafeArea(
+                : _section == _AppSection.store
+                    ? const StorePage(key: ValueKey('workspace-store'))
+                    : SafeArea(
                 key: const ValueKey('workspace-voidcore'),
                 bottom: false,
                 child: SingleChildScrollView(
