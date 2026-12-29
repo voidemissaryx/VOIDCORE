@@ -97,7 +97,7 @@ class _AdminPromoCodesPageState extends State<AdminPromoCodesPage> {
     final max=int.tryParse(maxUses.text.trim());
     final per=int.tryParse(perUser.text.trim());
     if(!RegExp(r'^[A-Z0-9_-]{3,32}$').hasMatch(normalized)||amount==null||amount<=0||
-      (discountType=='percent'&&amount>100)||(per==null||per<1)||(maxUses.text.trim().isNotEmpty&&(max==null||max<1))||
+      (discountType=='percent'&&amount>=100)||(per==null||per<1)||(maxUses.text.trim().isNotEmpty&&(max==null||max<1))||
       (applies=='specific_item'&&targetId==null)||(discountType=='fixed'&&payment!=currency)) {
       _message('Check the code, discount, product and usage limits.'); return;
     }
