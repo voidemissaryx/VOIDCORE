@@ -5,7 +5,7 @@
 alter table public.subscription_plans
   add column if not exists plan_code text,
   add column if not exists tier_key text not null default 'plus',
-  add column if not exists daily_quota_bytes bigint not null default 5368709120,
+  add column if not exists daily_quota_bytes bigint not null default 5000000000,
   add column if not exists max_devices integer,
   add column if not exists connection_priority integer not null default 0;
 
@@ -31,14 +31,14 @@ insert into public.subscription_plans
   (plan_code, tier_key, name, description, duration_days, daily_quota_bytes,
    price_vcoin, price_cash, allow_vcoin, allow_manual_cash, is_active, sort_order)
 values
-  ('plus_30',  'plus', 'VOIDCORE Plus · 1 Month',  '50 GB daily quota · 30 days',  30,  53687091200, 0, 0, false, false, false, 10),
-  ('plus_90',  'plus', 'VOIDCORE Plus · 3 Months', '50 GB daily quota · 90 days',  90,  53687091200, 0, 0, false, false, false, 20),
-  ('plus_180', 'plus', 'VOIDCORE Plus · 6 Months', '50 GB daily quota · 180 days', 180, 53687091200, 0, 0, false, false, false, 30),
-  ('plus_365', 'plus', 'VOIDCORE Plus · 1 Year',   '50 GB daily quota · 365 days', 365, 53687091200, 0, 0, false, false, false, 40),
-  ('pro_30',   'pro',  'VOIDCORE Pro · 1 Month',   '150 GB daily quota · 30 days',  30, 161061273600, 0, 0, false, false, false, 50),
-  ('pro_90',   'pro',  'VOIDCORE Pro · 3 Months',  '150 GB daily quota · 90 days',  90, 161061273600, 0, 0, false, false, false, 60),
-  ('pro_180',  'pro',  'VOIDCORE Pro · 6 Months',  '150 GB daily quota · 180 days', 180, 161061273600, 0, 0, false, false, false, 70),
-  ('pro_365',  'pro',  'VOIDCORE Pro · 1 Year',    '150 GB daily quota · 365 days', 365, 161061273600, 0, 0, false, false, false, 80)
+  ('plus_30',  'plus', 'VOIDCORE Plus · 1 Month',  '50 GB daily quota · 30 days',  30,  50000000000, 0, 0, false, false, false, 10),
+  ('plus_90',  'plus', 'VOIDCORE Plus · 3 Months', '50 GB daily quota · 90 days',  90,  50000000000, 0, 0, false, false, false, 20),
+  ('plus_180', 'plus', 'VOIDCORE Plus · 6 Months', '50 GB daily quota · 180 days', 180, 50000000000, 0, 0, false, false, false, 30),
+  ('plus_365', 'plus', 'VOIDCORE Plus · 1 Year',   '50 GB daily quota · 365 days', 365, 50000000000, 0, 0, false, false, false, 40),
+  ('pro_30',   'pro',  'VOIDCORE Pro · 1 Month',   '150 GB daily quota · 30 days',  30, 150000000000, 0, 0, false, false, false, 50),
+  ('pro_90',   'pro',  'VOIDCORE Pro · 3 Months',  '150 GB daily quota · 90 days',  90, 150000000000, 0, 0, false, false, false, 60),
+  ('pro_180',  'pro',  'VOIDCORE Pro · 6 Months',  '150 GB daily quota · 180 days', 180, 150000000000, 0, 0, false, false, false, 70),
+  ('pro_365',  'pro',  'VOIDCORE Pro · 1 Year',    '150 GB daily quota · 365 days', 365, 150000000000, 0, 0, false, false, false, 80)
 on conflict (plan_code) where plan_code is not null do update
 set tier_key = excluded.tier_key,
     name = excluded.name,
@@ -76,7 +76,7 @@ declare
   v_plan public.subscription_plans%rowtype;
   v_has_plan boolean := false;
   v_used bigint := 0;
-  v_limit bigint := 5368709120; -- Free: 5 GiB per Tehran day.
+  v_limit bigint := 5000000000; -- Free: 5 GB (decimal) per Tehran day.
   v_name text := 'VOIDCORE Free';
   v_tier text := 'free';
   v_expires_at timestamptz := null;
