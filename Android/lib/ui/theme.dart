@@ -91,9 +91,9 @@ ThemeData _buildTheme(ColorScheme scheme) {
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.android: AppPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: AppPageTransitionsBuilder(),
         TargetPlatform.linux: AppPageTransitionsBuilder(),
-        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: AppPageTransitionsBuilder(),
         TargetPlatform.windows: AppPageTransitionsBuilder(),
         TargetPlatform.fuchsia: AppPageTransitionsBuilder(),
       },
