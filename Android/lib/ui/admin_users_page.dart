@@ -63,6 +63,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
           activePlans[userId] = {
             'name': plan['name'] ?? 'Active subscription',
             'expires_at': row['expires_at'],
+            'is_unlimited': row['is_unlimited_override'] == true,
           };
         }
         _plans = finance[2];
@@ -476,7 +477,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
               Text(appVersion.isEmpty ? '—' : appVersion, style: theme.textTheme.bodySmall),
               Text('${user['wallet_balance'] ?? 0} VCoins', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
               if (user['active_subscription'] is Map)
-                Text('${(user['active_subscription'] as Map)['name']} · active', style: theme.textTheme.bodySmall?.copyWith(color: Colors.green)),
+                Text('${(user['active_subscription'] as Map)['name']}${(user['active_subscription'] as Map)['is_unlimited'] == true ? ' · UNLIMITED' : ''} · active', style: theme.textTheme.bodySmall?.copyWith(color: Colors.green)),
 
             ])),
             Column(
