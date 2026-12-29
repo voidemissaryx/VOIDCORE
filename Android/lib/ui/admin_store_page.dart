@@ -153,7 +153,7 @@ class _AdminStorePageState extends State<AdminStorePage> {
     return RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[
       _header('Subscription plans',Symbols.workspace_premium_rounded),
       for(final p in _plans) Card(child:ListTile(
-        leading:Icon(p['tier_key']=='pro'?Symbols.workspace_premium_rounded:Symbols.shield_moon_rounded),
+        leading:Icon(p['tier_key']=='pro'?Symbols.workspace_premium_rounded:Symbols.shield_rounded),
         title:Text((p['name']??'Plan').toString()),
         subtitle:Text('${p['duration_days']} days · ${p['daily_quota_bytes']} bytes/day · ${p['is_active']==true?'Active':'Disabled'}'),
         trailing:IconButton(icon:const Icon(Symbols.edit_rounded),onPressed:()=>_editPlan(p)),
