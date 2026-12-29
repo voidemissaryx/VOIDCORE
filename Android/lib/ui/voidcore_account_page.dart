@@ -417,7 +417,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                     Text(_awaitingVerification ? AppScope.read(context).appearanceText('account', 'emailVerificationTitle', 'Verify your email') : _forgotPassword ? AppScope.read(context).appearanceText('account', 'resetPassword', 'Reset your password') : _creating ? AppScope.read(context).appearanceText('account', 'createAccount', 'Create account') : AppScope.read(context).appearanceText('account', 'welcomeBack', 'Welcome back'),
                       style: theme.textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 7),
-                    Text(_awaitingVerification || _signInCodeSent ? AppScope.read(context).appearanceText('account', 'verificationCodeHint', 'Enter the 6-digit security code sent to your email.') :
+                    Text(_awaitingVerification ? AppScope.read(context).appearanceText('account', 'verificationCodeHint', 'Enter the 6-digit security code sent to your email.') :
                       _forgotPassword ? (_resetCodeSent ? 'Enter the recovery code and choose a new password.' : 'We will send a 6-digit recovery code to your email.') :
                       _creating ? 'Your VOIDCORE ID keeps your account and VPN access in sync.' : 'Sign in to continue to your VOIDCORE account.',
                       style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70, height: 1.45)),
