@@ -68,8 +68,12 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage>{
     ])),if(_busy)const Positioned.fill(child:ColoredBox(color:Color(0x55000000),child:Center(child:CircularProgressIndicator())))]);
   }
   Widget _orderCard(Map<String,dynamic> order){
-    final paymentList=(order['payments'] as List? ?? const []);
-    final payment=paymentList.isEmpty? <String,dynamic>{}:Map<String,dynamic>.from(paymentList.first as Map);
+    final rawPayment=order['payments'];
+    final payment=rawPayment is Map
+        ? Map<String,dynamic>.from(rawPayment)
+        : rawPayment is List && rawPayment.isNotEmpty
+            ? Map<String,dynamic>.from(rawPayment.first as Map)
+            : <String,dynamic>{};
     final method=payment['payment_methods'] is Map?Map<String,dynamic>.from(payment['payment_methods']):<String,dynamic>{};
     final plan=order['subscription_plans'] is Map?Map<String,dynamic>.from(order['subscription_plans']):<String,dynamic>{};
     final pack=order['vcoin_packages'] is Map?Map<String,dynamic>.from(order['vcoin_packages']):<String,dynamic>{};
