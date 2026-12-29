@@ -133,4 +133,76 @@ class MonetizationService {
       'p_order_id': orderId, 'p_receipt_path': path,
     });
   }
+
+  Future<List<Map<String, dynamic>>> adminList(String table, {String query = 'select=*&order=created_at.desc&limit=100'}) async {
+    final response = await http.get(
+      Uri.parse('$_base/rest/v1/$table?$query'),
+      headers: await _headers(),
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_message(response.body, 'Could not load $table.'));
+    }
+    final value = jsonDecode(response.body);
+    return (value as List).whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> adminInsert(String table, Map<String, dynamic> values) async {
+    final response = await http.post(
+      Uri.parse('$_base/rest/v1/$table'),
+      headers: {...await _headers(json: true), 'Prefer': 'return=minimal'},
+      body: jsonEncode(values),
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_message(response.body, 'Could not save $table.'));
+    }
+  }
+
+  Future<void> adminUpdate(String table, String id, Map<String, dynamic> values) async {
+    final response = await http.patch(
+      Uri.parse('$_base/rest/v1/$table?id=eq.$id'),
+      headers: {...await _headers(json: true), 'Prefer': 'return=minimal'},
+      body: jsonEncode(values),
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_message(response.body, 'Could not update $table.'));
+    }
+  }
+
+  Future<void> adminDelete(String table, String id) async {
+    final response = await http.delete(
+      Uri.parse('$_base/rest/v1/$table?id=eq.$id'),
+      headers: await _headers(),
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_message(response.body, 'Could not delete $table.'));
+    }
+  }
+
+  Future<Map<String, dynamic>> reviewCashOrder({
+    required String orderId,
+    required bool approve,
+    String? reason,
+  }) => _rpc('admin_review_cash_order', {
+    'p_order_id': orderId,
+    'p_approve': approve,
+    'p_rejection_reason': reason,
+  });
+
+  Future<String> createReceiptSignedUrl(String path) async {
+    final encoded = path.split('/').map(Uri.encodeComponent).join('/');
+    final response = await http.post(
+      Uri.parse('$_base/storage/v1/object/sign/voidcore-payment-receipts/$encoded'),
+      headers: await _headers(json: true),
+      body: jsonEncode({'expiresIn': 3600}),
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_message(response.body, 'Could not open payment receipt.'));
+    }
+    final value = jsonDecode(response.body);
+    final signed = value is Map ? value['signedURL']?.toString() : null;
+    if (signed == null || signed.isEmpty) throw Exception('Receipt URL was not returned.');
+    return signed.startsWith('http') ? signed : '$_base/storage/v1$signed';
+  }
+
 }
