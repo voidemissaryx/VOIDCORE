@@ -90,7 +90,7 @@ begin
       'original_amount',case when p_payment_method='cash' then v_base else v_base_vcoin end,
       'discount_amount',0,'final_amount',case when p_payment_method='cash' then v_base else v_base_vcoin end);
   end if;
-  select * into v_p from public.promo_codes where code=upper(trim(p_code)) and is_active;
+  select * into v_p from public.promo_codes where code=upper(trim(p_code)) and is_active for update;
   if not found then raise exception 'Promo code is invalid or inactive'; end if;
   if v_p.starts_at is not null and now()<v_p.starts_at then raise exception 'Promo code is not active yet'; end if;
   if v_p.expires_at is not null and now()>=v_p.expires_at then raise exception 'Promo code has expired'; end if;
