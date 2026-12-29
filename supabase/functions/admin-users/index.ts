@@ -194,7 +194,7 @@ Deno.serve(async (req: Request) => {
     const tagName = typeof body.tagName === "string" ? body.tagName.trim() : "";
     const tagColor = typeof body.tagColor === "string" ? body.tagColor.toUpperCase() : "";
     if (tagName.length > 32 || (tagName && !/^#[0-9A-F]{6}$/.test(tagColor))) return reply({ error: "Enter a tag name up to 32 characters and choose a valid color" }, 400);
-    const allowed = ["show_admin_panel", "manage_accounts", "manage_services", "manage_dns", "manage_tickets"];
+    const allowed = ["show_admin_panel", "manage_accounts", "manage_services", "manage_dns", "manage_tickets", "manage_store", "manage_payments"];
     const incoming = body.permissions && typeof body.permissions === "object" ? body.permissions : {};
     const permissions: Record<string, boolean> = {};
     for (const key of allowed) permissions[key] = incoming[key] === true;
