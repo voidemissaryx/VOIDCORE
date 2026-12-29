@@ -91,7 +91,7 @@ class _StorePageState extends State<StorePage> {
                 child: ListTile(
                   leading: CircleAvatar(backgroundColor: _parseColor(m['card_color']?.toString()), child: const Icon(Symbols.credit_card_rounded, color: Colors.white)),
                   title: Text((m['display_name'] ?? m['bank_name'] ?? 'Bank card').toString()),
-                  subtitle: Text('${m['card_number']}\n${m['cardholder_name']}', maxLines: 2),
+                  subtitle: Text('${m['card_number']}\n${m['cardholder_name']}${(m['instructions'] ?? '').toString().isEmpty ? '' : '\n${m['instructions']}'}', maxLines: 4),
                   isThreeLine: true,
                   onTap: () => Navigator.pop(context, m),
                 ),
