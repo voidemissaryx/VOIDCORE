@@ -68,7 +68,7 @@ class _AppStaggeredEntranceState extends State<AppStaggeredEntrance>
       curve: Curves.easeOutCubic,
     );
     _delay = Timer(
-      Duration(milliseconds: (widget.index * 58).clamp(0, 520)),
+      Duration(milliseconds: (widget.index * 58).clamp(0, 520).toInt()),
       () {
         if (mounted) _controller.forward();
       },
