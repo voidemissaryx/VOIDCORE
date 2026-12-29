@@ -54,9 +54,11 @@ class _StorePageState extends State<StorePage> {
 
   Future<void> _buyWithVcoins(Map<String, dynamic> plan) async {
     if (_busy) return;
+    final promo = await _askPromo(itemType: 'subscription', itemId: plan['id'].toString(), paymentMethod: 'vcoin', baseAmount: (plan['price_vcoin'] as num?)?.toDouble() ?? 0, currencyLabel: 'VCoin');
+    if (promo == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      await _service.buySubscriptionWithVcoins(plan['id'].toString());
+      await _service.buySubscriptionWithVcoins(plan['id'].toString(), promoCode: promo.isEmpty ? null : promo);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Subscription activated successfully.')));
       await _load();
@@ -102,6 +104,9 @@ class _StorePageState extends State<StorePage> {
       ),
     );
     if (method == null || !mounted) return;
+    final baseAmount = _cashPriceFor(itemType, itemId);
+    final promo = await _askPromo(itemType: itemType, itemId: itemId, paymentMethod: 'cash', baseAmount: baseAmount, currencyLabel: 'cash');
+    if (promo == null || !mounted) return;
 
     final file = await FilePicker.pickFile(
       type: FileType.custom,
@@ -128,6 +133,7 @@ class _StorePageState extends State<StorePage> {
         itemType: itemType,
         itemId: itemId,
         paymentMethodId: method['id'].toString(),
+        promoCode: promo.isEmpty ? null : promo,
       );
       final orderId = order['order_id']?.toString();
       if (orderId == null || orderId.isEmpty) throw Exception('The order was created but its ID was not returned.');
@@ -148,6 +154,71 @@ class _StorePageState extends State<StorePage> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+
+  double _cashPriceFor(String itemType, String itemId) {
+    final items = itemType == 'subscription' ? _plans : _packages;
+    for (final item in items) {
+      if (item['id']?.toString() == itemId) return (item['price_cash'] as num?)?.toDouble() ?? 0;
+    }
+    return 0;
+  }
+
+  Future<String?> _askPromo({
+    required String itemType,
+    required String itemId,
+    required String paymentMethod,
+    required double baseAmount,
+    required String currencyLabel,
+  }) async {
+    final code = TextEditingController();
+    Map<String,dynamic>? quote;
+    String? error;
+    bool checking = false;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx,setDialog) => AlertDialog(
+        title: const Text('Final checkout'),
+        content: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          TextField(controller:code,textCapitalization:TextCapitalization.characters,
+            onChanged:(_) => setDialog(() { quote=null; error=null; }),
+            decoration:const InputDecoration(labelText:'Promo code',hintText:'Enter code')),
+          const SizedBox(height:8),
+          Align(alignment:Alignment.centerRight,child:TextButton.icon(
+            onPressed:checking?null:() async {
+              setDialog(() { checking=true; error=null; quote=null; });
+              try {
+                final result=await _service.validatePromoCode(itemType:itemType,itemId:itemId,paymentMethod:paymentMethod,code:code.text.trim());
+                setDialog(() { quote=result; checking=false; });
+              } catch(e) {
+                setDialog(() { error=e.toString().replaceFirst('Exception: ',''); checking=false; });
+              }
+            },
+            icon:const Icon(Symbols.local_offer_rounded),label:const Text('Apply code'),
+          )),
+          if(checking) const LinearProgressIndicator(),
+          if(error!=null) Text(error!,style:TextStyle(color:Theme.of(ctx).colorScheme.error)),
+          const Divider(),
+          _priceRow(ctx,'Original price',baseAmount,currencyLabel),
+          if(quote!=null) _priceRow(ctx,'Discount',-((quote!['discount_amount'] as num?)?.toDouble()??0),currencyLabel),
+          _priceRow(ctx,'Final price',quote==null?baseAmount:((quote!['final_amount'] as num?)?.toDouble()??baseAmount),currencyLabel,bold:true),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),
+          FilledButton(
+            onPressed:checking || (code.text.trim().isNotEmpty && quote==null) ? null : ()=>Navigator.pop(ctx,quote==null?'':code.text.trim().toUpperCase()),
+            child:const Text('Continue'),
+          ),
+        ],
+      )),
+    );
+  }
+
+  Widget _priceRow(BuildContext context,String label,double amount,String currency,{bool bold=false}) =>
+    Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Row(children:[
+      Expanded(child:Text(label,style:TextStyle(fontWeight:bold?FontWeight.w800:FontWeight.normal))),
+      Text('${amount<0?'-':''}${_cash(amount.abs())} $currency',style:TextStyle(fontWeight:bold?FontWeight.w800:FontWeight.normal)),
+    ]));
 
   Color _parseColor(String? value) {
     final raw = (value ?? '').replaceFirst('#', '');
