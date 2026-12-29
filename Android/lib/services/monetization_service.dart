@@ -205,4 +205,20 @@ class MonetizationService {
     return signed.startsWith('http') ? signed : '$_base/storage/v1$signed';
   }
 
+
+  Future<int> adminAdjustVcoins({required String userId, required int amount, required String description}) async {
+    final result = await _rpc('admin_adjust_vcoins', {
+      'p_user_id': userId, 'p_amount': amount, 'p_description': description,
+    });
+    final value = result['result'] ?? result['balance'];
+    return (value as num?)?.toInt() ?? 0;
+  }
+
+  Future<String> adminGrantSubscription({required String userId, required String planId, required int durationDays}) async {
+    final result = await _rpc('admin_grant_subscription', {
+      'p_user_id': userId, 'p_plan_id': planId, 'p_duration_days': durationDays,
+    });
+    return (result['result'] ?? result['order_id'] ?? '').toString();
+  }
+
 }
