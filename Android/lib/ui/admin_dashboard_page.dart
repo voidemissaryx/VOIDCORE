@@ -5,6 +5,7 @@ import '../services/voidcore_auth.dart';
 import 'admin_users_page.dart';
 import 'admin_store_page.dart';
 import 'admin_payments_page.dart';
+import 'app_motion.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   const AdminDashboardPage({super.key});
@@ -51,7 +52,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>{
     final index=_selected.clamp(0,sections.length-1).toInt();
     return Scaffold(
       appBar:AppBar(title:Text(sections[index].title),centerTitle:false),
-      body:IndexedStack(index:index,children:[for(final s in sections)s.page]),
+      body:AnimatedSwitcher(
+        duration:const Duration(milliseconds:420),
+        reverseDuration:const Duration(milliseconds:260),
+        switchInCurve:Curves.easeOutCubic,
+        switchOutCurve:Curves.easeInCubic,
+        transitionBuilder:appBottomUpTransition,
+        child:KeyedSubtree(key:ValueKey('admin-section-$index'),child:sections[index].page),
+      ),
       bottomNavigationBar:NavigationBar(
         selectedIndex:index,
         onDestinationSelected:(value)=>setState(()=>_selected=value),
