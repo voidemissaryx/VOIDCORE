@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../services/voidcore_auth.dart';
+import '../services/monetization_service.dart';
 
 class AdminUsersPage extends StatefulWidget {
   final bool showAppBar;
@@ -13,6 +14,8 @@ class AdminUsersPage extends StatefulWidget {
 
 class _AdminUsersPageState extends State<AdminUsersPage> {
   final _auth = VoidcoreAuthService();
+  final _money = MonetizationService();
+  List<Map<String, dynamic>> _plans = [];
   List<Map<String, dynamic>> _users = [];
   bool _loading = true;
   bool _canGrantPermissions = false;
@@ -40,8 +43,41 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
       _canGrantPermissions = ownPermissions is Map &&
           (ownPermissions['full_access'] == true);
       final data = await _auth.adminRequest({'action': 'list'});
-      final items = (data['users'] as List? ?? [])
+      var items = (data['users'] as List? ?? [])
           .whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList();
+      if (!silent) {
+        final finance = await Future.wait([
+          _money.adminList('wallets', query: 'select=user_id,balance'),
+          _money.adminList('user_subscriptions', query: 'select=*,subscription_plans(name,tier_key)&status=eq.active&order=expires_at.desc'),
+          _money.adminList('subscription_plans', query: 'select=id,name,duration_days,tier_key&order=sort_order.asc'),
+        ]);
+        final balances = {for (final row in finance[0]) row['user_id'].toString(): row['balance']};
+        final activePlans = <String, Map<String, dynamic>>{};
+        for (final row in finance[1]) {
+          final userId = row['user_id'].toString();
+          if (activePlans.containsKey(userId)) continue;
+          final plan = row['subscription_plans'] is Map
+              ? Map<String, dynamic>.from(row['subscription_plans'])
+              : <String, dynamic>{};
+          activePlans[userId] = {
+            'name': plan['name'] ?? 'Active subscription',
+            'expires_at': row['expires_at'],
+          };
+        }
+        _plans = finance[2];
+        items = [for (final user in items) {
+          ...user,
+          'wallet_balance': balances[user['id'].toString()] ?? 0,
+          'active_subscription': activePlans[user['id'].toString()],
+        }];
+      } else {
+        final existing = {for (final u in _users) u['id'].toString(): u};
+        items = [for (final user in items) {
+          ...user,
+          'wallet_balance': existing[user['id'].toString()]?['wallet_balance'] ?? 0,
+          'active_subscription': existing[user['id'].toString()]?['active_subscription'],
+        }];
+      }
       if (mounted) setState(() { _users = items; _loading = false; _error = null; });
     } catch (e) {
       if (mounted && (!silent || _users.isEmpty)) {
@@ -83,7 +119,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     final current = user['permissions'] is Map
         ? Map<String, dynamic>.from(user['permissions'] as Map)
         : <String, dynamic>{};
-    const permissionKeys = ['show_admin_panel', 'manage_accounts', 'manage_services', 'manage_dns', 'manage_tickets'];
+    const permissionKeys = ['show_admin_panel', 'manage_accounts', 'manage_services', 'manage_dns', 'manage_tickets', 'manage_store', 'manage_payments'];
     final permissions = <String, bool>{
       for (final key in permissionKeys) key: current[key] == true,
     };
@@ -264,6 +300,75 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   String _colorHex(Color color) =>
       '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
 
+  Future<void> _adjustWallet(Map<String, dynamic> user) async {
+    final amount = TextEditingController();
+    final reason = TextEditingController(text: 'Administrator wallet adjustment');
+    final result = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text('Adjust VCoins · ${user['username']}'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('Current balance: ${user['wallet_balance'] ?? 0} VCoins'),
+        TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(signed: true),
+          decoration: const InputDecoration(labelText: 'Amount (+ or -)')),
+        TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason')),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Apply'))],
+    ));
+    if (result != true) return;
+    final value = int.tryParse(amount.text.trim());
+    if (value == null || value == 0 || reason.text.trim().isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a non-zero amount and reason.')));
+      return;
+    }
+    try {
+      await _money.adminAdjustVcoins(userId: user['id'].toString(), amount: value, description: reason.text.trim());
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Wallet updated.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
+  Future<void> _grantSubscription(Map<String, dynamic> user) async {
+    if (_plans.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Create a subscription plan in Store first.')));
+      return;
+    }
+    String? selected = _plans.first['id']?.toString();
+    final days = TextEditingController(text: '${_plans.first['duration_days'] ?? 30}');
+    final result = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      title: Text('Grant subscription · ${user['username']}'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        DropdownButtonFormField<String>(
+          value: selected,
+          decoration: const InputDecoration(labelText: 'Plan'),
+          items: [for (final plan in _plans) DropdownMenuItem(value: plan['id'].toString(), child: Text((plan['name'] ?? 'Plan').toString()))],
+          onChanged: (value) => refresh(() {
+            selected = value;
+            final plan = _plans.firstWhere((p) => p['id'].toString() == value);
+            days.text = '${plan['duration_days'] ?? 30}';
+          }),
+        ),
+        TextField(controller: days, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Duration in days')),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Activate'))],
+    )));
+    if (result != true || selected == null) return;
+    final duration = int.tryParse(days.text.trim());
+    if (duration == null || duration < 1 || duration > 3650) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Duration must be between 1 and 3650 days.')));
+      return;
+    }
+    try {
+      await _money.adminGrantSubscription(userId: user['id'].toString(), planId: selected!, durationDays: duration);
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Subscription activated.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
   Future<void> _edit(Map<String, dynamic> user) async {
     final username = TextEditingController(text: (user['username'] ?? '').toString());
     final email = TextEditingController(text: (user['email'] ?? '').toString());
@@ -361,6 +466,10 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
               Text(username, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
               Text(appVersion.isEmpty ? '—' : appVersion, style: theme.textTheme.bodySmall),
+              Text('${user['wallet_balance'] ?? 0} VCoins', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+              if (user['active_subscription'] is Map)
+                Text('${(user['active_subscription'] as Map)['name']} · active', style: theme.textTheme.bodySmall?.copyWith(color: Colors.green)),
+
             ])),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -392,6 +501,8 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             const Divider(height: 20),
             Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 4, children: [
               TextButton.icon(onPressed: () => _edit(user), icon: const Icon(Symbols.edit_rounded), label: const Text('Edit')),
+              TextButton.icon(onPressed: () => _adjustWallet(user), icon: const Icon(Symbols.toll_rounded), label: const Text('VCoin')),
+              TextButton.icon(onPressed: () => _grantSubscription(user), icon: const Icon(Symbols.workspace_premium_rounded), label: const Text('Grant plan')),
               TextButton.icon(onPressed: () => _action(user, disabled ? 'enable' : 'disable'),
                 icon: Icon(disabled ? Symbols.lock_open_rounded : Symbols.block_rounded),
                 label: Text(disabled ? 'Enable' : 'Disable')),
