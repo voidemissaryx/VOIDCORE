@@ -192,6 +192,8 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                       ('manage_services', 'Manage services', 'Change VPN service settings.'),
                       ('manage_dns', 'Manage DNS', 'Manage the shared DNS catalog.'),
                       ('manage_tickets', 'Manage Tickets', 'View, reply to and manage support tickets.'),
+                      ('manage_store', 'Manage Store', 'Manage subscription plans, VCoin packages and payment methods.'),
+                      ('manage_payments', 'Manage Payments', 'Review cash receipts and manage customer orders.'),
                     ])
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
