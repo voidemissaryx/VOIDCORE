@@ -76,7 +76,7 @@ declare
   v_plan public.subscription_plans%rowtype;
   v_has_plan boolean := false;
   v_used bigint := 0;
-  v_limit bigint := 5000000000; -- Free: 5 GB (decimal) per Tehran day.
+  v_limit bigint := 2000000000; -- Free: 2 GB (decimal) per Tehran day.
   v_name text := 'VOIDCORE Free';
   v_tier text := 'free';
   v_expires_at timestamptz := null;
