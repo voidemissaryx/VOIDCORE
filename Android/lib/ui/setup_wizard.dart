@@ -290,7 +290,6 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
   bool _resetCodeSent = false;
   bool _busy = false;
   bool _sent = false;
-  bool _signInCodeSent = false;
   bool _signIn = false;
   bool _verified = false;
   bool _hidePassword = true;
@@ -402,15 +401,16 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
         return;
       }
       if (_signIn) {
-        if (!_signInCodeSent) {
-          await _auth.sendSignInCode(_email.text.trim());
-          if (mounted) setState(() { _signInCodeSent = true; _message = 'A sign-in code has been sent to your email.'; });
-        } else {
-          await _auth.verifySignInCode(email: _email.text.trim(), code: _code.text.trim());
-          final user = await _auth.currentUser();
-          if (user == null || user['email_confirmed_at'] == null) throw Exception('Email verification could not be confirmed. Please try again.');
-          if (mounted) setState(() { _verified = true; _signInCodeSent = false; _message = 'Signed in successfully. Continue to Cloudflare verification.'; });
+        await _auth.signIn(email: _email.text.trim(), password: _password.text);
+        final user = await _auth.currentUser();
+        if (user == null || user['email_confirmed_at'] == null) {
+          throw Exception('Email verification could not be confirmed. Please try again.');
         }
+        if (mounted) setState(() {
+          _verified = true;
+          _message = 'Signed in successfully. Continue to Cloudflare verification.';
+          _password.clear();
+        });
         return;
       }
       if (_sent) {
@@ -447,8 +447,6 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
     await _run(() async {
       if (_forgotPassword) {
         await _auth.sendPasswordReset(_email.text.trim());
-      } else if (_signInCodeSent) {
-        await _auth.sendSignInCode(_email.text.trim());
       } else {
         await _auth.resendVerification(_email.text.trim());
       }
@@ -463,7 +461,7 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
         ? 'You’re all set'
         : _forgotPassword
             ? (_resetCodeSent ? 'Create a new password' : 'Reset your password')
-            : (_sent || _signInCodeSent)
+            : _sent
                 ? 'Verify your email'
                 : _signIn
                     ? 'Welcome back'
@@ -542,10 +540,10 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
                         ? (_resetCodeSent
                             ? 'Enter the recovery code from your email and choose a new password.'
                             : 'Enter your account email and we’ll send you a password reset code.')
-                        : (_sent || _signInCodeSent)
+                        : _sent
                             ? 'Enter the 6-digit security code sent to your email address.'
                             : _signIn
-                                ? 'Sign in securely with your email. We’ll send you a one-time verification code.'
+                                ? 'Sign in securely using your email address and password.'
                                 : 'Create an account to sync and protect your VOIDCORE setup.',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: Colors.white70,
@@ -553,7 +551,7 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
                 ),
               ),
               const SizedBox(height: 22),
-              if (!_sent && !_signInCodeSent && !_verified && !_forgotPassword) ...[
+              if (!_sent && !_verified && !_forgotPassword) ...[
                 Row(
                   children: [
                     Expanded(
@@ -610,7 +608,7 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
                         ),
                         const SizedBox(height: 13),
                       ],
-                      if (!_sent && !_signInCodeSent && !(_forgotPassword && _resetCodeSent)) ...[
+                      if (!_sent && !(_forgotPassword && _resetCodeSent)) ...[
                         field(
                           _email,
                           'Email address',
@@ -620,7 +618,7 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
                               ? null
                               : 'Enter a valid email address.',
                         ),
-                        if (!_forgotPassword && !_signIn) ...[
+                        if (!_forgotPassword) ...[
                           const SizedBox(height: 13),
                           TextFormField(
                             controller: _password,
@@ -640,7 +638,7 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
                                 : 'Use at least 8 characters.',
                           ),
                         ],
-                      ] else if (_sent || _signInCodeSent || (_forgotPassword && _resetCodeSent)) ...[
+                      ] else if (_sent || (_forgotPassword && _resetCodeSent)) ...[
                         TextFormField(
                           controller: _code,
                           keyboardType: TextInputType.number,
@@ -718,16 +716,16 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
                               ? 'Continue'
                               : _forgotPassword
                               ? (_resetCodeSent ? 'Reset Password' : 'Send reset code')
-                              : (_sent || _signInCodeSent)
+                              : _sent
                                   ? 'Verify email'
                                   : _signIn
-                                      ? 'Send sign-in code'
+                                      ? 'Sign in'
                                       : 'Create account',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                 ),
               ),
-              if ((_sent || _signInCodeSent || (_forgotPassword && _resetCodeSent)) && !_verified) ...[
+              if ((_sent || (_forgotPassword && _resetCodeSent)) && !_verified) ...[
                 const SizedBox(height: 5),
                 TextButton(
                   onPressed: _busy ? null : _resendCode,
@@ -736,7 +734,6 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
                 TextButton(
                   onPressed: _busy ? null : () => setState(() {
                     _sent = false;
-                    _signInCodeSent = false;
                     _resetCodeSent = false;
                     _code.clear();
                     _newPassword.clear();
