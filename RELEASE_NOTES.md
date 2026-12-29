@@ -7,7 +7,7 @@ A monetization foundation update introducing VCoin wallets, subscription plans, 
 - Subscriptions are designed for both VCoin checkout and manual cash payment with receipt review.
 - Added eight subscription catalog variants: Plus and Pro, each available for 1, 3, 6, and 12 months.
 - Plus includes a 50 GB daily quota; Pro includes a 150 GB daily quota.
-- Free accounts use a 5 GB daily quota.
+- Free accounts use a 2 GB daily quota.
 - Daily quota dates and reset timestamps use the `Asia/Tehran` timezone (00:00 Iran time).
 - Plan prices remain disabled until configured by an administrator; no prices are assumed.
 
