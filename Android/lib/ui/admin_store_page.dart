@@ -40,7 +40,7 @@ class _AdminStorePageState extends State<AdminStorePage> {
   Future<void> _editPlan(Map<String,dynamic> plan) async {
     final vcoin=TextEditingController(text:'${plan['price_vcoin'] ?? 0}');
     final cash=TextEditingController(text:'${plan['price_cash'] ?? 0}');
-    bool allowCoins=plan['allow_vcoin']==true, allowCash=plan['allow_manual_cash']==true, active=plan['is_active']==true;
+    bool allowCoins=plan['allow_vcoin']==true, allowCash=plan['allow_manual_cash']==true, active=plan['is_active']==true, unlimited=plan['is_unlimited']==true;
     String? categoryId=plan['category_id']?.toString();
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:Text((plan['name']??'Subscription').toString()),
@@ -50,6 +50,7 @@ class _AdminStorePageState extends State<AdminStorePage> {
         DropdownButtonFormField<String>(value:categoryId??'',decoration:const InputDecoration(labelText:'Category'),items:[const DropdownMenuItem(value:'',child:Text('Uncategorized')),..._categories.map((cat)=>DropdownMenuItem(value:cat['id'].toString(),child:Text(cat['name'].toString())))],onChanged:(v)=>setDialog(()=>categoryId=v),),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Allow VCoin'),value:allowCoins,onChanged:(v)=>setDialog(()=>allowCoins=v)),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Allow manual cash'),value:allowCash,onChanged:(v)=>setDialog(()=>allowCash=v)),
+        SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Unlimited daily data'),subtitle:const Text('No daily data quota for this plan'),value:unlimited,onChanged:(v)=>setDialog(()=>unlimited=v)),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Active in Store'),value:active,onChanged:(v)=>setDialog(()=>active=v)),
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))],
@@ -58,7 +59,7 @@ class _AdminStorePageState extends State<AdminStorePage> {
     final vc=int.tryParse(vcoin.text.trim()), ca=double.tryParse(cash.text.trim());
     if(vc==null||vc<0||ca==null||ca<0){_message('Enter valid non-negative prices.');return;}
     await _run(()=>_service.adminUpdate('subscription_plans',plan['id'].toString(),{
-      'price_vcoin':vc,'price_cash':ca,'allow_vcoin':allowCoins,'allow_manual_cash':allowCash,'is_active':active,'category_id':categoryId==null||categoryId!.isEmpty?null:categoryId,
+      'price_vcoin':vc,'price_cash':ca,'allow_vcoin':allowCoins,'allow_manual_cash':allowCash,'is_active':active,'is_unlimited':unlimited,'category_id':categoryId==null||categoryId!.isEmpty?null:categoryId,
     }));
   }
 
@@ -156,7 +157,7 @@ class _AdminStorePageState extends State<AdminStorePage> {
       for(final p in _plans) Card(child:ListTile(
         leading:Icon(p['tier_key']=='pro'?Symbols.workspace_premium_rounded:Symbols.shield_rounded),
         title:Text((p['name']??'Plan').toString()),
-        subtitle:Text('${p['duration_days']} days · ${p['daily_quota_bytes']} bytes/day · ${p['is_active']==true?'Active':'Disabled'}'),
+        subtitle:Text('${p['duration_days']} days · ${p['is_unlimited']==true?'Unlimited data':'${p['daily_quota_bytes']} bytes/day'} · ${p['is_active']==true?'Active':'Disabled'}'),
         trailing:IconButton(icon:const Icon(Symbols.edit_rounded),onPressed:()=>_editPlan(p)),
       )),
       const SizedBox(height:16),
