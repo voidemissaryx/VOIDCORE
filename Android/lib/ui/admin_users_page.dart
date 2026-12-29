@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../services/voidcore_auth.dart';
 import '../services/monetization_service.dart';
+import 'app_motion.dart';
 
 class AdminUsersPage extends StatefulWidget {
   final bool showAppBar;
@@ -434,7 +435,12 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                 const SizedBox(height: 6),
                 Text('${_users.length} accounts · ${_users.where((u) => u['online'] == true).length} online', style: theme.textTheme.bodySmall),
                 const SizedBox(height: 14),
-                for (final user in _users) _userCard(user, theme),
+                for (var index = 0; index < _users.length; index++)
+                  AppStaggeredEntrance(
+                    key: ValueKey('admin-user-${_users[index]['id']}'),
+                    index: index,
+                    child: _userCard(_users[index], theme),
+                  ),
                 if (_users.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Text('No accounts found.', textAlign: TextAlign.center)),
               ],
             )),
