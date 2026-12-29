@@ -19,6 +19,7 @@ import '../services/masque.dart';
 import '../services/mitm_ca.dart';
 import '../services/cloudflare_client.dart';
 import '../services/my_ip.dart';
+import '../services/monetization_service.dart';
 import '../services/net_errors.dart';
 import '../services/tor_bridges.dart';
 import '../services/updates.dart';
@@ -1047,6 +1048,17 @@ class AppState extends ChangeNotifier {
     status = VpnStatus.connecting;
     notifyListeners();
     try {
+      // Check the server-side entitlement before starting VOIDCORE's primary tunnel.
+      // V2RayNG uses connectV2ray() and intentionally remains outside this subscription gate.
+      final access = await MonetizationService().getVpnAccess();
+      if (access['access_allowed'] == false) {
+        final message = access['subscription_expired_today'] == true
+            ? 'Your paid subscription has expired. Free access will be available at 00:00 Tehran time.'
+            : access['tier_key'] == 'free'
+                ? 'Your daily subscription has ended. Visit the Store to buy a subscription.'
+                : 'Your daily data quota has been used. Access resets at 00:00 Tehran time.';
+        throw StateError(message);
+      }
       await _ensureRemoteVpnServiceAvailable();
       if (!await VpnChannel.prepare(vpn: !proxyMode)) {
         throw StateError('VPN permission denied');
