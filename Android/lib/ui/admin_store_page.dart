@@ -40,11 +40,13 @@ class _AdminStorePageState extends State<AdminStorePage> {
     final vcoin=TextEditingController(text:'${plan['price_vcoin'] ?? 0}');
     final cash=TextEditingController(text:'${plan['price_cash'] ?? 0}');
     bool allowCoins=plan['allow_vcoin']==true, allowCash=plan['allow_manual_cash']==true, active=plan['is_active']==true;
+    String? categoryId=plan['category_id']?.toString();
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:Text((plan['name']??'Subscription').toString()),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:vcoin,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (VCoin)')),
         TextField(controller:cash,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Price (cash)')),
+        DropdownButtonFormField<String>(value:categoryId??'',decoration:const InputDecoration(labelText:'Category'),items:[const DropdownMenuItem(value:'',child:Text('Uncategorized')),..._categories.map((cat)=>DropdownMenuItem(value:cat['id'].toString(),child:Text(cat['name'].toString())))],onChanged:(v)=>setDialog(()=>categoryId=v),),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Allow VCoin'),value:allowCoins,onChanged:(v)=>setDialog(()=>allowCoins=v)),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Allow manual cash'),value:allowCash,onChanged:(v)=>setDialog(()=>allowCash=v)),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Active in Store'),value:active,onChanged:(v)=>setDialog(()=>active=v)),
@@ -55,26 +57,28 @@ class _AdminStorePageState extends State<AdminStorePage> {
     final vc=int.tryParse(vcoin.text.trim()), ca=double.tryParse(cash.text.trim());
     if(vc==null||vc<0||ca==null||ca<0){_message('Enter valid non-negative prices.');return;}
     await _run(()=>_service.adminUpdate('subscription_plans',plan['id'].toString(),{
-      'price_vcoin':vc,'price_cash':ca,'allow_vcoin':allowCoins,'allow_manual_cash':allowCash,'is_active':active,
+      'price_vcoin':vc,'price_cash':ca,'allow_vcoin':allowCoins,'allow_manual_cash':allowCash,'is_active':active,'category_id':categoryId==null||categoryId!.isEmpty?null:categoryId,
     }));
   }
 
   Future<void> _addPackage() async {
     final name=TextEditingController(),base=TextEditingController(),bonus=TextEditingController(text:'0'),cash=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    String? categoryId;
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:const Text('New VCoin package'),
       content:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:name,decoration:const InputDecoration(labelText:'Package name')),
         TextField(controller:base,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Base VCoins')),
         TextField(controller:bonus,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Bonus VCoins')),
         TextField(controller:cash,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Cash price')),
+        DropdownButtonFormField<String>(value:'',decoration:const InputDecoration(labelText:'Category'),items:[const DropdownMenuItem(value:'',child:Text('Uncategorized')),..._categories.map((cat)=>DropdownMenuItem(value:cat['id'].toString(),child:Text(cat['name'].toString())))],onChanged:(v)=>setDialog(()=>categoryId=v),),
       ]),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Create'))],
-    ));
+    )));
     if(ok!=true)return;
     final b=int.tryParse(base.text.trim()),bo=int.tryParse(bonus.text.trim()),p=double.tryParse(cash.text.trim());
     if(name.text.trim().isEmpty||b==null||b<=0||bo==null||bo<0||p==null||p<=0){_message('Enter valid package details.');return;}
-    await _run(()=>_service.adminInsert('vcoin_packages',{'name':name.text.trim(),'base_vcoins':b,'bonus_vcoins':bo,'price_cash':p,'is_active':true}));
+    await _run(()=>_service.adminInsert('vcoin_packages',{'name':name.text.trim(),'base_vcoins':b,'bonus_vcoins':bo,'price_cash':p,'is_active':true,'category_id':categoryId==null||categoryId!.isEmpty?null:categoryId}));
   }
 
   Future<void> _addPaymentMethod() async {
