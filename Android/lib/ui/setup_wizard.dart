@@ -743,7 +743,7 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
                   child: const Text('Back'),
                 ),
               ],
-              if (!_verified && !_sent && !_signInCodeSent && !_forgotPassword && _signIn)
+              if (!_verified && !_sent && !_forgotPassword && _signIn)
                 Align(
                   alignment: Alignment.center,
                   child: TextButton(
