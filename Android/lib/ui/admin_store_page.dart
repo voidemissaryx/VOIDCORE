@@ -40,6 +40,8 @@ class _AdminStorePageState extends State<AdminStorePage> {
   Future<void> _editPlan(Map<String,dynamic> plan) async {
     final vcoin=TextEditingController(text:'${plan['price_vcoin'] ?? 0}');
     final cash=TextEditingController(text:'${plan['price_cash'] ?? 0}');
+    final currentQuotaGb=((plan['daily_quota_bytes'] as num?)?.toDouble() ?? 0)/1000000000;
+    final quota=TextEditingController(text:'${currentQuotaGb > 0 ? currentQuotaGb : (plan['tier_key']=='pro' ? 150 : 50)}');
     bool allowCoins=plan['allow_vcoin']==true, allowCash=plan['allow_manual_cash']==true, active=plan['is_active']==true, unlimited=plan['is_unlimited']==true;
     String? categoryId=plan['category_id']?.toString();
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
@@ -47,6 +49,7 @@ class _AdminStorePageState extends State<AdminStorePage> {
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:vcoin,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (VCoin)')),
         TextField(controller:cash,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Price (cash)')),
+        TextField(controller:quota,enabled:!unlimited,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Daily quota (GB)')),
         DropdownButtonFormField<String>(value:categoryId??'',decoration:const InputDecoration(labelText:'Category'),items:[const DropdownMenuItem(value:'',child:Text('Uncategorized')),..._categories.map((cat)=>DropdownMenuItem(value:cat['id'].toString(),child:Text(cat['name'].toString())))],onChanged:(v)=>setDialog(()=>categoryId=v),),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Allow VCoin'),value:allowCoins,onChanged:(v)=>setDialog(()=>allowCoins=v)),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Allow manual cash'),value:allowCash,onChanged:(v)=>setDialog(()=>allowCash=v)),
@@ -56,10 +59,10 @@ class _AdminStorePageState extends State<AdminStorePage> {
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))],
     )));
     if(ok!=true)return;
-    final vc=int.tryParse(vcoin.text.trim()), ca=double.tryParse(cash.text.trim());
-    if(vc==null||vc<0||ca==null||ca<0){_message('Enter valid non-negative prices.');return;}
+    final vc=int.tryParse(vcoin.text.trim()), ca=double.tryParse(cash.text.trim()), quotaGb=double.tryParse(quota.text.trim());
+    if(vc==null||vc<0||ca==null||ca<0||(!unlimited&&(quotaGb==null||quotaGb<=0))){_message('Enter valid prices and a positive daily quota, or enable Unlimited.');return;}
     await _run(()=>_service.adminUpdate('subscription_plans',plan['id'].toString(),{
-      'price_vcoin':vc,'price_cash':ca,'allow_vcoin':allowCoins,'allow_manual_cash':allowCash,'is_active':active,'is_unlimited':unlimited,'category_id':categoryId==null||categoryId!.isEmpty?null:categoryId,
+      'price_vcoin':vc,'price_cash':ca,'allow_vcoin':allowCoins,'allow_manual_cash':allowCash,'is_active':active,'is_unlimited':unlimited,'daily_quota_bytes':unlimited?0:(quotaGb!*1000000000).round(),'category_id':categoryId==null||categoryId!.isEmpty?null:categoryId,
     }));
   }
 
