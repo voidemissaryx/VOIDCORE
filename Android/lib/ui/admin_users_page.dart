@@ -48,7 +48,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
       if (!silent) {
         final finance = await Future.wait([
           _money.adminList('wallets', query: 'select=user_id,balance'),
-          _money.adminList('user_subscriptions', query: 'select=*,subscription_plans(name,tier_key)&status=eq.active&order=expires_at.desc'),
+          _money.adminList('user_subscriptions', query: 'select=*,subscription_plans(name,tier_key)&status=eq.active&expires_at=gt.${DateTime.now().toUtc().toIso8601String()}&order=expires_at.desc'),
           _money.adminList('subscription_plans', query: 'select=id,name,duration_days,tier_key&order=sort_order.asc'),
         ]);
         final balances = {for (final row in finance[0]) row['user_id'].toString(): row['balance']};
