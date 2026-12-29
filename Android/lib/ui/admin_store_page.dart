@@ -81,6 +81,34 @@ class _AdminStorePageState extends State<AdminStorePage> {
     await _run(()=>_service.adminInsert('vcoin_packages',{'name':name.text.trim(),'base_vcoins':b,'bonus_vcoins':bo,'price_cash':p,'is_active':true,'category_id':categoryId==null||categoryId!.isEmpty?null:categoryId}));
   }
 
+  Future<void> _editPackage(Map<String,dynamic> pack) async {
+    final name=TextEditingController(text:'${pack['name']??''}');
+    final base=TextEditingController(text:'${pack['base_vcoins']??0}');
+    final bonus=TextEditingController(text:'${pack['bonus_vcoins']??0}');
+    final cash=TextEditingController(text:'${pack['price_cash']??0}');
+    String? categoryId=pack['category_id']?.toString();
+    bool active=pack['is_active']==true;
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:const Text('Edit VCoin package'),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:name,decoration:const InputDecoration(labelText:'Package name')),
+        TextField(controller:base,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Base VCoins')),
+        TextField(controller:bonus,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Bonus VCoins')),
+        TextField(controller:cash,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Cash price')),
+        DropdownButtonFormField<String>(value:categoryId??'',decoration:const InputDecoration(labelText:'Category'),items:[const DropdownMenuItem(value:'',child:Text('Uncategorized')),..._categories.map((cat)=>DropdownMenuItem(value:cat['id'].toString(),child:Text(cat['name'].toString())))],onChanged:(v)=>setDialog(()=>categoryId=v)),
+        SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Active in Store'),value:active,onChanged:(v)=>setDialog(()=>active=v)),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))],
+    )));
+    if(ok!=true)return;
+    final b=int.tryParse(base.text.trim()),bo=int.tryParse(bonus.text.trim()),p=double.tryParse(cash.text.trim());
+    if(name.text.trim().isEmpty||b==null||b<=0||bo==null||bo<0||p==null||p<=0){_message('Enter valid package details.');return;}
+    await _run(()=>_service.adminUpdate('vcoin_packages',pack['id'].toString(),{
+      'name':name.text.trim(),'base_vcoins':b,'bonus_vcoins':bo,'price_cash':p,
+      'category_id':categoryId==null||categoryId!.isEmpty?null:categoryId,'is_active':active,
+    }));
+  }
+
   Future<void> _addPaymentMethod() async {
     final name=TextEditingController(),bank=TextEditingController(),number=TextEditingController(),holder=TextEditingController(),color=TextEditingController(text:'#34265C'),instructions=TextEditingController();
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
@@ -136,15 +164,15 @@ class _AdminStorePageState extends State<AdminStorePage> {
         leading:const Icon(Symbols.card_giftcard_rounded),
         title:Text((p['name']??'Package').toString()),
         subtitle:Text('${p['base_vcoins']} + ${p['bonus_vcoins']} bonus · ${p['price_cash']}'),
-        trailing:IconButton(icon:const Icon(Symbols.delete_outline_rounded),onPressed:()=>_confirmDelete('vcoin_packages',p['id'].toString())),
+        trailing:Wrap(mainAxisSize:MainAxisSize.min,children:[IconButton(icon:const Icon(Symbols.edit_rounded),onPressed:()=>_editPackage(p)),IconButton(icon:const Icon(Symbols.delete_outline_rounded),onPressed:()=>_confirmDelete('vcoin_packages',p['id'].toString()))]),
       )),
       const SizedBox(height:16),
       _header('Payment methods',Symbols.credit_card_rounded,action:IconButton(onPressed:_addPaymentMethod,icon:const Icon(Symbols.add_rounded))),
       for(final p in _methods) Card(child:ListTile(
         leading:CircleAvatar(backgroundColor:_color(p['card_color']?.toString()),child:const Icon(Symbols.credit_card_rounded,color:Colors.white)),
         title:Text((p['display_name']??'Card').toString()),
-        subtitle:Text('${p['card_number']} · ${p['cardholder_name']}'),
-        trailing:IconButton(icon:const Icon(Symbols.delete_outline_rounded),onPressed:()=>_confirmDelete('payment_methods',p['id'].toString())),
+        subtitle:Text('${p['card_number']} · ${p['cardholder_name']} · ${p['is_active']==true?'Active':'Disabled'}'),
+        trailing:Wrap(mainAxisSize:MainAxisSize.min,children:[IconButton(icon:Icon(p['is_active']==true?Symbols.visibility_off_rounded:Symbols.visibility_rounded),onPressed:()=>_run(()=>_service.adminUpdate('payment_methods',p['id'].toString(),{'is_active':p['is_active']!=true}))),IconButton(icon:const Icon(Symbols.delete_outline_rounded),onPressed:()=>_confirmDelete('payment_methods',p['id'].toString()))]),
       )),
       const SizedBox(height:16),
       _header('Categories',Symbols.category_rounded,action:IconButton(onPressed:_addCategory,icon:const Icon(Symbols.add_rounded))),
