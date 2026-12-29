@@ -21,7 +21,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>{
   @override
   void initState(){super.initState();_load();}
   Future<void> _load()async{
-    if(mounted)setState(()=>{_loading=true;_error=null;});
+    if(mounted)setState(() {_loading=true;_error=null;});
     try{
       final data=await VoidcoreAuthService().adminRequest({'action':'my-access'});
       final p=data['permissions'];
