@@ -431,9 +431,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             children: [
               if (desktop) _buildNavigationPanel(sections, compact: false),
               Expanded(
-                child: IndexedStack(
-                  index: safeIndex,
-                  children: [for (final section in sections) section.page],
+                child: KeyedSubtree(
+                  key: ValueKey(selected.title),
+                  child: selected.page,
                 ),
               ),
             ],
