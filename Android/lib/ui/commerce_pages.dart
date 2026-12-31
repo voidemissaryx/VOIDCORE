@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -223,6 +224,34 @@ class CommerceLocalStore {
     return value is Map ? Map<String,dynamic>.from(value) : null;
   }
 
+  static Future<Map<String,dynamic>> paymentCardSettings() async {
+    final data = await VoidcoreAuthService().commerceRequest({'action':'payment-settings'});
+    final value = data['settings'];
+    return value is Map ? Map<String,dynamic>.from(value) : <String,dynamic>{};
+  }
+
+  static Future<Map<String,dynamic>> savePaymentCardSettings({
+    required String cardNumber,
+    required String cardholderName,
+    required String cardColor,
+    Uint8List? logoBytes,
+    String? logoMime,
+  }) async {
+    final payload = <String,dynamic>{
+      'action':'admin-save-payment-settings',
+      'cardNumber':cardNumber,
+      'cardholderName':cardholderName,
+      'cardColor':cardColor,
+    };
+    if (logoBytes != null && logoMime != null) {
+      payload['logoBase64'] = base64Encode(logoBytes);
+      payload['logoMime'] = logoMime;
+    }
+    final data = await VoidcoreAuthService().commerceRequest(payload);
+    final value = data['settings'];
+    return value is Map ? Map<String,dynamic>.from(value) : <String,dynamic>{};
+  }
+
   static Future<void> addOrder(
     Map<String,dynamic> item,
     int months,
@@ -233,13 +262,12 @@ class CommerceLocalStore {
     required int discount,
     required int finalPrice,
     String? promoCode,
-    required String paymentReference,
     String? receiptPath,
   }) async {
     await VoidcoreAuthService().commerceRequest({
       'action':'create-order', 'productId':item['id'], 'months':months,
       'fullName':fullName.trim(), 'email':email.trim(),
-      'paymentMethod':paymentMethod, 'paymentReference':paymentReference.trim(),
+      'paymentMethod':paymentMethod,
       'receiptPath':receiptPath,
       'promoCode':promoCode,
     });
@@ -512,7 +540,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
   final _nameController=TextEditingController();
   final _emailController=TextEditingController();
   final _promoController=TextEditingController();
-  final _paymentReferenceController=TextEditingController();
   Uint8List? _receiptBytes;
   String? _receiptName;
   String? _receiptMime;
@@ -522,11 +549,25 @@ class _CheckoutPageState extends State<CheckoutPage> {
   int _discount=0;
   bool _promoApplied=false;
   bool _submitting=false;
+  Map<String,dynamic> _paymentCardSettings={};
+  bool _paymentCardLoading=true;
 
   @override
   void initState(){
     super.initState();
     if(widget.item['type']!='coin') _loadWallet(); else _walletLoading=false;
+    _loadPaymentCardSettings();
+  }
+
+  Future<void> _loadPaymentCardSettings() async {
+    try {
+      final settings=await CommerceLocalStore.paymentCardSettings();
+      if(mounted)setState(()=>_paymentCardSettings=settings);
+    } catch (_) {
+      // The order form remains usable only after valid card details are available.
+    } finally {
+      if(mounted)setState(()=>_paymentCardLoading=false);
+    }
   }
 
   Future<void> _loadWallet() async {
@@ -548,7 +589,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
     _nameController.dispose();
     _emailController.dispose();
     _promoController.dispose();
-    _paymentReferenceController.dispose();
     super.dispose();
   }
 
@@ -632,10 +672,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
       );
       return;
     }
-    final paymentReference=_paymentReferenceController.text.trim();
-    if(_paymentMethod=='card_to_card' && paymentReference.length<4){
+    if(_paymentMethod=='card_to_card' && (_paymentCardSettings['card_number']??'').toString().replaceAll(RegExp(r'\D'),'').length!=16){
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content:Text('Enter the bank transfer reference code.')),
+        const SnackBar(content:Text('Card-to-Card payment details are not configured yet. Please contact support.')),
       );
       return;
     }
@@ -666,7 +705,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
         discount:_discount,
         finalPrice:total,
         promoCode:_promoApplied?_promoController.text.trim():null,
-        paymentReference:_paymentMethod=='card_to_card'?paymentReference:'',
         receiptPath:receiptPath,
       );
       if(!mounted)return;
@@ -677,7 +715,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           title:Text(_paymentMethod=='buy_with_vcoin'?'Payment successful':'Order created'),
           content:Text(_paymentMethod=='buy_with_vcoin'
             ? 'Payment completed successfully. ${((total+999)~/1000)} VCoins were deducted from your wallet and your plan is active.'
-            : 'Your order and transfer reference have been submitted. Payment status: Awaiting admin confirmation. Your plan or VCoins will be delivered after an administrator verifies the transfer.'),
+            : 'Your order and payment receipt have been submitted. Payment status: Awaiting admin confirmation. Your plan or VCoins will be delivered after an administrator verifies the transfer.'),
           actions:[
             FilledButton(
               onPressed:()=>Navigator.pop(dialogContext),
@@ -827,6 +865,29 @@ class _CheckoutPageState extends State<CheckoutPage> {
               ],
               if(_paymentMethod=='card_to_card')...[
                 const SizedBox(height:14),
+                if(_paymentCardLoading)
+                  const Padding(
+                    padding:EdgeInsets.all(12),
+                    child:Center(child:CircularProgressIndicator()),
+                  )
+                else if((_paymentCardSettings['card_number']??'').toString().isNotEmpty)
+                  _BankCardVisual(
+                    cardNumber:(_paymentCardSettings['card_number']??'').toString(),
+                    cardholderName:(_paymentCardSettings['cardholder_name']??'').toString(),
+                    cardColor:(_paymentCardSettings['card_color']??'#5B21B6').toString(),
+                    bankLogoUrl:_paymentCardSettings['bank_logo_url']?.toString(),
+                  )
+                else
+                  Container(
+                    width:double.infinity,
+                    padding:const EdgeInsets.all(14),
+                    decoration:BoxDecoration(
+                      color:scheme.errorContainer.withValues(alpha:.35),
+                      borderRadius:BorderRadius.circular(14),
+                    ),
+                    child:const Text('Card-to-Card payment details are not configured yet. Please contact support.'),
+                  ),
+                const SizedBox(height:14),
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -853,19 +914,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     ),
                   ]),
                 ),
-                const SizedBox(height:14),
-                TextField(
-                  controller:_paymentReferenceController,
-                  textInputAction:TextInputAction.done,
-                  decoration:const InputDecoration(
-                    labelText:'Bank transfer reference / tracking code',
-                    hintText:'Enter the reference code from your receipt',
-                    prefixIcon:Icon(Icons.receipt_long_rounded),
-                    border:OutlineInputBorder(),
-                  ),
-                ),
                 const SizedBox(height:8),
-                Text('After submitting, an admin will verify the transfer before activating the plan or adding VCoins.',
+                Text('Upload your transfer receipt. An administrator will verify the payment before activating the plan or adding VCoins.',
                   style:Theme.of(context).textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant)),
               ],
               const SizedBox(height:10),
@@ -911,6 +961,81 @@ class _CheckoutPageState extends State<CheckoutPage> {
             style:Theme.of(context).textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant),
           ),
         ],
+      ),
+    );
+  }
+}
+
+Color _bankCardColor(String hex) {
+  final clean=hex.replaceFirst('#','');
+  final value=int.tryParse(clean,radix:16)??0x5B21B6;
+  return Color(0xFF000000|value);
+}
+
+class _BankCardVisual extends StatelessWidget {
+  final String cardNumber;
+  final String cardholderName;
+  final String cardColor;
+  final String? bankLogoUrl;
+  final Uint8List? logoBytes;
+  const _BankCardVisual({
+    required this.cardNumber,
+    required this.cardholderName,
+    required this.cardColor,
+    this.bankLogoUrl,
+    this.logoBytes,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final base=_bankCardColor(cardColor);
+    final digits=cardNumber.replaceAll(RegExp(r'\D'),'');
+    final grouped=digits.replaceAllMapped(RegExp(r'.{4}'),(match)=>'\${match.group(0)} ').trim();
+    return AspectRatio(
+      aspectRatio:1.72,
+      child:Container(
+        width:double.infinity,
+        padding:const EdgeInsets.all(18),
+        decoration:BoxDecoration(
+          borderRadius:BorderRadius.circular(22),
+          gradient:LinearGradient(
+            begin:Alignment.topLeft,
+            end:Alignment.bottomRight,
+            colors:[Color.lerp(base,Colors.white,.18)!,base,Color.lerp(base,Colors.black,.30)!],
+          ),
+          boxShadow:[BoxShadow(color:base.withValues(alpha:.24),blurRadius:18,offset:const Offset(0,8))],
+        ),
+        child:Column(
+          crossAxisAlignment:CrossAxisAlignment.start,
+          children:[
+            Row(children:[
+              const Expanded(child:Text('VOIDCORE  •  CARD TO CARD',style:TextStyle(color:Colors.white70,fontSize:10,fontWeight:FontWeight.w800,letterSpacing:1.1))),
+              Container(
+                width:58,height:42,
+                padding:const EdgeInsets.all(5),
+                decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(9)),
+                child:logoBytes!=null
+                  ?Image.memory(logoBytes!,fit:BoxFit.contain)
+                  :((bankLogoUrl??'').isNotEmpty
+                    ?Image.network(bankLogoUrl!,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Icon(Icons.account_balance_rounded,color:Colors.black54))
+                    :const Icon(Icons.account_balance_rounded,color:Colors.black54)),
+              ),
+            ]),
+            const Spacer(),
+            FittedBox(
+              fit:BoxFit.scaleDown,
+              alignment:Alignment.centerLeft,
+              child:Text(grouped.isEmpty?'0000 0000 0000 0000':grouped,
+                style:const TextStyle(color:Colors.white,fontSize:21,fontWeight:FontWeight.w700,letterSpacing:1.5)),
+            ),
+            const SizedBox(height:12),
+            Text('CARDHOLDER',style:TextStyle(color:Colors.white.withValues(alpha:.65),fontSize:9,fontWeight:FontWeight.w800,letterSpacing:1.2)),
+            const SizedBox(height:3),
+            Text(cardholderName.isEmpty?'CARDHOLDER NAME':cardholderName,
+              maxLines:1,overflow:TextOverflow.ellipsis,
+              style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800,letterSpacing:.6)),
+          ],
+        ),
       ),
     );
   }
@@ -1073,6 +1198,7 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
   List<Map<String,dynamic>> payments = [];
   List<Map<String,dynamic>> wallets = [];
   List<Map<String,dynamic>> plans = [];
+  Map<String,dynamic> paymentSettings = {};
   bool loading = true;
   String? loadError;
 
@@ -1088,6 +1214,7 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
       switch (widget.section) {
         case 'Store':
           items = await CommerceLocalStore.adminProducts();
+          paymentSettings = await CommerceLocalStore.paymentCardSettings();
           break;
         case 'Orders':
           orders = await CommerceLocalStore.adminRecords(CommerceLocalStore.ordersKey);
@@ -1154,6 +1281,36 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
   Widget storeBody() => ListView(
     padding: const EdgeInsets.all(16),
     children: [
+      Text('Card-to-Card payment details', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+      const Text('Configure the destination card shown to customers during checkout. Only the card number, cardholder name, bank logo, and card color are displayed.'),
+      const SizedBox(height:10),
+      Card(
+        clipBehavior:Clip.antiAlias,
+        child:Padding(
+          padding:const EdgeInsets.all(14),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            if((paymentSettings['card_number']??'').toString().isNotEmpty)
+              _BankCardVisual(
+                cardNumber:paymentSettings['card_number'].toString(),
+                cardholderName:(paymentSettings['cardholder_name']??'').toString(),
+                cardColor:(paymentSettings['card_color']??'#5B21B6').toString(),
+                bankLogoUrl:paymentSettings['bank_logo_url']?.toString(),
+              )
+            else
+              const Padding(
+                padding:EdgeInsets.symmetric(vertical:16),
+                child:Text('No destination card has been configured yet.'),
+              ),
+            const SizedBox(height:10),
+            FilledButton.icon(
+              onPressed:editPaymentCardSettings,
+              icon:const Icon(Icons.credit_card_rounded),
+              label:Text((paymentSettings['card_number']??'').toString().isEmpty?'Set up payment card':'Edit payment card'),
+            ),
+          ]),
+        ),
+      ),
+      const SizedBox(height:20),
       Text('Product management', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
       const Text('Manage product names, pricing, quotas, and availability. Changes are saved to the server.'),
       const SizedBox(height: 12),
@@ -1175,6 +1332,135 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
         )),
     ],
   );
+
+  Future<void> editPaymentCardSettings() async {
+    final number=TextEditingController(text:(paymentSettings['card_number']??'').toString());
+    final holder=TextEditingController(text:(paymentSettings['cardholder_name']??'').toString());
+    var selectedColor=(paymentSettings['card_color']??'#5B21B6').toString();
+    Uint8List? logoBytes;
+    String? logoMime;
+    String? logoName;
+    final colors=const ['#5B21B6','#6D28D9','#2563EB','#0F766E','#0F172A','#B45309'];
+    final ok=await showDialog<bool>(
+      context:context,
+      builder:(dialogContext)=>StatefulBuilder(
+        builder:(dialogContext,setDialog)=>AlertDialog(
+          title:const Text('Card-to-Card settings'),
+          content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+            TextField(
+              controller:number,
+              keyboardType:TextInputType.number,
+              maxLength:19,
+              decoration:const InputDecoration(
+                labelText:'16-digit card number',
+                hintText:'0000 0000 0000 0000',
+                prefixIcon:Icon(Icons.credit_card_rounded),
+              ),
+            ),
+            TextField(
+              controller:holder,
+              textCapitalization:TextCapitalization.words,
+              decoration:const InputDecoration(
+                labelText:'Cardholder name',
+                prefixIcon:Icon(Icons.person_outline_rounded),
+              ),
+            ),
+            const SizedBox(height:14),
+            Align(alignment:Alignment.centerLeft,child:Text('Card color',style:Theme.of(context).textTheme.titleSmall)),
+            const SizedBox(height:8),
+            Wrap(spacing:10,runSpacing:10,children:[
+              for(final color in colors)
+                InkWell(
+                  onTap:()=>setDialog(()=>selectedColor=color),
+                  borderRadius:BorderRadius.circular(30),
+                  child:Container(
+                    width:36,height:36,
+                    decoration:BoxDecoration(
+                      color:_bankCardColor(color),
+                      shape:BoxShape.circle,
+                      border:Border.all(
+                        color:selectedColor==color?Theme.of(context).colorScheme.onSurface:Colors.transparent,
+                        width:3,
+                      ),
+                    ),
+                    child:selectedColor==color?const Icon(Icons.check_rounded,color:Colors.white,size:18):null,
+                  ),
+                ),
+            ]),
+            const SizedBox(height:14),
+            if(logoBytes!=null)
+              ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.memory(logoBytes!,height:64,width:100,fit:BoxFit.contain))
+            else if((paymentSettings['bank_logo_url']??'').toString().isNotEmpty)
+              ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.network(paymentSettings['bank_logo_url'].toString(),height:64,width:100,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Icon(Icons.account_balance_rounded,size:34)))
+            else
+              const Icon(Icons.account_balance_rounded,size:34),
+            const SizedBox(height:8),
+            OutlinedButton.icon(
+              onPressed:() async {
+                final file=await FilePicker.pickFile(
+                  type:FileType.custom,
+                  allowedExtensions:const ['jpg','jpeg','png','webp'],
+                );
+                if(file==null)return;
+                final length=await file.length();
+                if(length==null||length<=0||length>2*1024*1024){
+                  if(dialogContext.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bank logo must be a valid image up to 2 MB.')));
+                  return;
+                }
+                final ext=(file.extension??'').toLowerCase();
+                final mime=switch(ext){
+                  'jpg'||'jpeg'=>'image/jpeg',
+                  'png'=>'image/png',
+                  'webp'=>'image/webp',
+                  _=>'',
+                };
+                if(mime.isEmpty)return;
+                final bytes=await file.readAsBytes();
+                if(bytes.isEmpty)return;
+                setDialog((){
+                  logoBytes=bytes;
+                  logoMime=mime;
+                  logoName=file.name;
+                });
+              },
+              icon:const Icon(Icons.upload_rounded),
+              label:Text(logoName??'Upload bank logo'),
+            ),
+            const SizedBox(height:4),
+            Text('JPG, PNG or WEBP · Maximum 2 MB',style:Theme.of(context).textTheme.bodySmall),
+          ])),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancel')),
+            FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    final cardNumber=number.text.replaceAll(RegExp(r'\D'),'');
+    final cardholder=holder.text.trim();
+    number.dispose();
+    holder.dispose();
+    if(ok!=true)return;
+    if(cardNumber.length!=16||cardholder.length<2){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid 16-digit card number and cardholder name.')));
+      return;
+    }
+    try{
+      final saved=await CommerceLocalStore.savePaymentCardSettings(
+        cardNumber:cardNumber,
+        cardholderName:cardholder,
+        cardColor:selectedColor,
+        logoBytes:logoBytes,
+        logoMime:logoMime,
+      );
+      if(mounted){
+        setState(()=>paymentSettings=saved);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Card-to-Card settings saved.')));
+      }
+    }catch(error){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not save payment card: $error')));
+    }
+  }
 
   Future<void> toggle(Map<String,dynamic> item) async {
     final next = items.map((entry) => entry['id'] == item['id']
