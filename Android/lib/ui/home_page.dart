@@ -436,7 +436,7 @@ class _SubscriptionBannerState extends State<_SubscriptionBanner> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final remainingBytes = (_freeQuotaBytes - _dailyUsedBytes).clamp(0, _freeQuotaBytes);
+    final remainingBytes = (_freeQuotaBytes - _dailyUsedBytes).clamp(0, _freeQuotaBytes).toInt();
     final remainingVolume = _formatVolume(remainingBytes);
 
     return Padding(
