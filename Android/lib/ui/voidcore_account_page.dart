@@ -20,6 +20,7 @@ class VoidcoreAccountPage extends StatefulWidget {
 }
 
 class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsBindingObserver {
+  static const Color _buttonIconColor = Color(0xFFB18AFF);
   final _auth = VoidcoreAuthService();
   final _form = GlobalKey<FormState>();
   final _username = TextEditingController();
@@ -384,7 +385,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                         customBorder: const CircleBorder(), onTap: _avatarBusy ? null : _pickAvatar,
                         child: Padding(padding: const EdgeInsets.all(8), child: _avatarBusy
                           ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
-                          : Icon(Symbols.camera_alt_rounded, size: 17, color: scheme.onPrimary)),
+                          : Icon(Symbols.camera_alt_rounded, size: 17, color: _buttonIconColor)),
                       )),
                     ]),
                     const SizedBox(height: 10),
@@ -397,7 +398,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                         color: verified ? Colors.green : scheme.onSurfaceVariant),
                         label: Text(verified ? 'VERIFIED' : 'NOT VERIFIED')),
                       if ((metadata is Map ? metadata['avatar_url'] : null) != null)
-                        ActionChip(avatar: const Icon(Symbols.delete_outline_rounded, size: 17), label: const Text('Remove photo'),
+                        ActionChip(avatar: const Icon(Symbols.delete_outline_rounded, size: 17, color: _buttonIconColor), label: const Text('Remove photo'),
                           onPressed: _avatarBusy || _busy ? null : _removeAvatar),
                     ]),
                   ])),
@@ -405,62 +406,62 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                 ])),
                 const SizedBox(height: 16),
                 Card(child: Column(children: [
-                  ListTile(leading: const Icon(Symbols.alternate_email_rounded), title: Text(appState.appearanceText('account', 'usernameLabel', 'Username')),
-                    subtitle: Text(username), trailing: const Icon(Symbols.edit_rounded),
+                  ListTile(leading: const Icon(Symbols.alternate_email_rounded, color: _buttonIconColor), title: Text(appState.appearanceText('account', 'usernameLabel', 'Username')),
+                    subtitle: Text(username), trailing: const Icon(Symbols.edit_rounded, color: _buttonIconColor),
                     onTap: _busy ? null : () => _editUsername(username)),
                   const Divider(height: 1),
-                  ListTile(leading: const Icon(Symbols.mail_outline_rounded), title: Text(appState.appearanceText('account', 'emailLabel', 'Email address')),
-                    subtitle: Text(email), trailing: const Icon(Symbols.edit_rounded),
+                  ListTile(leading: const Icon(Symbols.mail_outline_rounded, color: _buttonIconColor), title: Text(appState.appearanceText('account', 'emailLabel', 'Email address')),
+                    subtitle: Text(email), trailing: const Icon(Symbols.edit_rounded, color: _buttonIconColor),
                     onTap: _busy ? null : () => _editEmail(email)),
                   const Divider(height: 1),
-                  ListTile(leading: const Icon(Symbols.lock_reset_rounded), title: Text(appState.appearanceText('account', 'passwordLabel', 'Password')),
-                    subtitle: Text(appState.appearanceText('account', 'changePassword', 'Change your account password')), trailing: const Icon(Symbols.chevron_right_rounded),
+                  ListTile(leading: const Icon(Symbols.lock_reset_rounded, color: _buttonIconColor), title: Text(appState.appearanceText('account', 'passwordLabel', 'Password')),
+                    subtitle: Text(appState.appearanceText('account', 'changePassword', 'Change your account password')), trailing: const Icon(Symbols.chevron_right_rounded, color: _buttonIconColor),
                     onTap: _busy ? null : _editPassword),
                   if (!verified) ...[
                     const Divider(height: 1),
-                    ListTile(leading: const Icon(Symbols.mark_email_unread_rounded), title: Text(appState.appearanceText('account', 'resendVerification', 'Resend verification email')),
+                    ListTile(leading: const Icon(Symbols.mark_email_unread_rounded, color: _buttonIconColor), title: Text(appState.appearanceText('account', 'resendVerification', 'Resend verification email')),
                       onTap: _busy ? null : _resend),
                   ],
                   const Divider(height: 1),
-                  ListTile(leading: const Icon(Symbols.cloud_done_rounded), title: Text(appState.appearanceText('account', 'cloudflareVerification', 'Cloudflare Verification')),
-                    subtitle: const Text('Verify one API token for VOIDCORE'), trailing: const Icon(Symbols.chevron_right_rounded),
+                  ListTile(leading: const Icon(Symbols.cloud_done_rounded, color: _buttonIconColor), title: Text(appState.appearanceText('account', 'cloudflareVerification', 'Cloudflare Verification')),
+                    subtitle: const Text('Verify one API token for VOIDCORE'), trailing: const Icon(Symbols.chevron_right_rounded, color: _buttonIconColor),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CfAccountsPage()))),
                   const Divider(height: 1),
                   ListTile(
-                    leading: Icon(Symbols.card_giftcard_rounded, color: scheme.primary),
+                    leading: Icon(Symbols.card_giftcard_rounded, color: _buttonIconColor),
                     title: const Text('Redeem', style: TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: const Text('Redeem a VOIDCORE gift card code'),
-                    trailing: const Icon(Symbols.chevron_right_rounded),
+                    trailing: const Icon(Symbols.chevron_right_rounded, color: _buttonIconColor),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const RedeemPage()),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: Icon(Symbols.history_rounded, color: scheme.primary),
+                    leading: Icon(Symbols.history_rounded, color: _buttonIconColor),
                     title: const Text('Connection History', style: TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: const Text('Review your recent VPN sessions'),
-                    trailing: const Icon(Symbols.chevron_right_rounded),
+                    trailing: const Icon(Symbols.chevron_right_rounded, color: _buttonIconColor),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: Icon(Symbols.shopping_bag_rounded, color: scheme.primary),
+                    leading: Icon(Symbols.shopping_bag_rounded, color: _buttonIconColor),
                     title: const Text('My Orders', style: TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: const Text('View your order drafts on this device'),
-                    trailing: const Icon(Symbols.chevron_right_rounded),
+                    trailing: const Icon(Symbols.chevron_right_rounded, color: _buttonIconColor),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const MyOrdersPage()),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: Icon(Symbols.receipt_long_rounded, color: scheme.primary),
+                    leading: Icon(Symbols.receipt_long_rounded, color: _buttonIconColor),
                     title: const Text('My Payments', style: TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: const Text('View your own payment history'),
-                    trailing: const Icon(Symbols.chevron_right_rounded),
+                    trailing: const Icon(Symbols.chevron_right_rounded, color: _buttonIconColor),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const MyPaymentsPage()),
                     ),
@@ -468,17 +469,17 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                   if (_isAdmin) ...[
                     const Divider(height: 1),
                     ListTile(
-                      leading: Icon(Symbols.admin_panel_settings_rounded, color: scheme.primary),
+                      leading: Icon(Symbols.admin_panel_settings_rounded, color: _buttonIconColor),
                       title: const Text('Admin Dashboard', style: TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: const Text('Manage VOIDCORE'),
-                      trailing: const Icon(Symbols.chevron_right_rounded),
+                      trailing: const Icon(Symbols.chevron_right_rounded, color: _buttonIconColor),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const AdminDashboardPage()),
                       ),
                     ),
                   ],
                   const Divider(height: 1),
-                  ListTile(leading: Icon(Symbols.logout_rounded, color: scheme.error),
+                  ListTile(leading: Icon(Symbols.logout_rounded, color: _buttonIconColor),
                     title: Text(appState.appearanceText('account', 'signOut', 'Sign Out'), style: TextStyle(color: scheme.error)), onTap: _busy ? null : _signOut),
                 ])),
               ] else ...[
@@ -535,7 +536,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                       ] else
                         Align(alignment: Alignment.centerLeft, child: TextButton.icon(
                           onPressed: _busy ? null : () => setState(() { _forgotPassword = false; _resetCodeSent = false; _message = null; }),
-                          icon: const Icon(Icons.arrow_back), label: Text(AppScope.read(context).appearanceText('account', 'backButton', 'Back to sign in')))),
+                          icon: const Icon(Icons.arrow_back, color: _buttonIconColor), label: Text(AppScope.read(context).appearanceText('account', 'backButton', 'Back to sign in')))),
                       Form(key: _form, child: Column(children: [
                         if (_creating && !_forgotPassword) ...[
                           _authTextField(controller: _username, label: AppScope.read(context).appearanceText('account', 'usernameLabel', 'Username'), icon: Symbols.person_outline_rounded,
@@ -549,7 +550,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                           const SizedBox(height: 13),
                           TextFormField(controller: _password, obscureText: _hide, style: const TextStyle(color: Colors.white),
                             decoration: _authDecoration('Password', Symbols.lock_outline_rounded).copyWith(
-                              suffixIcon: IconButton(color: Colors.white70,
+                              suffixIcon: IconButton(color: _buttonIconColor,
                                 icon: Icon(_hide ? Symbols.visibility_rounded : Symbols.visibility_off_rounded),
                                 onPressed: () => setState(() => _hide = !_hide))),
                             validator: (v) => (v ?? '').length >= 8 ? null : 'Use at least 8 characters.'),
