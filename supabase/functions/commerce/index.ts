@@ -79,16 +79,34 @@ Deno.serve(async (req: Request) => {
       if (method !== "card_to_card") return reply({ error: "This payment method is not available yet" }, 400);
       const price = product.type === "coin" ? Number(product.price_toman ?? 0) : Number(product.prices?.[String(months)] ?? 0);
       if (!Number.isSafeInteger(price) || price <= 0) return reply({ error: "Product price is not configured" }, 400);
+      let discount = 0;
+      const promoCode = String(body.promoCode ?? "").trim().toUpperCase().replaceAll(" ", "");
+      if (promoCode) {
+        const { data: promo, error: promoError } = await admin.from("store_promo_codes")
+          .select("*").eq("code", promoCode).eq("enabled", true).maybeSingle();
+        if (promoError || !promo || (promo.expires_at && Date.parse(promo.expires_at) < Date.now()) ||
+            (promo.max_uses > 0 && promo.used_count >= promo.max_uses)) {
+          return reply({ error: "Promo code is invalid, expired, or unavailable" }, 400);
+        }
+        discount = promo.discount_kind === "percent"
+          ? Math.round(price * Number(promo.discount_value) / 100)
+          : Number(promo.discount_value);
+        discount = Math.max(0, Math.min(price, discount));
+        const { error: promoUpdateError } = await admin.from("store_promo_codes")
+          .update({ used_count: Number(promo.used_count) + 1 }).eq("code", promoCode)
+          .eq("used_count", promo.used_count);
+        if (promoUpdateError) return reply({ error: "Promo code could not be reserved; please retry" }, 409);
+      }
       const orderPayload = {
         user_id: user.id, product_id: product.id, product_name: product.name,
         product_type: product.type, quantity: 1, months, full_name: fullName, email,
-        payment_method: method, original_price_toman: price, discount_toman: 0,
-        final_price_toman: price, status: "Pending payment", payment_status: "Awaiting payment",
+        payment_method: method, original_price_toman: price, discount_toman: discount,
+        final_price_toman: price - discount, status: "Pending payment", payment_status: "Awaiting payment",
       };
       const { data: order, error } = await admin.from("store_orders").insert(orderPayload).select("*").single();
       if (error) return reply({ error: error.message }, 400);
       const { error: paymentError } = await admin.from("store_payments").insert({
-        order_id: order.id, user_id: user.id, amount_toman: price, method, status: "Awaiting payment",
+        order_id: order.id, user_id: user.id, amount_toman: price - discount, method, status: "Awaiting payment",
       });
       if (paymentError) {
         await admin.from("store_orders").delete().eq("id", order.id);
