@@ -104,10 +104,19 @@ Deno.serve(async (req: Request) => {
       const method = String(body.paymentMethod ?? "");
       const months = Number(body.months ?? 0);
       const paymentReference = String(body.paymentReference ?? "").trim();
+      const receiptPath = String(body.receiptPath ?? "").trim();
       if (!productId || fullName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
           !["card_to_card", "zibal", "crypto", "buy_with_vcoin"].includes(method) || ![0, 1, 3, 6, 12].includes(months) ||
-          (method === "card_to_card" && (paymentReference.length < 4 || paymentReference.length > 100))) {
-        return reply({ error: "Invalid order details" }, 400);
+          (method === "card_to_card" && (paymentReference.length < 4 || paymentReference.length > 100 ||
+            !receiptPath.startsWith(user.id + "/") || receiptPath.length > 500))) {
+        return reply({ error: "Invalid order details or missing payment receipt" }, 400);
+      }
+      if (method === "card_to_card") {
+        const { data: receiptCheck, error: receiptError } = await admin.storage
+          .from("payment-receipts").createSignedUrl(receiptPath, 60);
+        if (receiptError || !receiptCheck?.signedUrl) {
+          return reply({ error: "Payment receipt upload was not found. Please upload it again." }, 400);
+        }
       }
       const { data: product, error: productError } = await admin.from("store_products").select("*").eq("id", productId).eq("enabled", true).maybeSingle();
       if (productError || !product) return reply({ error: "Product is unavailable" }, 404);
@@ -156,6 +165,7 @@ Deno.serve(async (req: Request) => {
         user_id: user.id, product_id: product.id, product_name: product.name,
         product_type: product.type, quantity: 1, months, full_name: fullName, email,
         payment_method: method, payment_reference: method === "card_to_card" ? paymentReference : null,
+        receipt_path: method === "card_to_card" ? receiptPath : null,
         original_price_toman: price, discount_toman: discount,
         final_price_toman: price - discount, status: "Pending payment", payment_status: "Awaiting payment",
       };
@@ -353,7 +363,17 @@ Deno.serve(async (req: Request) => {
       const denied = await requirePermission("manage_orders"); if (denied) return denied;
       const { data, error } = await admin.from("store_orders").select("*").order("created_at", { ascending: false }).limit(300);
       if (error) return actionError(error.message);
-      return reply({ orders: data ?? [] });
+      const ordersWithReceipts = await Promise.all((data ?? []).map(async (order) => {
+        if (!order.receipt_path) return { ...order, receipt_url: null };
+        const { data: signed, error: signError } = await admin.storage
+          .from("payment-receipts").createSignedUrl(order.receipt_path, 300);
+        if (signError) {
+          console.error("[commerce] admin-orders receipt signing failed", signError.message);
+          return { ...order, receipt_url: null };
+        }
+        return { ...order, receipt_url: signed?.signedUrl ?? null };
+      }));
+      return reply({ orders: ordersWithReceipts });
     }
     case "admin-payments": {
       const denied = await requirePermission("manage_payments"); if (denied) return denied;
