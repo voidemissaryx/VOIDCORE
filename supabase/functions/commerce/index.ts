@@ -1,0 +1,163 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const OWNER_USER_ID = "94b075d7-2d97-40d0-86d8-22a1b075d473";
+const reply = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+  const authorization = req.headers.get("Authorization");
+  if (!authorization?.startsWith("Bearer ")) return reply({ error: "Authentication required" }, 401);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+    (() => {
+      try { return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default; } catch { return undefined; }
+    })();
+  if (!url || !serviceKey) return reply({ error: "Commerce service is not configured" }, 500);
+
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const { data: { user }, error: authError } = await admin.auth.getUser(authorization.slice(7));
+  if (authError || !user) return reply({ error: "Invalid session" }, 401);
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
+
+  const isAdmin = async () => {
+    if (user.id === OWNER_USER_ID) return true;
+    const { data } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    if (data?.role === "admin") return true;
+    const { data: authUser } = await admin.auth.admin.getUserById(user.id);
+    const permissions = authUser.user?.app_metadata?.voidcore_admin?.permissions;
+    return permissions?.full_access === true || permissions?.manage_accounts === true;
+  };
+  const requireAdmin = async () => (await isAdmin()) ? null : reply({ error: "Administrator permission required" }, 403);
+
+  switch (body.action) {
+    case "products": {
+      const { data, error } = await admin.from("store_products").select("*").eq("enabled", true).order("sort_order");
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ products: data ?? [] });
+    }
+    case "my-orders": {
+      const { data, error } = await admin.from("store_orders").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ orders: data ?? [] });
+    }
+    case "my-payments": {
+      const { data, error } = await admin.from("store_payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ payments: data ?? [] });
+    }
+    case "wallet": {
+      const { data, error } = await admin.from("vcoin_wallets").select("balance").eq("user_id", user.id).maybeSingle();
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ balance: data?.balance ?? 0 });
+    }
+    case "entitlement": {
+      const { data, error } = await admin.from("user_entitlements").select("*").eq("user_id", user.id).maybeSingle();
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ entitlement: data ?? { plan_name: "Free", volume_bytes: 524288000, used_bytes: 0 } });
+    }
+    case "create-order": {
+      const productId = String(body.productId ?? "");
+      const fullName = String(body.fullName ?? "").trim();
+      const email = String(body.email ?? "").trim();
+      const method = String(body.paymentMethod ?? "");
+      const months = Number(body.months ?? 0);
+      if (!productId || fullName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+          !["card_to_card", "zibal", "crypto"].includes(method) || ![0, 1, 3, 6, 12].includes(months)) {
+        return reply({ error: "Invalid order details" }, 400);
+      }
+      const { data: product, error: productError } = await admin.from("store_products").select("*").eq("id", productId).eq("enabled", true).maybeSingle();
+      if (productError || !product) return reply({ error: "Product is unavailable" }, 404);
+      if (method !== "card_to_card") return reply({ error: "This payment method is not available yet" }, 400);
+      const price = product.type === "coin" ? Number(product.price_toman ?? 0) : Number(product.prices?.[String(months)] ?? 0);
+      if (!Number.isSafeInteger(price) || price <= 0) return reply({ error: "Product price is not configured" }, 400);
+      const orderPayload = {
+        user_id: user.id, product_id: product.id, product_name: product.name,
+        product_type: product.type, quantity: 1, months, full_name: fullName, email,
+        payment_method: method, original_price_toman: price, discount_toman: 0,
+        final_price_toman: price, status: "Pending payment", payment_status: "Awaiting payment",
+      };
+      const { data: order, error } = await admin.from("store_orders").insert(orderPayload).select("*").single();
+      if (error) return reply({ error: error.message }, 400);
+      const { error: paymentError } = await admin.from("store_payments").insert({
+        order_id: order.id, user_id: user.id, amount_toman: price, method, status: "Awaiting payment",
+      });
+      if (paymentError) {
+        await admin.from("store_orders").delete().eq("id", order.id);
+        return reply({ error: paymentError.message }, 400);
+      }
+      return reply({ order });
+    }
+    case "admin-products": {
+      const denied = await requireAdmin(); if (denied) return denied;
+      const { data, error } = await admin.from("store_products").select("*").order("sort_order");
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ products: data ?? [] });
+    }
+    case "admin-save-product": {
+      const denied = await requireAdmin(); if (denied) return denied;
+      const p = body.product as Record<string, unknown> | undefined;
+      if (!p || typeof p.id !== "string" || typeof p.name !== "string" ||
+          !["coin", "subscription"].includes(String(p.type))) return reply({ error: "Invalid product" }, 400);
+      const row = {
+        id: p.id, name: String(p.name).trim(), type: p.type,
+        amount: Number(p.amount ?? 0), bonus: Number(p.bonus ?? 0),
+        price_toman: Number(p.price_toman ?? 0), volume_bytes: Number(p.volume_bytes ?? 0),
+        prices: p.prices && typeof p.prices === "object" ? p.prices : {},
+        features: Array.isArray(p.features) ? p.features : [],
+        enabled: p.enabled !== false, sort_order: Number(p.sort_order ?? 0),
+      };
+      const { data, error } = await admin.from("store_products").upsert(row).select("*").single();
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ product: data });
+    }
+    case "admin-orders": {
+      const denied = await requireAdmin(); if (denied) return denied;
+      const { data, error } = await admin.from("store_orders").select("*").order("created_at", { ascending: false }).limit(300);
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ orders: data ?? [] });
+    }
+    case "connection-start": {
+      const deviceId = String(body.deviceId ?? "");
+      const platform = body.platform === "windows" ? "windows" : "android";
+      if (deviceId.length > 100) return reply({ error: "Invalid device ID" }, 400);
+      const { data, error } = await admin.from("vpn_connection_history").insert({
+        user_id: user.id, device_id: deviceId || null, platform,
+        app_version: typeof body.appVersion === "string" ? body.appVersion.slice(0, 40) : null,
+      }).select("id").single();
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ sessionId: data.id });
+    }
+    case "connection-end": {
+      const sessionId = String(body.sessionId ?? "");
+      const { data: session, error: readError } = await admin.from("vpn_connection_history")
+        .select("id,connected_at").eq("id", sessionId).eq("user_id", user.id).is("disconnected_at", null).maybeSingle();
+      if (readError || !session) return reply({ error: "Connection session not found" }, 404);
+      const disconnectedAt = new Date();
+      const seconds = Math.max(0, Math.floor((disconnectedAt.getTime() - Date.parse(session.connected_at)) / 1000));
+      const { error } = await admin.from("vpn_connection_history").update({
+        disconnected_at: disconnectedAt.toISOString(), duration_seconds: seconds,
+        uploaded_bytes: Math.max(0, Number(body.uploadedBytes ?? 0)),
+        downloaded_bytes: Math.max(0, Number(body.downloadedBytes ?? 0)),
+      }).eq("id", sessionId).eq("user_id", user.id);
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ success: true });
+    }
+    case "connection-history": {
+      const { data, error } = await admin.from("vpn_connection_history").select("*")
+        .eq("user_id", user.id).order("connected_at", { ascending: false }).limit(100);
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ connections: data ?? [] });
+    }
+    default:
+      return reply({ error: "Unknown commerce action" }, 400);
+  }
+});
