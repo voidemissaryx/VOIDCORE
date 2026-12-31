@@ -93,6 +93,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   bool _can(String key) =>
       _permissions['full_access'] == true || _permissions[key] == true;
 
+  Color _sectionAccent(String title) => switch (title) {
+    'Accounts' => const Color(0xFF4F8DF7),
+    'Services' => const Color(0xFF8B6CF6),
+    'DNS' => const Color(0xFF20A6A6),
+    'Tickets' => const Color(0xFFE59A3A),
+    'Store' => const Color(0xFF9B6BFF),
+    'Payments' => const Color(0xFF16A6A1),
+    'Orders' => const Color(0xFFE58A42),
+    'VCoin Management' => const Color(0xFFD7A93A),
+    'Plans' => const Color(0xFF4C9B78),
+    'Gift Cards' => const Color(0xFFDB6A9B),
+    'Promo Codes' => const Color(0xFFDA7653),
+    _ => const Color(0xFF8B5CF6),
+  };
+
   List<_AdminSection> _buildSections() {
     final sections = <_AdminSection>[];
     if (_can('manage_accounts')) {
@@ -279,11 +294,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                             ...entry.value.map((index) {
                               final section = sections[index];
                               final selected = index == _selectedIndex;
+                              final accent = _sectionAccent(section.title);
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 4),
                                 child: Material(
                                   color: selected
-                                      ? scheme.primary.withValues(alpha: .15)
+                                      ? accent.withValues(alpha: .13)
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(13),
                                   child: InkWell(
@@ -293,14 +309,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
                                       child: Row(
                                         children: [
-                                          Icon(section.icon, size: 21,
-                                            color: selected ? scheme.primary : scheme.onSurfaceVariant),
+                                          Container(
+                                            width:36,height:36,
+                                            decoration:BoxDecoration(color:accent.withValues(alpha:selected?.19:.11),borderRadius:BorderRadius.circular(12)),
+                                            alignment:Alignment.center,
+                                            child:Icon(section.icon,size:20,color:accent),
+                                          ),
                                           const SizedBox(width: 13),
                                           Expanded(
                                             child: Text(section.title,
                                               style: theme.textTheme.bodyMedium?.copyWith(
                                                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                                                color: selected ? scheme.primary : scheme.onSurface)),
+                                                color: selected ? accent : scheme.onSurface)),
                                           ),
                                           if (section.badgeCount > 0)
                                             Container(
@@ -323,7 +343,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                             Container(
                                               width: 5, height: 22,
                                               decoration: BoxDecoration(
-                                                color: scheme.primary,
+                                                color: accent,
                                                 borderRadius: BorderRadius.circular(8),
                                               ),
                                             ),
