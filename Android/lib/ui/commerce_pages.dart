@@ -458,11 +458,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   onTap:(){},
                   leading:const _ZibalLogo(),
                   title:'Zibal Gateway',
-                  subtitle:'Online payment gateway',
-                  trailing:const Text(
-                    'Soon...',
-                    style:TextStyle(fontWeight:FontWeight.w800,color:Colors.white70),
-                  ),
+                  subtitle:'Soon...',
                 ),
               ),
             ]),
