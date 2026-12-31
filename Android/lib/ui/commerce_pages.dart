@@ -148,7 +148,7 @@ class _StorePageState extends State<StorePage> {
   String money(dynamic value){
     final n=(value as num?)?.toInt()??0;
     if(n<=0)return 'Price not set';
-    return n.toString().replaceAllMapped(RegExp(r'\B(?=(\\d{3})+(?!\\d))'),(_)=>',')+' T';
+    return n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(_)=>',')+' T';
   }
 
   Future<void> choose(Map<String,dynamic> item) async {
@@ -261,7 +261,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   String _money(int value)=>value.toString().replaceAllMapped(
-    RegExp(r'\B(?=(\\d{3})+(?!\\d))'),
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
     (_)=>',',
   )+' T';
 
