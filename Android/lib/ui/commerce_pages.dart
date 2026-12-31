@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/voidcore_auth.dart';
 
 class CommerceLocalStore {
   static const productsKey = 'voidcore.store.products.v1';
@@ -21,12 +22,12 @@ class CommerceLocalStore {
   }
   static Future<void> save(List<Map<String,dynamic>> v) async {final p=await SharedPreferences.getInstance();await p.setString(productsKey,jsonEncode(v));}
   static Future<List<Map<String,dynamic>>> records(String key) async {final p=await SharedPreferences.getInstance();try{return (jsonDecode(p.getString(key)??'[]') as List).map((e)=>Map<String,dynamic>.from(e)).toList();}catch(_){return [];}}
-  static Future<void> addOrder(Map<String,dynamic> item,int months) async {
+  static Future<void> addOrder(Map<String,dynamic> item,int months,String ownerId) async {
     final p=await SharedPreferences.getInstance(); final list=await records(ordersKey);
     final prices=item['prices'] as Map?; final price=months==0?(item['price']??0):(prices?[months.toString()]??0);
-    list.insert(0,{'id':'VC-'+DateTime.now().millisecondsSinceEpoch.toString(),'product':item['name'],'price':price,'status':'Local draft','createdAt':DateTime.now().toIso8601String()});
+    list.insert(0,{'id':'VC-'+DateTime.now().millisecondsSinceEpoch.toString(),'product':item['name'],'ownerId':ownerId,'price':price,'status':'Local draft','createdAt':DateTime.now().toIso8601String()});
     await p.setString(ordersKey,jsonEncode(list));
-    if(item['type']=='coin'){final pay=await records(paymentsKey);pay.insert(0,{'id':list.first['id'],'product':item['name'],'price':price,'status':'Payment setup required','createdAt':DateTime.now().toIso8601String()});await p.setString(paymentsKey,jsonEncode(pay));}
+    if(item['type']=='coin'){final pay=await records(paymentsKey);pay.insert(0,{'id':list.first['id'],'product':item['name'],'ownerId':ownerId,'price':price,'status':'Payment setup required','createdAt':DateTime.now().toIso8601String()});await p.setString(paymentsKey,jsonEncode(pay));}
   }
 }
 
@@ -43,7 +44,9 @@ class _StorePageState extends State<StorePage> {
   Future<void> choose(Map<String,dynamic> item) async {
     final prices=item['prices'] as Map?;final cost=item['type']=='coin'?item['price']:(prices?[period]??0);
     if((cost as num? ?? 0)<=0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('قیمت این محصول هنوز تنظیم نشده است')));return;}
-    await CommerceLocalStore.addOrder(item,item['type']=='coin'?0:int.parse(period));
+    final user=await VoidcoreAuthService().currentUser();
+    final ownerId=(user?['id']??'guest').toString();
+    await CommerceLocalStore.addOrder(item,item['type']=='coin'?0:int.parse(period),ownerId);
     if(!mounted)return;showDialog(context:context,builder:(c)=>AlertDialog(title:const Text('Local order draft'),content:const Text('این سفارش فقط روی همین دستگاه ذخیره شد. پرداخت واقعی، تأیید رسید و شارژ VCoin به سرویس سرور نیاز دارد.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('باشه'))]));
   }
   @override Widget build(BuildContext context){
@@ -95,6 +98,6 @@ class MyOrdersPage extends StatefulWidget {
 class _MyOrdersPageState extends State<MyOrdersPage> {
   List<Map<String,dynamic>> records=[];
   @override void initState(){super.initState();_load();}
-  Future<void> _load() async {final r=await CommerceLocalStore.records(CommerceLocalStore.ordersKey);if(mounted)setState(()=>records=r);}
+  Future<void> _load() async {final r=await CommerceLocalStore.records(CommerceLocalStore.ordersKey);final user=await VoidcoreAuthService().currentUser();final id=(user?['id']??'guest').toString();if(mounted)setState(()=>records=r.where((e)=>e['ownerId']==id).toList());}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Orders'),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh_rounded))]),body:records.isEmpty?const Center(child:Text('No local order drafts yet.')):ListView(padding:const EdgeInsets.all(16),children:[for(final r in records)Card(child:ListTile(leading:const Icon(Icons.receipt_long_rounded),title:Text((r['product']??'Order').toString()),subtitle:Text((r['id']??'').toString()+' · '+(r['status']??'').toString()))),const _CommerceNotice()]));
 }
