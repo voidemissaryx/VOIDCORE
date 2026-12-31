@@ -990,7 +990,7 @@ class _BankCardVisual extends StatelessWidget {
   Widget build(BuildContext context) {
     final base=_bankCardColor(cardColor);
     final digits=cardNumber.replaceAll(RegExp(r'\D'),'');
-    final grouped=digits.replaceAllMapped(RegExp(r'.{4}'),(match)=>'\${match.group(0)} ').trim();
+    final grouped=digits.replaceAllMapped(RegExp(r'.{4}'),(match)=>'${match.group(0)} ').trim();
     return AspectRatio(
       aspectRatio:1.72,
       child:Container(
