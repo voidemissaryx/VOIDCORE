@@ -311,7 +311,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                         children: [
                                           Container(
                                             width:36,height:36,
-                                            decoration:BoxDecoration(color:accent.withValues(alpha:selected?.19:.11),borderRadius:BorderRadius.circular(12)),
+                                            decoration:BoxDecoration(color:accent.withValues(alpha:selected ? .19 : .11),borderRadius:BorderRadius.circular(12)),
                                             alignment:Alignment.center,
                                             child:Icon(section.icon,size:20,color:accent),
                                           ),
