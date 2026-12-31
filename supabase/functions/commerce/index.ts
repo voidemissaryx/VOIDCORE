@@ -34,7 +34,7 @@ Deno.serve(async (req: Request) => {
     if (data?.role === "admin") return true;
     const { data: authUser } = await admin.auth.admin.getUserById(user.id);
     const permissions = authUser.user?.app_metadata?.voidcore_admin?.permissions;
-    return permissions?.full_access === true || permissions?.manage_accounts === true || permissions?.manage_payments === true || permissions?.manage_orders === true || permissions?.manage_store === true || permissions?.manage_subscriptions === true;
+    return permissions?.full_access === true || permissions?.manage_accounts === true || permissions?.manage_payments === true || permissions?.manage_orders === true || permissions?.manage_store === true || permissions?.manage_subscriptions === true || permissions?.manage_wallet === true;
   };
   const requireAdmin = async () => (await isAdmin()) ? null : reply({ error: "Administrator permission required" }, 403);
 
@@ -171,6 +171,48 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await admin.from("store_products").upsert(row).select("*").single();
       if (error) return reply({ error: error.message }, 400);
       return reply({ product: data });
+    }
+    case "admin-vcoin-wallets": {
+      const denied = await requireAdmin(); if (denied) return denied;
+      const { data: profiles, error: profileError } = await admin.from("profiles")
+        .select("id,username,created_at").order("created_at", { ascending: false }).limit(500);
+      if (profileError) return reply({ error: profileError.message }, 400);
+      const ids = (profiles ?? []).map((profile) => profile.id);
+      if (!ids.length) return reply({ wallets: [] });
+      const { data: walletRows, error: walletError } = await admin.from("vcoin_wallets")
+        .select("user_id,balance,updated_at").in("user_id", ids);
+      if (walletError) return reply({ error: walletError.message }, 400);
+      const byUser = new Map((walletRows ?? []).map((wallet) => [wallet.user_id, wallet]));
+      const wallets = (profiles ?? []).map((profile) => {
+        const wallet = byUser.get(profile.id);
+        return {
+          user_id: profile.id,
+          username: profile.username,
+          created_at: profile.created_at,
+          balance: wallet?.balance ?? 0,
+          updated_at: wallet?.updated_at ?? null,
+        };
+      });
+      return reply({ wallets });
+    }
+    case "admin-adjust-vcoins": {
+      const denied = await requireAdmin(); if (denied) return denied;
+      const userId = String(body.userId ?? "");
+      const amount = Number(body.amount ?? 0);
+      const reason = String(body.reason ?? "").trim();
+      if (!/^[0-9a-f-]{36}$/i.test(userId) || !Number.isSafeInteger(amount) ||
+          amount === 0 || Math.abs(amount) > 1000000000 ||
+          reason.length < 3 || reason.length > 200) {
+        return reply({ error: "Enter a valid user, VCoin amount, and reason" }, 400);
+      }
+      const { data, error } = await admin.rpc("voidcore_admin_adjust_vcoins", {
+        p_user_id: userId,
+        p_amount: amount,
+        p_reason: reason,
+        p_admin_id: user.id,
+      });
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ adjustment: data });
     }
     case "admin-orders": {
       const denied = await requireAdmin(); if (denied) return denied;
