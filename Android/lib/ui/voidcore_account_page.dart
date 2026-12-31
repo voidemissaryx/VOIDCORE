@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../services/voidcore_auth.dart';
 import '../services/auth_validators.dart';
 import 'cf_accounts_page.dart';
+import 'admin_dashboard_page.dart';
 import '../state/app_state.dart';
 
 class VoidcoreAccountPage extends StatefulWidget {
@@ -25,6 +26,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
   final _verificationCode = TextEditingController();
   bool _creating = false, _busy = false, _hide = true, _loading = true, _forgotPassword = false;
   bool _avatarBusy = false;
+  bool _isAdmin = false;
   bool _awaitingVerification = false;
   bool _signInCodeSent = false;
   bool _resetCodeSent = false;
@@ -41,7 +43,8 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
   Future<void> _load() async {
     try {
       final user = await _auth.currentUser();
-      if (mounted) setState(() { _user = user; _loading = false; });
+      final isAdmin = user != null && await _auth.isAdmin();
+      if (mounted) setState(() { _user = user; _isAdmin = isAdmin; _loading = false; });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
@@ -75,7 +78,8 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
       } else {
         await _auth.signIn(email: _email.text.trim(), password: _password.text);
         final user = await _auth.currentUser();
-        if (mounted) setState(() { _user = user; _password.clear(); });
+        final isAdmin = user != null && await _auth.isAdmin();
+        if (mounted) setState(() { _user = user; _isAdmin = isAdmin; _password.clear(); });
       }
     } catch (e) {
       if (mounted) setState(() => _message = _error(e));
@@ -106,8 +110,10 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     await _run(() async {
       await _auth.verifySignInCode(email: _email.text.trim(), code: code);
       final user = await _auth.currentUser();
+      final isAdmin = user != null && await _auth.isAdmin();
       if (mounted) setState(() {
         _user = user;
+        _isAdmin = isAdmin;
         _signInCodeSent = false;
         _verificationCode.clear();
       });
@@ -128,8 +134,10 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
         type: 'signup',
       );
       final user = await _auth.currentUser();
+      final isAdmin = user != null && await _auth.isAdmin();
       if (mounted) setState(() {
         _user = user;
+        _isAdmin = isAdmin;
         _awaitingVerification = false;
         _verificationCode.clear();
       });
@@ -414,6 +422,18 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                   ListTile(leading: const Icon(Symbols.cloud_done_rounded), title: Text(appState.appearanceText('account', 'cloudflareVerification', 'Cloudflare Verification')),
                     subtitle: const Text('Verify one API token for VOIDCORE'), trailing: const Icon(Symbols.chevron_right_rounded),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CfAccountsPage()))),
+                  if (_isAdmin) ...[
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(Symbols.admin_panel_settings_rounded, color: scheme.primary),
+                      title: const Text('Admin Dashboard', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('Manage VOIDCORE'),
+                      trailing: const Icon(Symbols.chevron_right_rounded),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const AdminDashboardPage()),
+                      ),
+                    ),
+                  ],
                   const Divider(height: 1),
                   ListTile(leading: Icon(Symbols.logout_rounded, color: scheme.error),
                     title: Text(appState.appearanceText('account', 'signOut', 'Sign Out'), style: TextStyle(color: scheme.error)), onTap: _busy ? null : _signOut),
