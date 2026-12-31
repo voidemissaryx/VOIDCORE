@@ -152,6 +152,10 @@ class CommerceLocalStore {
     });
   }
 
+  static Future<void> deleteGiftCard(String code) async {
+    await VoidcoreAuthService().commerceRequest({'action':'admin-delete-gift-card','code':code});
+  }
+
   static Future<List<Map<String,dynamic>>> adminPromoCodes() async {
     final data = await VoidcoreAuthService().commerceRequest({'action':'admin-promo-codes'});
     return _mapRows(data['promoCodes']).map((row) => {
@@ -175,6 +179,10 @@ class CommerceLocalStore {
     await VoidcoreAuthService().commerceRequest({
       'action':'admin-toggle-promo-code','code':code,'enabled':enabled,
     });
+  }
+
+  static Future<void> deletePromoCode(String code) async {
+    await VoidcoreAuthService().commerceRequest({'action':'admin-delete-promo-code','code':code});
   }
 
   static Future<int> adjustVCoins(String userId, int amount, String reason) async {
@@ -2067,6 +2075,44 @@ class _AdminCodeManagementPageState extends State<AdminCodeManagementPage> {
     }
   }
 
+  Future<void> delete(Map<String,dynamic> row) async {
+    final code=(row['code']??'').toString();
+    if(code.isEmpty)return;
+    final confirmed=await showDialog<bool>(
+      context:context,
+      builder:(dialogContext)=>AlertDialog(
+        icon:const Icon(Icons.delete_forever_rounded,color:Color(0xFFEF5350)),
+        title:Text('Delete ${isGift ? 'gift card' : 'promo code'}?'),
+        content:Text('Are you sure you want to permanently delete "$code"? This cannot be undone.'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancel')),
+          FilledButton.icon(
+            style:FilledButton.styleFrom(backgroundColor:const Color(0xFFDC4444),foregroundColor:Colors.white),
+            onPressed:()=>Navigator.pop(dialogContext,true),
+            icon:const Icon(Icons.delete_outline_rounded),
+            label:const Text('Delete'),
+          ),
+        ],
+      ),
+    )??false;
+    if(!confirmed)return;
+    try{
+      if(isGift){
+        await CommerceLocalStore.deleteGiftCard(code);
+      }else{
+        await CommerceLocalStore.deletePromoCode(code);
+      }
+      await load();
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('${isGift ? 'Gift card' : 'Promo code'} deleted.')),
+      );
+    }catch(error){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('Could not delete code: $error')),
+      );
+    }
+  }
+
   String _rowSubtitle(Map<String,dynamic> row) {
     if (isGift) {
       if (row['rewardType'] == 'coins') {
@@ -2112,10 +2158,17 @@ class _AdminCodeManagementPageState extends State<AdminCodeManagementPage> {
                     leading: Icon(isGift ? Icons.card_giftcard_rounded : Icons.local_offer_rounded),
                     title: Text(row['code'].toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
                     subtitle: Text(_rowSubtitle(row)),
-                    trailing: Switch(
-                      value: row['enabled'] == true,
-                      onChanged: (value) => toggle(row, value),
-                    ),
+                    trailing: Row(mainAxisSize:MainAxisSize.min,children:[
+                      Switch(
+                        value: row['enabled'] == true,
+                        onChanged: (value) => toggle(row, value),
+                      ),
+                      IconButton(
+                        tooltip:'Delete ${isGift ? 'gift card' : 'promo code'}',
+                        onPressed:()=>delete(row),
+                        icon:const Icon(Icons.delete_outline_rounded,color:Color(0xFFEF5350)),
+                      ),
+                    ]),
                   )),
               ]),
     ),
