@@ -70,14 +70,14 @@ class CommerceLocalStore {
         'id': item['id'], 'type': coin ? 'coin' : 'subscription',
         'name': item['name'], 'amount': item['amount'] ?? 0,
         'bonus': item['bonus'] ?? 0, 'price_toman': item['price'] ?? 0,
-        'volume_bytes': item['volumeBytes'] ?? _parseVolume(item['volume']),
+        'volume_bytes': item['volumeBytes'] ?? parseVolume(item['volume']),
         'prices': item['prices'] ?? {}, 'features': item['features'] ?? [],
         'enabled': item['enabled'] != false,
       }});
     }
   }
 
-  static int _parseVolume(dynamic value) {
+  static int parseVolume(dynamic value) {
     final text = (value ?? '').toString().toUpperCase().replaceAll('GB','').trim();
     final gb = double.tryParse(text) ?? 0;
     return (gb * 1073741824).round();
@@ -108,6 +108,68 @@ class CommerceLocalStore {
   static Future<List<Map<String,dynamic>>> adminWallets() async {
     final data = await VoidcoreAuthService().commerceRequest({'action':'admin-vcoin-wallets'});
     return _mapRows(data['wallets']);
+  }
+
+  static Future<List<Map<String,dynamic>>> adminPlans() async {
+    final data = await VoidcoreAuthService().commerceRequest({'action':'admin-plans'});
+    return _mapRows(data['plans']).map(_productFromServer).toList();
+  }
+
+  static Future<List<Map<String,dynamic>>> adminGiftCards() async {
+    final data = await VoidcoreAuthService().commerceRequest({'action':'admin-gift-cards'});
+    return _mapRows(data['giftCards']).map((row) => {
+      'code': row['code'], 'rewardType': row['reward_type'],
+      'amount': row['amount'] ?? 0, 'name': row['plan_name'] ?? '',
+      'volume': _volumeLabel(row['volume_bytes']), 'volumeBytes': row['volume_bytes'] ?? 0,
+      'days': row['duration_days'] ?? 0, 'limit': row['max_uses'] ?? 0,
+      'used': row['used_count'] ?? 0, 'enabled': row['enabled'] == true,
+      'expiresAt': row['expires_at'],
+    }).toList();
+  }
+
+  static Future<void> saveGiftCard(Map<String,dynamic> row) async {
+    await VoidcoreAuthService().commerceRequest({
+      'action':'admin-save-gift-card',
+      'code': row['code'],
+      'rewardType': row['rewardType'],
+      'amount': row['amount'] ?? 0,
+      'planName': row['name'] ?? '',
+      'volumeBytes': row['volumeBytes'] ?? parseVolume(row['volume']),
+      'durationDays': row['days'] ?? 0,
+      'maxUses': row['limit'] ?? 0,
+      'enabled': row['enabled'] != false,
+    });
+  }
+
+  static Future<void> toggleGiftCard(String code, bool enabled) async {
+    await VoidcoreAuthService().commerceRequest({
+      'action':'admin-toggle-gift-card','code':code,'enabled':enabled,
+    });
+  }
+
+  static Future<List<Map<String,dynamic>>> adminPromoCodes() async {
+    final data = await VoidcoreAuthService().commerceRequest({'action':'admin-promo-codes'});
+    return _mapRows(data['promoCodes']).map((row) => {
+      'code': row['code'], 'kind': row['discount_kind'],
+      'value': row['discount_value'] ?? 0, 'limit': row['max_uses'] ?? 0,
+      'used': row['used_count'] ?? 0, 'enabled': row['enabled'] == true,
+      'expiresAt': row['expires_at'],
+    }).toList();
+  }
+
+  static Future<void> savePromoCode(Map<String,dynamic> row) async {
+    await VoidcoreAuthService().commerceRequest({
+      'action':'admin-save-promo-code',
+      'code':row['code'],'kind':row['kind'],'value':row['value'] ?? 0,
+      'maxUses':row['limit'] ?? 0,'enabled':row['enabled'] != false,
+      'expiresAt':row['expiresAt'],
+    });
+  }
+
+  static Future<void> togglePromoCode(String code, bool enabled) async {
+    await VoidcoreAuthService().commerceRequest({
+      'action':'admin-toggle-promo-code','code':code,'enabled':enabled,
+    });
   }
 
   static Future<int> adjustVCoins(String userId, int amount, String reason) async {
@@ -146,11 +208,15 @@ class CommerceLocalStore {
   }
 
   static Future<Map<String,dynamic>?> redeemGiftCard(String code,String ownerId) async {
-    throw Exception('Gift card redemption is not connected to Supabase yet.');
+    final data = await VoidcoreAuthService().commerceRequest({'action':'redeem-gift-card','code':code});
+    final value = data['redemption'];
+    return value is Map ? Map<String,dynamic>.from(value) : null;
   }
 
   static Future<Map<String,dynamic>?> findPromo(String code) async {
-    throw Exception('Promo codes are not connected to Supabase yet.');
+    final data = await VoidcoreAuthService().commerceRequest({'action':'validate-promo','code':code});
+    final value = data['promo'];
+    return value is Map ? Map<String,dynamic>.from(value) : null;
   }
 
   static Future<void> addOrder(
