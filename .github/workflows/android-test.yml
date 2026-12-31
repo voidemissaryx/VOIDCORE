@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - default
+      - feature/store
     paths:
       - "Android/**"
       - ".github/workflows/android-test.yml"
