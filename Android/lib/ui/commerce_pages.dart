@@ -50,7 +50,7 @@ class CommerceLocalStore {
   };
 
   static Map<String,dynamic> _paymentFromServer(Map<String,dynamic> row) => {
-    'id': row['order_id'], 'product': row['product_name'] ?? 'Payment',
+    'id': row['order_id'], 'paymentId': row['id'], 'product': row['product_name'] ?? 'Payment',
     'ownerId': row['user_id'], 'price': row['amount_toman'],
     'paymentMethod': row['method'], 'status': row['status'],
     'paymentReference': row['payment_reference'], 'createdAt': row['created_at'],
@@ -195,6 +195,14 @@ class CommerceLocalStore {
       'orderId':orderId,
       'decision':decision,
     });
+  }
+
+  static Future<void> deleteAdminOrder(String orderId) async {
+    await VoidcoreAuthService().commerceRequest({'action':'admin-delete-order','orderId':orderId});
+  }
+
+  static Future<void> deleteAdminPayment(String paymentId) async {
+    await VoidcoreAuthService().commerceRequest({'action':'admin-delete-payment','paymentId':paymentId});
   }
 
   static Future<void> saveRecords(String key,List<Map<String,dynamic>> rows) async {
@@ -388,7 +396,13 @@ class _StorePageState extends State<StorePage> {
   @override Widget build(BuildContext context){
     final theme=Theme.of(context);final scheme=theme.colorScheme;
     final shown=items.where((e)=>e['enabled']!=false&&(category=='All'||(category=='Coins'?e['type']=='coin':(e['type']=='sub'||e['type']=='subscription')))).toList();
-    if(category=='Coins') shown.sort((a,b)=>((a['amount'] as num?)??0).compareTo((b['amount'] as num?)??0));
+    shown.sort((a,b){
+      final aCoin=a['type']=='coin';
+      final bCoin=b['type']=='coin';
+      if(aCoin!=bCoin)return aCoin?-1:1;
+      if(aCoin)return ((a['amount'] as num?)??0).compareTo((b['amount'] as num?)??0);
+      return (a['name']??'').toString().compareTo((b['name']??'').toString());
+    });
     return Scaffold(appBar:widget.showAppBar?AppBar(title:const Text('VOIDCORE Store'),actions:[IconButton(onPressed:openBasket,icon:Stack(clipBehavior:Clip.none,children:[const Icon(Icons.shopping_basket_outlined),if(basket.isNotEmpty)Positioned(right:-7,top:-7,child:Container(padding:const EdgeInsets.all(3),decoration:const BoxDecoration(color:Color(0xFF9B6BFF),shape:BoxShape.circle),child:Text('${basket.length}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900))))])),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]):null,
       body:loading?const Center(child:CircularProgressIndicator()):loadError!=null
         ?Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -1214,6 +1228,13 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
       switch (widget.section) {
         case 'Store':
           items = await CommerceLocalStore.adminProducts();
+          items.sort((a,b){
+            final aCoin=a['type']=='coin';
+            final bCoin=b['type']=='coin';
+            if(aCoin!=bCoin)return aCoin?-1:1;
+            if(aCoin)return ((a['amount'] as num?)??0).compareTo((b['amount'] as num?)??0);
+            return (a['name']??'').toString().compareTo((b['name']??'').toString());
+          });
           paymentSettings = await CommerceLocalStore.paymentCardSettings();
           break;
         case 'Orders':
@@ -1536,11 +1557,15 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
     ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No payment records yet.')))
     : ListView(padding: const EdgeInsets.all(16), children: [
         for (final record in records)
-          Card(child: ListTile(
-            leading: const Icon(Icons.payments_rounded),
-            title: Text((record['product'] ?? record['id']).toString()),
-            subtitle: Text('${record['id']} · ${money(record['price'])} · ${record['status']} · ${record['paymentReference'] ?? ''}'),
-          )),
+          Card(
+            shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17)),
+            child:ListTile(
+              leading:Container(width:42,height:42,decoration:BoxDecoration(color:const Color(0xFF16A6A1).withValues(alpha:.13),borderRadius:BorderRadius.circular(13)),child:const Icon(Icons.payments_rounded,color:Color(0xFF16A6A1))),
+              title: Text((record['product'] ?? record['id']).toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
+              subtitle: Text('${record['id']} · ${money(record['price'])} · ${record['status']} · ${record['paymentReference'] ?? ''}'),
+              trailing:IconButton(tooltip:'Delete payment',icon:const Icon(Icons.delete_outline_rounded,color:Color(0xFFEF5350)),onPressed:()=>_deletePayment(record)),
+            ),
+          ),
       ]);
 
   Widget ordersBody() => orders.isEmpty
@@ -1550,7 +1575,10 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
           Card(child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text((order['product'] ?? 'Order').toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              Row(children:[
+                Expanded(child:Text((order['product'] ?? 'Order').toString(),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16))),
+                IconButton(tooltip:'Delete order',onPressed:()=>_deleteOrder(order),icon:const Icon(Icons.delete_outline_rounded,color:Color(0xFFEF5350))),
+              ]),
               const SizedBox(height: 5),
               Text('${order['id']} · ${money(order['price'])}'),
               Text('${order['paymentMethod']} · ${order['paymentStatus'] ?? order['status']}'),
@@ -1589,6 +1617,47 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
             ]),
           )),
       ]);
+
+  Future<bool> _confirmDelete({required String title,required String message}) async {
+    return await showDialog<bool>(
+      context:context,
+      builder:(dialogContext)=>AlertDialog(
+        icon:const Icon(Icons.delete_forever_rounded,color:Color(0xFFEF5350)),
+        title:Text(title),
+        content:Text(message),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancel')),
+          FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:const Color(0xFFDC4444),foregroundColor:Colors.white),onPressed:()=>Navigator.pop(dialogContext,true),icon:const Icon(Icons.delete_outline_rounded),label:const Text('Delete')),
+        ],
+      ),
+    )??false;
+  }
+
+  Future<void> _deleteOrder(Map<String,dynamic> order) async {
+    final id=(order['id']??'').toString();
+    if(id.isEmpty)return;
+    final confirmed=await _confirmDelete(title:'Delete this order?',message:'This permanently deletes the order and its linked payment record. The uploaded receipt file will also be removed.');
+    if(!confirmed)return;
+    try{
+      await CommerceLocalStore.deleteAdminOrder(id);
+      if(!mounted)return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order and linked payment deleted.')));
+      await load();
+    }catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not delete order: $error')));}
+  }
+
+  Future<void> _deletePayment(Map<String,dynamic> payment) async {
+    final id=(payment['paymentId']??'').toString();
+    if(id.isEmpty)return;
+    final confirmed=await _confirmDelete(title:'Delete this payment?',message:'This permanently deletes only this payment record. The related order will remain.');
+    if(!confirmed)return;
+    try{
+      await CommerceLocalStore.deleteAdminPayment(id);
+      if(!mounted)return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Payment record deleted.')));
+      await load();
+    }catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not delete payment: $error')));}
+  }
 
   Future<void> _showReceipt(String url) async {
     await showDialog<void>(
