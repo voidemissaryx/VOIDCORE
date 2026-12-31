@@ -409,6 +409,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Future<void> _submit() async {
     final fullName=_nameController.text.trim();
     final email=_emailController.text.trim();
+    final total=(widget.originalPrice-_discount).clamp(0,widget.originalPrice).toInt();
     if(fullName.length<2){
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content:Text('Enter your full name.')),
@@ -441,7 +442,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         context:context,
         builder:(dialogContext)=>AlertDialog(
           icon:const Icon(Icons.receipt_long_rounded,size:34),
-          title:const Text('Order created'),
+          title:Text(_paymentMethod=='buy_with_vcoin'?'Payment successful':'Order created'),
           content:Text(_paymentMethod=='buy_with_vcoin'
             ? 'Payment completed successfully. ${((total+999)~/1000)} VCoins were deducted from your wallet and your subscription is active.'
             : 'Your order has been saved with Pending payment status. Card-to-card transfer instructions are not configured yet, so no bank details or payment confirmation are shown in the app.'),
@@ -625,7 +626,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
               onPressed:_submitting?null:_submit,
               child:_submitting
                 ?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2))
-                :Text('Place order · ${_money(total)}',style:const TextStyle(fontWeight:FontWeight.w800)),
+                :Text(_paymentMethod=='buy_with_vcoin'?'Pay ${CommerceLocalStore.formatCount((total+999)~/1000)} VCoins':'Place order · ${_money(total)}',style:const TextStyle(fontWeight:FontWeight.w800)),
             ),
           ),
           const SizedBox(height:12),
