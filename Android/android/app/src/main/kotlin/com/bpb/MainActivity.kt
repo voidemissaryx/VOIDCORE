@@ -303,8 +303,14 @@ class MainActivity : FlutterActivity() {
                         "proxyUpTotal" to if (connected) total.proxyUp else 0L,
                         "proxyDownTotal" to if (connected) total.proxyDown else 0L,
                         "dailyUsageBytes" to TrafficMeter.dailyUsageBytes(this),
+                        "pendingUsageBytes" to TrafficMeter.pendingUsageBytes(this),
                     ),
                 )
+            }
+            "acknowledgeUsage" -> {
+                val bytes = call.argument<Number>("bytes")?.toLong() ?: 0L
+                TrafficMeter.acknowledgePendingUsage(this, bytes)
+                result.success(TrafficMeter.pendingUsageBytes(this))
             }
             "installedApps" -> runInBackground(result) { installedApps() }
             "mitmCaExists" -> runInBackground(result) { MitmCa.exists(this) }
