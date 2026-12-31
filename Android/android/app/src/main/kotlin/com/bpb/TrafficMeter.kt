@@ -78,8 +78,10 @@ object TrafficMeter {
         recordDailyUsage(context, sample)
     }
 
+    // v2 separates Voidcore-proxied usage from the old mixed proxy+direct counter.
+    // Old pending bytes cannot be safely attributed to Voidcore, so do not submit them.
     private const val USAGE_PREFS = "voidcore_traffic_usage"
-    private const val USAGE_PREFIX = "daily_bytes_"
+    private const val USAGE_PREFIX = "daily_voidcore_proxy_bytes_"
 
     /** Current Iranian calendar-day key (Iran is UTC+03:30). */
     private fun iranDayKey(): String {
@@ -92,7 +94,9 @@ object TrafficMeter {
     private fun recordDailyUsage(context: Context, sample: Sample) {
         val prefs = context.getSharedPreferences(USAGE_PREFS, Context.MODE_PRIVATE)
         val key = USAGE_PREFIX + iranDayKey()
-        val consumed = sample.proxyUp + sample.proxyDown + sample.directUp + sample.directDown
+        // Only bytes routed through Voidcore's own Xray proxy are billable.
+        // Direct/bypassed traffic and other VPN apps (e.g. V2RayNG) are excluded.
+        val consumed = sample.proxyUp + sample.proxyDown
         if (consumed <= 0L) return
         prefs.edit()
             .putLong(key, prefs.getLong(key, 0L) + consumed)
@@ -100,7 +104,7 @@ object TrafficMeter {
             .apply()
     }
 
-    private const val PENDING_USAGE_KEY = "pending_server_usage_bytes"
+    private const val PENDING_USAGE_KEY = "pending_voidcore_proxy_usage_bytes"
 
     @Synchronized
     fun pendingUsageBytes(context: Context): Long =
