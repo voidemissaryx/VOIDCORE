@@ -148,7 +148,7 @@ class _RedeemPageState extends State<RedeemPage>{
     final code=controller.text.trim();if(code.isEmpty)return;
     setState(()=>busy=true);final user=await VoidcoreAuthService().currentUser();final id=(user?['id']??'guest').toString();
     final result=await CommerceLocalStore.redeemGiftCard(code,id);
-    if(!mounted)return;setState(()=>{busy=false,message:result?['error']?.toString()??'کد با موفقیت ثبت شد: ${result?['rewardType']=='coins'?'VCoin':'Subscription'}'}); 
+    if(!mounted)return;setState(() { busy=false; message=result?['error']?.toString()??'کد با موفقیت ثبت شد: ${result?['rewardType']=='coins'?'VCoin':'Subscription'}'; }); 
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Redeem Gift Card')),body:ListView(padding:const EdgeInsets.all(20),children:[
     const Icon(Icons.card_giftcard_rounded,size:54),const SizedBox(height:18),
@@ -168,7 +168,7 @@ class _AdminCodeManagementPageState extends State<AdminCodeManagementPage>{
   List<Map<String,dynamic>> rows=[];bool loading=true;
   String get key=>widget.kind=='Gift Cards'?CommerceLocalStore.giftCardsKey:CommerceLocalStore.promoCodesKey;
   @override void initState(){super.initState();load();}
-  Future<void> load()async{final v=await CommerceLocalStore.records(key);if(mounted)setState(()=>{rows=v,loading=false});}
+  Future<void> load()async{final v=await CommerceLocalStore.records(key);if(mounted)setState(() { rows=v; loading=false; });}
   Future<void> create()async{
     final code=TextEditingController(text:'VOID-'+DateTime.now().millisecondsSinceEpoch.toString().substring(7));
     final value=TextEditingController(text:'100');
