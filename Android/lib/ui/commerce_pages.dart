@@ -958,7 +958,7 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
 
   String money(dynamic value) {
     final amount = (value as num?)?.toInt() ?? 0;
-    return amount <= 0 ? 'Not set' : '${amount.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'), (_) => ',')} T';
+    return amount <= 0 ? 'Not set' : '${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')} T';
   }
 
   @override
@@ -1191,7 +1191,7 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
   Future<void> _adjustWallet(Map<String,dynamic> wallet, bool add) async {
     final amountController = TextEditingController();
     final reasonController = TextEditingController();
-    final amount = await showDialog<Map<String,String>?>(
+    final amount = await showDialog<Map<String,String>>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(add ? 'Add VCoins' : 'Deduct VCoins'),
@@ -1218,6 +1218,8 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
         ],
       ),
     );
+    amountController.dispose();
+    reasonController.dispose();
     if (amount == null) return;
     final value = int.tryParse(amount['amount'] ?? '');
     final reason = amount['reason'] ?? '';
