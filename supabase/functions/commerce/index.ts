@@ -60,9 +60,20 @@ Deno.serve(async (req: Request) => {
       return reply({ balance: data?.balance ?? 0 });
     }
     case "entitlement": {
-      const { data, error } = await admin.from("user_entitlements").select("*").eq("user_id", user.id).maybeSingle();
+      const { data, error } = await admin.rpc("voidcore_get_entitlement", { p_user_id: user.id });
       if (error) return reply({ error: error.message }, 400);
-      return reply({ entitlement: data ?? { plan_name: "Free", volume_bytes: 524288000, used_bytes: 0 } });
+      return reply({ entitlement: data });
+    }
+    case "record-usage": {
+      const delta = Number(body.deltaBytes ?? 0);
+      if (!Number.isSafeInteger(delta) || delta < 0 || delta > 1073741824) {
+        return reply({ error: "Invalid usage delta" }, 400);
+      }
+      const { data, error } = await admin.rpc("voidcore_record_usage", {
+        p_user_id: user.id, p_delta_bytes: delta,
+      });
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ entitlement: data });
     }
     case "create-order": {
       const productId = String(body.productId ?? "");
