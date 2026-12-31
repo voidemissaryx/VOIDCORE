@@ -97,7 +97,7 @@ class _StorePageState extends State<StorePage> {
         const SizedBox(height:8),Text('Price: ${money(cost)}'),
         const SizedBox(height:12),TextField(controller:promoController,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'Promo code',prefixIcon:Icon(Icons.local_offer_outlined))),
         if(promoCode!=null)Padding(padding:const EdgeInsets.only(top:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Discount applied: ${money(discount)}',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w700)),Text('Final price: ${money(((cost as num).toInt()-discount).clamp(0,(cost as num).toInt()))}',style:const TextStyle(fontWeight:FontWeight.w800))])),
-        TextButton(onPressed:()async{final promo=await CommerceLocalStore.findPromo(promoController.text);if(promo==null){setDialogState((){promoCode=null;discount=0;});ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Promo code is invalid or expired')));return;}final raw=(promo['value'] as num?)?.toInt()??0;final computed=promo['kind']=='percent'?(cost*raw/100).round():raw;setDialogState((){promoCode=CommerceLocalStore.normalizeCode(promoController.text);discount=computed.clamp(0,(cost as num).toInt());});},child:const Text('Apply promo code')),
+        TextButton(onPressed:()async{final promo=await CommerceLocalStore.findPromo(promoController.text);if(promo==null){setDialogState((){promoCode=null;discount=0;});ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Promo code is invalid or expired')));return;}final raw=(promo['value'] as num?)?.toInt()??0;final computed=promo['kind']=='percent'?(((cost as num).toDouble()*raw)/100).round():raw;setDialogState((){promoCode=CommerceLocalStore.normalizeCode(promoController.text);discount=computed.clamp(0,(cost as num).toInt());});},child:const Text('Apply promo code')),
       ]),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('Continue'))],
     )));
@@ -117,7 +117,46 @@ class _StorePageState extends State<StorePage> {
         SegmentedButton<String>(segments:const [ButtonSegment(value:'All',label:Text('All'),icon:Icon(Icons.apps_rounded)),ButtonSegment(value:'Coins',label:Text('Coins'),icon:Icon(Icons.toll_rounded)),ButtonSegment(value:'Subscription',label:Text('Subscription'),icon:Icon(Icons.workspace_premium_rounded))],selected:{category},onSelectionChanged:(v)=>setState(()=>category=v.first)),
         if(category=='Subscription')... [const SizedBox(height:14),Text('Billing period',style:theme.textTheme.titleSmall),const SizedBox(height:8),Wrap(spacing:7,children:[for(final p in const [('1','Monthly'),('3','3 Months'),('6','6 Months'),('12','Yearly')])ChoiceChip(label:Text(p.$2),selected:period==p.$1,onSelected:(_)=>setState(()=>period=p.$1))])],
         if(category=='Subscriptions')... [const SizedBox(height:12),Card(child:ListTile(leading:const Icon(Icons.shield_rounded),title:const Text('Free'),subtitle:const Text('500 MB · Free plan is not sold in Store'),trailing:const Text('FREE',style:TextStyle(color:Colors.green,fontWeight:FontWeight.w900))))],
-        for(final item in shown)...[const SizedBox(height:10),Card(child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[Container(width:48,height:48,decoration:BoxDecoration(color:scheme.primary.withValues(alpha:.13),borderRadius:BorderRadius.circular(14)),child:Icon(item['type']=='coin'?Icons.toll_rounded:Icons.workspace_premium_rounded,color:scheme.primary,size:27)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(item['name'].toString(),style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w900)),Text(item['type']=='coin'?(CommerceLocalStore.formatCount(item['amount'])+' VCoins'+((item['bonus']??0)>0?' + '+CommerceLocalStore.formatCount(item['bonus'])+' bonus':'')):(item['volume'].toString()+' · '+periodLabel()),style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant)),const SizedBox(height:5),Text(money(item['type']=='coin'?item['price']:((item['prices'] as Map?)?[period]??0)),style:TextStyle(color:scheme.primary,fontWeight:FontWeight.w900))])),FilledButton(onPressed:()=>choose(item),child:const Text('Select'))]))],
+        for(final item in shown)...[
+          const SizedBox(height:10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(children:[
+                Container(
+                  width:48,height:48,
+                  decoration:BoxDecoration(
+                    color:scheme.primary.withValues(alpha:.13),
+                    borderRadius:BorderRadius.circular(14),
+                  ),
+                  child:Icon(
+                    item['type']=='coin'?Icons.toll_rounded:Icons.workspace_premium_rounded,
+                    color:scheme.primary,size:27,
+                  ),
+                ),
+                const SizedBox(width:12),
+                Expanded(child:Column(
+                  crossAxisAlignment:CrossAxisAlignment.start,
+                  children:[
+                    Text(item['name'].toString(),style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w900)),
+                    Text(
+                      item['type']=='coin'
+                        ? CommerceLocalStore.formatCount(item['amount'])+' VCoins'+((item['bonus']??0)>0?' + '+CommerceLocalStore.formatCount(item['bonus'])+' bonus':'')
+                        : item['volume'].toString()+' · '+periodLabel(),
+                      style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height:5),
+                    Text(
+                      money(item['type']=='coin'?item['price']:((item['prices'] as Map?)?[period]??0)),
+                      style:TextStyle(color:scheme.primary,fontWeight:FontWeight.w900),
+                    ),
+                  ],
+                )),
+                FilledButton(onPressed:()=>choose(item),child:const Text('Select')),
+              ]),
+            ),
+          ),
+        ],
         if(shown.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No products available.',textAlign:TextAlign.center)),
         const SizedBox(height:16),const _CommerceNotice(),
       ]));
@@ -143,8 +182,8 @@ class _AdminCommercePageState extends State<AdminCommercePage>{
     if(ok!=true)return;final next=items.map((e){if(e['id']!=item['id'])return e;final v=Map<String,dynamic>.from(e)..['name']=name.text.trim();if(coin){v['amount']=int.tryParse(amount.text)??e['amount'];v['bonus']=int.tryParse(bonus.text)??0;v['price']=int.tryParse(price.text)??0;}else{v['volume']=volume.text.trim();v['prices']=prices;}return v;}).toList();await CommerceLocalStore.save(next);if(mounted)setState(()=>items=next);
   }
   Widget recordsBody(List<Map<String,dynamic>> records)=>records.isEmpty?const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('No local records yet.'))):ListView(padding:const EdgeInsets.all(16),children:[for(final r in records)Card(child:ListTile(leading:const Icon(Icons.receipt_long_rounded),title:Text((r['product']??r['id']).toString()),subtitle:Text(r['id'].toString()+' · '+money(r['price'])+' · '+r['status'].toString()))) ,const _CommerceNotice()]);
-  Widget walletBody()=>const ListView(padding:EdgeInsets.all(18),children:[ListTile(leading:Icon(Icons.toll_rounded),title:Text('VCoin wallet'),subtitle:Text('موجودی واقعی به کیف پول سرور متصل نیست. شارژ یا کسر سکه از این صفحه انجام نمی‌شود.')), _CommerceNotice()]);
-  Widget subscriptionsBody()=>const ListView(padding:EdgeInsets.all(18),children:[ListTile(leading:Icon(Icons.shield_rounded),title:Text('Free'),subtitle:Text('500 MB · not sold')),ListTile(leading:Icon(Icons.workspace_premium_rounded),title:Text('Plus'),subtitle:Text('50 GB · Monthly / 3 / 6 / 12 months')),ListTile(leading:Icon(Icons.workspace_premium_rounded),title:Text('Pro'),subtitle:Text('150 GB · Monthly / 3 / 6 / 12 months')),_CommerceNotice()]);
+  Widget walletBody()=>ListView(padding:const EdgeInsets.all(18),children:const [ListTile(leading:Icon(Icons.toll_rounded),title:Text('VCoin wallet'),subtitle:Text('موجودی واقعی به کیف پول سرور متصل نیست. شارژ یا کسر سکه از این صفحه انجام نمی‌شود.')), _CommerceNotice()]);
+  Widget subscriptionsBody()=>ListView(padding:const EdgeInsets.all(18),children:const [ListTile(leading:Icon(Icons.shield_rounded),title:Text('Free'),subtitle:Text('500 MB · not sold')),ListTile(leading:Icon(Icons.workspace_premium_rounded),title:Text('Plus'),subtitle:Text('50 GB · Monthly / 3 / 6 / 12 months')),ListTile(leading:Icon(Icons.workspace_premium_rounded),title:Text('Pro'),subtitle:Text('150 GB · Monthly / 3 / 6 / 12 months')),_CommerceNotice()]);
 }
 
 class _CommerceNotice extends StatelessWidget{const _CommerceNotice();@override Widget build(BuildContext context)=>Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.5),borderRadius:BorderRadius.circular(13)),child:const Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(Icons.info_outline_rounded,size:19),SizedBox(width:9),Expanded(child:Text('Android-only local preview. Data is saved on this device only. Real payments, admin approval, shared wallet balances and VPN subscription enforcement require a secure server connection.'))]));}
