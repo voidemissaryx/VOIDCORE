@@ -10,6 +10,7 @@ import 'cf_accounts_page.dart';
 import 'admin_dashboard_page.dart';
 import 'my_payments_page.dart';
 import 'commerce_pages.dart';
+import 'connection_history_page.dart';
 import '../state/app_state.dart';
 
 class VoidcoreAccountPage extends StatefulWidget {
@@ -432,6 +433,16 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                     trailing: const Icon(Symbols.chevron_right_rounded),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const RedeemPage()),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(Symbols.history_rounded, color: scheme.primary),
+                    title: const Text('Connection History', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Review your recent VPN sessions'),
+                    trailing: const Icon(Symbols.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()),
                     ),
                   ),
                   const Divider(height: 1),
