@@ -242,7 +242,18 @@ class _StorePageState extends State<StorePage> {
         if(category=='Subscriptions')... [const SizedBox(height:12),Card(child:ListTile(leading:const Icon(Icons.shield_rounded),title:const Text('Free'),subtitle:const Text('500 MB · Free plan is not sold in Store'),trailing:const Text('FREE',style:TextStyle(color:Colors.green,fontWeight:FontWeight.w900))))],
         for(final item in shown)...[
           const SizedBox(height:10),
-          Card(
+          TweenAnimationBuilder<double>(
+            tween:Tween<double>(begin:0,end:1),
+            duration:const Duration(milliseconds:420),
+            curve:Curves.easeOutCubic,
+            builder:(context,progress,child)=>Opacity(
+              opacity:progress,
+              child:Transform.translate(
+                offset:Offset(0,16*(1-progress)),
+                child:child,
+              ),
+            ),
+            child:Card(
             clipBehavior:Clip.antiAlias,
             child:Padding(
               padding:const EdgeInsets.all(16),
@@ -266,7 +277,20 @@ class _StorePageState extends State<StorePage> {
                         Text(item['name'].toString(),style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w900)),
                         Text(item['volume'].toString()+' · '+periodLabel(),style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant)),
                       ])),
-                      Text(money((item['prices'] as Map?)?[period]??0),style:TextStyle(color:scheme.primary,fontWeight:FontWeight.w900)),
+                      AnimatedSwitcher(
+                        duration:const Duration(milliseconds:220),
+                        switchInCurve:Curves.easeOut,
+                        switchOutCurve:Curves.easeIn,
+                        transitionBuilder:(child,animation)=>FadeTransition(
+                          opacity:animation,
+                          child:ScaleTransition(scale:Tween<double>(begin:.96,end:1).animate(animation),child:child),
+                        ),
+                        child:Text(
+                          money((item['prices'] as Map?)?[period]??0),
+                          key:ValueKey('${period}-${(item['prices'] as Map?)?[period]??0}'),
+                          style:TextStyle(color:scheme.primary,fontWeight:FontWeight.w900),
+                        ),
+                      ),
                     ]),
                     const SizedBox(height:14),
                     Text('Features',style:theme.textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w900)),
@@ -287,6 +311,7 @@ class _StorePageState extends State<StorePage> {
                       label:const Text('Add to basket'),
                     )),
                   ]),
+            ),
             ),
           ),
         ],
