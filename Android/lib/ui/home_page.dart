@@ -282,14 +282,6 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(width: 4),
           IconButton(tooltip: state.appearanceText('navigation', 'connectionHistory', 'Connection history'), icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
           IconButton(tooltip: state.appearanceText('navigation', 'logs', 'Logs'), icon: const Icon(Symbols.bug_report_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LogPage()))),
-          FutureBuilder<bool>(future: _adminStatus, builder: (context, snapshot) {
-            if (snapshot.data != true) return const SizedBox.shrink();
-            return IconButton(
-              tooltip: state.appearanceText('navigation', 'adminDashboard', 'Admin Dashboard'),
-              icon: const Icon(Symbols.admin_panel_settings_rounded),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminDashboardPage())),
-            );
-          }),
           IconButton(tooltip: state.appearanceText('navigation', 'settingsLabel', 'Settings'), icon: const Icon(Symbols.settings_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()))),
         ] : _section == _AppSection.v2rayNg ? [
           IconButton(tooltip: 'Connection history', icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
