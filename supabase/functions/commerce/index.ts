@@ -78,12 +78,12 @@ Deno.serve(async (req: Request) => {
     }
     case "admin-save-payment-settings": {
       const denied = await requirePermission("manage_store"); if (denied) return denied;
-      const cardNumber = String(body.cardNumber ?? "").replace(/\\D/g, "");
+      const cardNumber = String(body.cardNumber ?? "").replace(/\D/g, "");
       const cardholderName = String(body.cardholderName ?? "").trim();
       const cardColor = String(body.cardColor ?? "");
       const logoBase64 = String(body.logoBase64 ?? "");
       const logoMime = String(body.logoMime ?? "");
-      if (!/^\\d{16}$/.test(cardNumber) || cardholderName.length < 2 ||
+      if (!/^\d{16}$/.test(cardNumber) || cardholderName.length < 2 ||
           cardholderName.length > 100 || !/^#[0-9A-Fa-f]{6}$/.test(cardColor)) {
         return reply({ error: "Enter a valid 16-digit card number, cardholder name, and card color" }, 400);
       }
