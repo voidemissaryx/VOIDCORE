@@ -580,17 +580,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   Future<void> _pickReceipt() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
-        withData: true,
-        allowMultiple: false,
       );
-      if (result == null || result.files.isEmpty) return;
-      final file = result.files.single;
-      final bytes = file.bytes;
-      if (bytes == null || bytes.isEmpty) throw Exception('Could not read the selected image.');
-      if (bytes.length > 5 * 1024 * 1024) throw Exception('Receipt image must be 5 MB or smaller.');
+      if (file == null) return;
+      final fileLength = await file.length();
+      if (fileLength == null || fileLength <= 0) throw Exception('Could not read the selected image.');
+      if (fileLength > 5 * 1024 * 1024) throw Exception('Receipt image must be 5 MB or smaller.');
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) throw Exception('Could not read the selected image.');
       final ext = (file.extension ?? '').toLowerCase();
       final mime = switch (ext) {
         'jpg' || 'jpeg' => 'image/jpeg',
