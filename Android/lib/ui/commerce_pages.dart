@@ -160,6 +160,7 @@ class StorePage extends StatefulWidget {
 class _StorePageState extends State<StorePage> {
   List<Map<String,dynamic>> items=[];
   bool loading=true;
+  String? loadError;
   String category='Coins';
   final Map<String,String> selectedPeriods={};
   String _periodFor(Map<String,dynamic> item)=>selectedPeriods[(item['id']??item['name']).toString()]??'1';
@@ -173,8 +174,18 @@ class _StorePageState extends State<StorePage> {
   }
 
   Future<void> load() async {
-    final v=await CommerceLocalStore.products();
-    if(mounted)setState(() { items=v; loading=false; });
+    if (!mounted) return;
+    setState(() { loading=true; loadError=null; });
+    try {
+      final v=await CommerceLocalStore.products();
+      if(mounted) setState(() { items=v; });
+    } catch (error) {
+      if(mounted) setState(() {
+        loadError=error.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if(mounted) setState(() { loading=false; });
+    }
   }
 
   String money(dynamic value){
@@ -254,7 +265,17 @@ class _StorePageState extends State<StorePage> {
     final theme=Theme.of(context);final scheme=theme.colorScheme;
     final shown=items.where((e)=>e['enabled']!=false&&(category=='All'||(category=='Coins'?e['type']=='coin':(e['type']=='sub'||e['type']=='subscription')))).toList();
     return Scaffold(appBar:AppBar(title:const Text('VOIDCORE Store'),actions:[IconButton(onPressed:openBasket,icon:Stack(clipBehavior:Clip.none,children:[const Icon(Icons.shopping_basket_outlined),if(basket.isNotEmpty)Positioned(right:-7,top:-7,child:Container(padding:const EdgeInsets.all(3),decoration:const BoxDecoration(color:Color(0xFF9B6BFF),shape:BoxShape.circle),child:Text('${basket.length}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900))))])),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]),
-      body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
+      body:loading?const Center(child:CircularProgressIndicator()):loadError!=null
+        ?Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
+            const Icon(Icons.cloud_off_rounded,size:42),
+            const SizedBox(height:12),
+            const Text('Could not load Store',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+            const SizedBox(height:8),
+            Text(loadError!,textAlign:TextAlign.center,style:TextStyle(color:scheme.onSurfaceVariant)),
+            const SizedBox(height:16),
+            FilledButton.icon(onPressed:load,icon:const Icon(Icons.refresh_rounded),label:const Text('Try again')),
+          ])))
+        :ListView(padding:const EdgeInsets.all(16),children:[
         Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF211637),Color(0xFF39205F)])),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('VOIDCORE STORE',style:TextStyle(color:Colors.white70,fontWeight:FontWeight.w800,letterSpacing:1.4)),SizedBox(height:8),Text('Upgrade your experience',style:TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900)),Text('VCoin packages and plans',style:TextStyle(color:Colors.white70))])),
         const SizedBox(height:18),
         SegmentedButton<String>(segments:const [ButtonSegment(value:'All',label:Text('All'),icon:Icon(Icons.apps_rounded)),ButtonSegment(value:'Coins',label:Text('Coins'),icon:Icon(Icons.toll_rounded)),ButtonSegment(value:'Plan',label:Text('Plan'),icon:Icon(Icons.workspace_premium_rounded))],selected:{category},onSelectionChanged:(v)=>setState(()=>category=v.first)),
