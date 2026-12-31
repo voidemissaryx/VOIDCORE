@@ -94,7 +94,25 @@ object TrafficMeter {
         val key = USAGE_PREFIX + iranDayKey()
         val consumed = sample.proxyUp + sample.proxyDown + sample.directUp + sample.directDown
         if (consumed <= 0L) return
-        prefs.edit().putLong(key, prefs.getLong(key, 0L) + consumed).apply()
+        prefs.edit()
+            .putLong(key, prefs.getLong(key, 0L) + consumed)
+            .putLong(PENDING_USAGE_KEY, prefs.getLong(PENDING_USAGE_KEY, 0L) + consumed)
+            .apply()
+    }
+
+    private const val PENDING_USAGE_KEY = "pending_server_usage_bytes"
+
+    @Synchronized
+    fun pendingUsageBytes(context: Context): Long =
+        context.getSharedPreferences(USAGE_PREFS, Context.MODE_PRIVATE)
+            .getLong(PENDING_USAGE_KEY, 0L).coerceAtLeast(0L)
+
+    @Synchronized
+    fun acknowledgePendingUsage(context: Context, acknowledgedBytes: Long) {
+        if (acknowledgedBytes <= 0L) return
+        val prefs = context.getSharedPreferences(USAGE_PREFS, Context.MODE_PRIVATE)
+        val pending = prefs.getLong(PENDING_USAGE_KEY, 0L).coerceAtLeast(0L)
+        prefs.edit().putLong(PENDING_USAGE_KEY, (pending - acknowledgedBytes).coerceAtLeast(0L)).apply()
     }
 
     @Synchronized
