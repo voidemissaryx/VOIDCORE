@@ -31,7 +31,7 @@ class CommerceLocalStore {
   static String normalizeCode(String value)=>value.trim().toUpperCase().replaceAll(' ','');
   static String formatCount(dynamic value){
     final number=(value as num?)?.toInt()??0;
-    return number.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(_)=>',');
+    return number.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(_)=>',');
   }
   static Future<int> walletBalance(String ownerId) async {
     final wallets=await records(walletBalancesKey);
