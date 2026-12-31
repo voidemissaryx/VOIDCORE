@@ -365,7 +365,7 @@ class _HomePageState extends State<HomePage> {
                   padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom + 16),
                   child: Column(children: [
                     const UpdateBanner(),
-                    _SubscriptionBanner(),
+                    _PlanBanner(),
                     const ConnectedUsersCard(),
                     if (state.needsReconnect) const _ReconnectBanner(),
                     const SizedBox(height: 16),
@@ -386,14 +386,14 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-class _SubscriptionBanner extends StatefulWidget {
-  const _SubscriptionBanner();
+class _PlanBanner extends StatefulWidget {
+  const _PlanBanner();
 
   @override
-  State<_SubscriptionBanner> createState() => _SubscriptionBannerState();
+  State<_PlanBanner> createState() => _PlanBannerState();
 }
 
-class _SubscriptionBannerState extends State<_SubscriptionBanner> {
+class _PlanBannerState extends State<_PlanBanner> {
   static const int _freeQuotaBytes = 500 * 1024 * 1024;
   static const int _maxUsageBatchBytes = 1024 * 1024 * 1024;
   final _auth = VoidcoreAuthService();
@@ -481,7 +481,7 @@ class _SubscriptionBannerState extends State<_SubscriptionBanner> {
     final used = (_entitlement?['used_bytes'] as num?)?.toInt() ?? 0;
     final remainingBytes = (volume - used - _pendingUsageBytes).clamp(0, volume).toInt();
     final remainingVolume = _formatVolume(remainingBytes);
-    final subtitle = plan.toLowerCase() == 'free' ? 'Daily remaining volume' : 'Subscription remaining volume';
+    final subtitle = plan.toLowerCase() == 'free' ? 'Daily remaining volume' : 'Plan remaining volume';
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
