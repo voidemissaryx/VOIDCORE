@@ -45,7 +45,7 @@ class _MyPaymentsPageState extends State<MyPaymentsPage> {
   String _money(dynamic value) {
     final amount = (value as num?)?.toInt() ?? 0;
     return '${amount.toString().replaceAllMapped(
-      RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
       (_) => ',',
     )} T';
   }
