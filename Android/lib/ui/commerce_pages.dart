@@ -536,7 +536,7 @@ class _StorePageState extends State<StorePage> {
           ),
         ],
         if(shown.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No products available.',textAlign:TextAlign.center)),
-        const SizedBox(height:16),const _CommerceNotice(),
+        const SizedBox(height:16),
       ]));
   }
   String periodLabel(String value)=>switch(value){'1'=>'Monthly','3'=>'3 Months','6'=>'6 Months',_=>'Yearly'};
@@ -1865,8 +1865,6 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
       ]);
 }
 
-class _CommerceNotice extends StatelessWidget{const _CommerceNotice();@override Widget build(BuildContext context)=>Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.5),borderRadius:BorderRadius.circular(13)),child:const Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(Icons.info_outline_rounded,size:19),SizedBox(width:9),Expanded(child:Text('Store products, orders, payments, VCoin wallets, gift cards, and promo codes are managed through the secure server API.'))]));}
-
 class MyOrdersPage extends StatefulWidget {
   const MyOrdersPage({super.key});
   @override State<MyOrdersPage> createState()=>_MyOrdersPageState();
@@ -1875,7 +1873,7 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
   List<Map<String,dynamic>> records=[];
   @override void initState(){super.initState();_load();}
   Future<void> _load() async {final r=await CommerceLocalStore.records(CommerceLocalStore.ordersKey);final user=await VoidcoreAuthService().currentUser();final id=(user?['id']??'guest').toString();if(mounted)setState(()=>records=r.where((e)=>e['ownerId']==id).toList());}
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Orders'),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh_rounded))]),body:records.isEmpty?const Center(child:Text('No local order drafts yet.')):ListView(padding:const EdgeInsets.all(16),children:[for(final r in records)Card(child:ListTile(leading:const Icon(Icons.receipt_long_rounded),title:Text((r['product']??'Order').toString()),subtitle:Text((r['id']??'').toString()+' · '+(r['status']??'').toString()))),const _CommerceNotice()]));
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Orders'),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh_rounded))]),body:records.isEmpty?const Center(child:Text('No local order drafts yet.')):ListView(padding:const EdgeInsets.all(16),children:[for(final r in records)Card(child:ListTile(leading:const Icon(Icons.receipt_long_rounded),title:Text((r['product']??'Order').toString()),subtitle:Text((r['id']??'').toString()+' · '+(r['status']??'').toString())))]));
 }
 
 class RedeemPage extends StatefulWidget {
