@@ -130,6 +130,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       const AdminCommercePage(section: 'VCoin Management')));
     if (_can('manage_subscriptions')) sections.add(_AdminSection('Subscriptions', 'Store & Finance', Symbols.card_membership_rounded,
       const AdminCommercePage(section: 'Subscriptions')));
+    if (_can('manage_store')) sections.add(_AdminSection('Gift Cards', 'Store & Finance', Symbols.card_giftcard_rounded,
+      const AdminCodeManagementPage(kind: 'Gift Cards')));
+    if (_can('manage_store')) sections.add(_AdminSection('Promo Codes', 'Store & Finance', Symbols.local_offer_rounded,
+      const AdminCodeManagementPage(kind: 'Promo Codes')));
     return sections;
   }
 
