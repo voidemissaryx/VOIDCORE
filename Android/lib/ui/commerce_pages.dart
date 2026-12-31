@@ -144,6 +144,7 @@ class _StorePageState extends State<StorePage> {
   bool loading=true;
   String category='Coins';
   String period='1';
+  final List<Map<String,dynamic>> basket=[];
 
   @override
   void initState(){
@@ -163,9 +164,10 @@ class _StorePageState extends State<StorePage> {
     return n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(_)=>',')+' T';
   }
 
-  Future<void> choose(Map<String,dynamic> item) async {
+  Future<void> choose(Map<String,dynamic> item,{String? selectedPeriod,int? fixedCost}) async {
+    final selected=selectedPeriod??period;
     final prices=item['prices'] as Map?;
-    final rawCost=item['type']=='coin'?item['price']:(prices?[period]??0);
+    final rawCost=fixedCost??(item['type']=='coin'?item['price']:(prices?[selected]??0));
     final cost=(rawCost as num? ?? 0).toInt();
     if(cost<=0){
       ScaffoldMessenger.of(context).showSnackBar(
@@ -176,16 +178,62 @@ class _StorePageState extends State<StorePage> {
     await Navigator.of(context).push(MaterialPageRoute(
       builder:(_)=>CheckoutPage(
         item:Map<String,dynamic>.from(item),
-        months:item['type']=='coin'?0:int.parse(period),
+        months:item['type']=='coin'?0:int.parse(selected),
         originalPrice:cost,
       ),
     ));
   }
 
+
+  void addToBasket(Map<String,dynamic> item) {
+    final prices=item['prices'] as Map? ?? {};
+    final cost=(prices[period] as num? ?? 0).toInt();
+    if(cost<=0){
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('The price for this subscription has not been configured yet.')));
+      return;
+    }
+    setState(()=>basket.add({'item':Map<String,dynamic>.from(item),'period':period,'cost':cost}));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('${item['name']} added to basket')));
+  }
+
+  Future<void> openBasket() async {
+    await showModalBottomSheet<void>(
+      context:context,
+      isScrollControlled:true,
+      showDragHandle:true,
+      builder:(sheetContext)=>SafeArea(
+        child:Padding(
+          padding:const EdgeInsets.fromLTRB(18,8,18,22),
+          child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text('Your basket (${basket.length})',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
+            const SizedBox(height:12),
+            if(basket.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Text('Your basket is empty.')),
+            for(var i=0;i<basket.length;i++)...[
+              ListTile(
+                contentPadding:EdgeInsets.zero,
+                title:Text(basket[i]['item']['name'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
+                subtitle:Text('${basket[i]['item']['volume']} · ${periodName(basket[i]['period'])} · ${money(basket[i]['cost'])}'),
+                trailing:IconButton(icon:const Icon(Icons.delete_outline_rounded),onPressed:()=>setState(()=>basket.removeAt(i))),
+                onTap:() async {
+                  final entry=basket[i];
+                  Navigator.pop(sheetContext);
+                  await choose(entry['item'],selectedPeriod:entry['period'],fixedCost:entry['cost']);
+                },
+              ),
+            ],
+            if(basket.isNotEmpty)const Padding(padding:EdgeInsets.only(top:4),child:Text('برای ادامه خرید، روی محصول موردنظر بزنید تا وارد Checkout شوید.',style:TextStyle(fontSize:12))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  String periodName(String value)=>switch(value){'1'=>'Monthly','3'=>'3 Months','6'=>'6 Months',_=>'Yearly'};
+
   @override Widget build(BuildContext context){
     final theme=Theme.of(context);final scheme=theme.colorScheme;
     final shown=items.where((e)=>e['enabled']!=false&&(category=='All'||(category=='Coins'?e['type']=='coin':(e['type']=='sub'||e['type']=='subscription')))).toList();
-    return Scaffold(appBar:AppBar(title:const Text('VOIDCORE Store'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]),
+    return Scaffold(appBar:AppBar(title:const Text('VOIDCORE Store'),actions:[IconButton(onPressed:openBasket,icon:Stack(clipBehavior:Clip.none,children:[const Icon(Icons.shopping_basket_outlined),if(basket.isNotEmpty)Positioned(right:-7,top:-7,child:Container(padding:const EdgeInsets.all(3),decoration:const BoxDecoration(color:Color(0xFF9B6BFF),shape:BoxShape.circle),child:Text('${basket.length}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900))))])),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]),
       body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
         Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF211637),Color(0xFF39205F)])),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('VOIDCORE STORE',style:TextStyle(color:Colors.white70,fontWeight:FontWeight.w800,letterSpacing:1.4)),SizedBox(height:8),Text('Upgrade your experience',style:TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900)),Text('VCoin packages and subscriptions',style:TextStyle(color:Colors.white70))])),
         const SizedBox(height:18),
@@ -195,40 +243,50 @@ class _StorePageState extends State<StorePage> {
         for(final item in shown)...[
           const SizedBox(height:10),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(children:[
-                Container(
-                  width:48,height:48,
-                  decoration:BoxDecoration(
-                    color:scheme.primary.withValues(alpha:.13),
-                    borderRadius:BorderRadius.circular(14),
-                  ),
-                  child:Icon(
-                    item['type']=='coin'?Icons.toll_rounded:Icons.workspace_premium_rounded,
-                    color:scheme.primary,size:27,
-                  ),
-                ),
-                const SizedBox(width:12),
-                Expanded(child:Column(
-                  crossAxisAlignment:CrossAxisAlignment.start,
-                  children:[
-                    Text(item['name'].toString(),style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w900)),
-                    Text(
-                      item['type']=='coin'
-                        ? CommerceLocalStore.formatCount(item['amount'])+' VCoins'+((item['bonus']??0)>0?' + '+CommerceLocalStore.formatCount(item['bonus'])+' bonus':'')
-                        : item['volume'].toString()+' · '+periodLabel(),
-                      style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height:5),
-                    Text(
-                      money(item['type']=='coin'?item['price']:((item['prices'] as Map?)?[period]??0)),
-                      style:TextStyle(color:scheme.primary,fontWeight:FontWeight.w900),
-                    ),
-                  ],
-                )),
-                FilledButton(onPressed:()=>choose(item),child:const Text('Select')),
-              ]),
+            clipBehavior:Clip.antiAlias,
+            child:Padding(
+              padding:const EdgeInsets.all(16),
+              child:item['type']=='coin'
+                ?Row(children:[
+                    Container(width:48,height:48,decoration:BoxDecoration(color:scheme.primary.withValues(alpha:.13),borderRadius:BorderRadius.circular(14)),child:Icon(Icons.toll_rounded,color:scheme.primary,size:27)),
+                    const SizedBox(width:12),
+                    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      Text(item['name'].toString(),style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w900)),
+                      Text(CommerceLocalStore.formatCount(item['amount'])+' VCoins'+((item['bonus']??0)>0?' + '+CommerceLocalStore.formatCount(item['bonus'])+' bonus':''),style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant)),
+                      const SizedBox(height:5),
+                      Text(money(item['price']),style:TextStyle(color:scheme.primary,fontWeight:FontWeight.w900)),
+                    ])),
+                    FilledButton(onPressed:()=>choose(item),child:const Text('Select')),
+                  ])
+                :Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Row(children:[
+                      Container(width:48,height:48,decoration:BoxDecoration(color:scheme.primary.withValues(alpha:.13),borderRadius:BorderRadius.circular(14)),child:Icon(Icons.workspace_premium_rounded,color:scheme.primary,size:27)),
+                      const SizedBox(width:12),
+                      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        Text(item['name'].toString(),style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w900)),
+                        Text(item['volume'].toString()+' · '+periodLabel(),style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant)),
+                      ])),
+                      Text(money((item['prices'] as Map?)?[period]??0),style:TextStyle(color:scheme.primary,fontWeight:FontWeight.w900)),
+                    ]),
+                    const SizedBox(height:14),
+                    Text('Features',style:theme.textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w900)),
+                    const SizedBox(height:7),
+                    if((item['features'] as List? ?? const []).isEmpty)
+                      Text('Subscription features will be announced soon.',style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant))
+                    else
+                      for(final feature in (item['features'] as List))
+                        Padding(padding:const EdgeInsets.only(bottom:6),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                          Icon(Icons.check_circle_rounded,size:17,color:scheme.primary),
+                          const SizedBox(width:8),
+                          Expanded(child:Text(feature.toString(),style:theme.textTheme.bodyMedium)),
+                        ])),
+                    const SizedBox(height:12),
+                    SizedBox(width:double.infinity,child:FilledButton.icon(
+                      onPressed:()=>addToBasket(item),
+                      icon:const Icon(Icons.add_shopping_cart_rounded),
+                      label:const Text('Add to basket'),
+                    )),
+                  ]),
             ),
           ),
         ],
