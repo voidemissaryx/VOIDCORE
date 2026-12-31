@@ -461,6 +461,18 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   subtitle:'Soon...',
                 ),
               ),
+              const SizedBox(height:10),
+              Opacity(
+                opacity:.38,
+                child:_PaymentMethodTile(
+                  selected:false,
+                  enabled:false,
+                  onTap:(){},
+                  leading:const _CryptoLogo(),
+                  title:'Crypto',
+                  subtitle:'Soon...',
+                ),
+              ),
             ]),
           ),
           const SizedBox(height:20),
@@ -608,6 +620,25 @@ class _ZibalLogo extends StatelessWidget {
           Positioned(left:10,bottom:10,child:Transform.rotate(angle:.785398,child:Container(width:11,height:11,decoration:const BoxDecoration(color:brand,borderRadius:BorderRadius.all(Radius.circular(2)))))),
           Positioned(right:10,bottom:10,child:Transform.rotate(angle:.785398,child:Container(width:11,height:11,decoration:const BoxDecoration(color:brand,borderRadius:BorderRadius.all(Radius.circular(2)))))),
         ],
+      ),
+    );
+  }
+}
+
+class _CryptoLogo extends StatelessWidget {
+  const _CryptoLogo();
+
+  @override
+  Widget build(BuildContext context){
+    const gold=Color(0xFFF0A928);
+    return Container(
+      width:48,height:48,
+      decoration:BoxDecoration(
+        color:gold.withValues(alpha:.13),
+        borderRadius:BorderRadius.circular(14),
+      ),
+      child:const Center(
+        child:Icon(Icons.currency_bitcoin_rounded,color:gold,size:29),
       ),
     );
   }
