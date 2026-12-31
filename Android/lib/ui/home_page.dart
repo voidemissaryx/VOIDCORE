@@ -294,35 +294,34 @@ class _HomePageState extends State<HomePage> {
         actions: _section == _AppSection.ticket ? [] : _section == _AppSection.voidCore ? [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 9),
-            child: Container(
-              padding: const EdgeInsets.only(left: 12, right: 5),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest.withValues(alpha: .72),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(11),
+              child: InkWell(
                 borderRadius: BorderRadius.circular(11),
-                border: Border.all(color: scheme.outlineVariant.withValues(alpha: .65)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(CommerceLocalStore.formatCount(_coinBalance), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
-                  const SizedBox(width: 7),
-                  const Text('🪙', style: TextStyle(fontSize: 17)),
-                  const SizedBox(width: 5),
-                  Container(width: 1, height: 20, color: scheme.outlineVariant),
-                  SizedBox(
-                    width: 30,
-                    height: 30,
-                    child: IconButton(
-                      tooltip: 'Open coin store',
-                      padding: EdgeInsets.zero,
-                      iconSize: 19,
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const StorePage(initialCategory: 'Coins')),
-                      ).then((_) => _refreshCoinBalance()),
-                      icon: Icon(Symbols.add_rounded, color: scheme.primary),
-                    ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const StorePage(initialCategory: 'Coins')),
+                ).then((_) => _refreshCoinBalance()),
+                child: Container(
+                  padding: const EdgeInsets.only(left: 12, right: 9),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest.withValues(alpha: .72),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: scheme.outlineVariant.withValues(alpha: .65)),
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(CommerceLocalStore.formatCount(_coinBalance), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                      const SizedBox(width: 7),
+                      const Text('🪙', style: TextStyle(fontSize: 17)),
+                      const SizedBox(width: 5),
+                      Container(width: 1, height: 20, color: scheme.outlineVariant),
+                      const SizedBox(width: 7),
+                      Icon(Symbols.add_rounded, color: scheme.primary, size: 20),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
