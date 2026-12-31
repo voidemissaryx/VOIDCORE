@@ -1262,13 +1262,49 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
     return amount <= 0 ? 'Not set' : '${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')} T';
   }
 
+  String get sectionDescription => switch(widget.section) {
+    'Orders' => 'Review incoming orders, payment status, and uploaded receipts.',
+    'Payments' => 'Monitor transaction records and payment status.',
+    'Store' => 'Manage VCoin packages, subscription products, and card-to-card details.',
+    'Plans' => 'Review subscription tiers and billing options.',
+    'VCoin Management' => 'Manage user balances with a complete adjustment history.',
+    _ => 'Manage VOIDCORE commerce settings.',
+  };
+
+  IconData get sectionIcon => switch(widget.section) {
+    'Orders' => Icons.receipt_long_rounded,
+    'Payments' => Icons.payments_rounded,
+    'Store' => Icons.storefront_rounded,
+    'Plans' => Icons.workspace_premium_rounded,
+    'VCoin Management' => Icons.toll_rounded,
+    _ => Icons.dashboard_customize_rounded,
+  };
+
+  Color get sectionAccent => switch(widget.section) {
+    'Orders' => const Color(0xFFE58A42),
+    'Payments' => const Color(0xFF16A6A1),
+    'Store' => const Color(0xFF9B6BFF),
+    'Plans' => const Color(0xFF4C9B78),
+    'VCoin Management' => const Color(0xFFD7A93A),
+    _ => const Color(0xFF8B5CF6),
+  };
+
   @override
   Widget build(BuildContext context) {
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
         child: Row(children: [
-          Expanded(child: Text(widget.section,
+          Container(width:42,height:42,decoration:BoxDecoration(color:sectionAccent.withValues(alpha:.14),borderRadius:BorderRadius.circular(14)),child:Icon(sectionIcon,color:sectionAccent)),
+          const SizedBox(width:12),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(widget.section,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
+            Text(sectionDescription,style:Theme.of(context).textTheme.bodySmall?.copyWith(color:Theme.of(context).colorScheme.onSurfaceVariant),maxLines:2,overflow:TextOverflow.ellipsis),
+          ])),
+          IconButton.filledTonal(onPressed:load,tooltip:'Refresh',style:IconButton.styleFrom(foregroundColor:sectionAccent),icon:const Icon(Icons.refresh_rounded)),
+        ]),
+      ),
+      Expanded(child: Text(widget.section,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))),
           IconButton(onPressed: load, tooltip: 'Refresh', icon: const Icon(Icons.refresh_rounded)),
         ]),
