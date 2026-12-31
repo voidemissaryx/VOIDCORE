@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 class AdminModulePage extends StatelessWidget {
   final String title;
@@ -26,7 +25,7 @@ class AdminModulePage extends StatelessWidget {
             decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: .55), borderRadius: BorderRadius.circular(14),
               border: Border.all(color: scheme.outlineVariant.withValues(alpha: .5))),
             child: const Row(children: [
-              Icon(Symbols.info_outline_rounded, size: 20), SizedBox(width: 10),
+              Icon(Icons.info_outline_rounded, size: 20), SizedBox(width: 10),
               Expanded(child: Text('The Android screen is ready. Live records and management actions require the approved backend connection.')),
             ])),
         ],
