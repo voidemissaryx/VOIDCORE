@@ -343,9 +343,31 @@ class _CheckoutPageState extends State<CheckoutPage> {
   final _emailController=TextEditingController();
   final _promoController=TextEditingController();
   String _paymentMethod='card_to_card';
+  int _walletBalance=0;
+  bool _walletLoading=true;
   int _discount=0;
   bool _promoApplied=false;
   bool _submitting=false;
+
+  @override
+  void initState(){
+    super.initState();
+    if(widget.item['type']!='coin') _loadWallet(); else _walletLoading=false;
+  }
+
+  Future<void> _loadWallet() async {
+    try {
+      final user=await VoidcoreAuthService().currentUser();
+      final ownerId=(user?['id']??'').toString();
+      if(ownerId.isEmpty) throw Exception('Sign in to continue.');
+      final balance=await CommerceLocalStore.walletBalance(ownerId);
+      if(mounted)setState(()=>_walletBalance=balance);
+    } catch (_) {
+      // Balance is checked again by the server during checkout.
+    } finally {
+      if(mounted)setState(()=>_walletLoading=false);
+    }
+  }
 
   @override
   void dispose(){
@@ -420,10 +442,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
         builder:(dialogContext)=>AlertDialog(
           icon:const Icon(Icons.receipt_long_rounded,size:34),
           title:const Text('Order created'),
-          content:const Text(
-            'Your order has been saved with Pending payment status. '
-            'Card-to-card transfer instructions are not configured yet, so no bank details or payment confirmation are shown in the app.',
-          ),
+          content:Text(_paymentMethod=='buy_with_vcoin'
+            ? 'Payment completed successfully. ${((total+999)~/1000)} VCoins were deducted from your wallet and your subscription is active.'
+            : 'Your order has been saved with Pending payment status. Card-to-card transfer instructions are not configured yet, so no bank details or payment confirmation are shown in the app.'),
           actions:[
             FilledButton(
               onPressed:()=>Navigator.pop(dialogContext),
@@ -544,6 +565,33 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 title:'Card to Card',
                 subtitle:'Manual bank transfer',
               ),
+              if(widget.item['type']!='coin')...[
+                const SizedBox(height:10),
+                _PaymentMethodTile(
+                  selected:_paymentMethod=='buy_with_vcoin',
+                  onTap:(){
+                    if(_walletLoading)return;
+                    final requiredCoins=(total+999)~/1000;
+                    if(_walletBalance<requiredCoins){
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content:Text('Not enough VCoins in your wallet.')),
+                      );
+                      return;
+                    }
+                    setState(()=>_paymentMethod='buy_with_vcoin');
+                  },
+                  leading:Container(
+                    width:48,height:48,
+                    decoration:BoxDecoration(
+                      color:const Color(0xFFFFC857).withValues(alpha:.14),
+                      borderRadius:BorderRadius.circular(14),
+                    ),
+                    child:const Icon(Icons.toll_rounded,color:Color(0xFFFFC857),size:27),
+                  ),
+                  title:'Buy with VCoin',
+                  subtitle:_walletLoading?'Loading wallet balance...':'Balance: '+CommerceLocalStore.formatCount(_walletBalance)+' VCoins · Required: '+CommerceLocalStore.formatCount((total+999)~/1000)+' VCoins',
+                ),
+              ],
               const SizedBox(height:10),
               Opacity(
                 opacity:.38,
@@ -582,7 +630,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ),
           const SizedBox(height:12),
           Text(
-            'Zibal and Crypto payments are coming soon. Card-to-card orders remain pending until payment instructions and verification are configured.',
+            'Rate: 1,000 Toman = 1 VCoin. VCoin payments are available for subscriptions. Zibal and Crypto are coming soon; card-to-card orders remain pending until verified.',
             textAlign:TextAlign.center,
             style:Theme.of(context).textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant),
           ),
