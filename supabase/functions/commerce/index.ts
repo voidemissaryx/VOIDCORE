@@ -443,6 +443,34 @@ Deno.serve(async (req: Request) => {
       if (error) return actionError(error.message);
       return reply({ payments: data ?? [] });
     }
+    case "admin-delete-order": {
+      const denied = await requirePermission("manage_orders"); if (denied) return denied;
+      const orderId = String(body.orderId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(orderId)) return reply({ error: "Invalid order ID" }, 400);
+      const { data: order, error: readError } = await admin.from("store_orders")
+        .select("id,receipt_path").eq("id", orderId).maybeSingle();
+      if (readError) return actionError(readError.message);
+      if (!order) return reply({ error: "Order not found" }, 404);
+      const { error: deleteError } = await admin.from("store_orders").delete().eq("id", orderId);
+      if (deleteError) return actionError(deleteError.message);
+      if (order.receipt_path) {
+        const { error: storageError } = await admin.storage.from("payment-receipts").remove([order.receipt_path]);
+        if (storageError) console.error("[commerce] deleted order but receipt cleanup failed", storageError.message);
+      }
+      return reply({ success: true, deletedOrderId: orderId, linkedPaymentDeleted: true });
+    }
+    case "admin-delete-payment": {
+      const denied = await requirePermission("manage_payments"); if (denied) return denied;
+      const paymentId = String(body.paymentId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(paymentId)) return reply({ error: "Invalid payment ID" }, 400);
+      const { data: payment, error: readError } = await admin.from("store_payments")
+        .select("id").eq("id", paymentId).maybeSingle();
+      if (readError) return actionError(readError.message);
+      if (!payment) return reply({ error: "Payment not found" }, 404);
+      const { error } = await admin.from("store_payments").delete().eq("id", paymentId);
+      if (error) return actionError(error.message);
+      return reply({ success: true, deletedPaymentId: paymentId });
+    }
     case "admin-review-card-payment": {
       const denied = await requireAnyPermission(["manage_payments", "manage_orders"]); if (denied) return denied;
       const orderId = String(body.orderId ?? "");
