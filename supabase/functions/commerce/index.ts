@@ -81,8 +81,10 @@ Deno.serve(async (req: Request) => {
       const email = String(body.email ?? "").trim();
       const method = String(body.paymentMethod ?? "");
       const months = Number(body.months ?? 0);
+      const paymentReference = String(body.paymentReference ?? "").trim();
       if (!productId || fullName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-          !["card_to_card", "zibal", "crypto", "buy_with_vcoin"].includes(method) || ![0, 1, 3, 6, 12].includes(months)) {
+          !["card_to_card", "zibal", "crypto", "buy_with_vcoin"].includes(method) || ![0, 1, 3, 6, 12].includes(months) ||
+          (method === "card_to_card" && (paymentReference.length < 4 || paymentReference.length > 100))) {
         return reply({ error: "Invalid order details" }, 400);
       }
       const { data: product, error: productError } = await admin.from("store_products").select("*").eq("id", productId).eq("enabled", true).maybeSingle();
@@ -131,13 +133,15 @@ Deno.serve(async (req: Request) => {
       const orderPayload = {
         user_id: user.id, product_id: product.id, product_name: product.name,
         product_type: product.type, quantity: 1, months, full_name: fullName, email,
-        payment_method: method, original_price_toman: price, discount_toman: discount,
+        payment_method: method, payment_reference: method === "card_to_card" ? paymentReference : null,
+        original_price_toman: price, discount_toman: discount,
         final_price_toman: price - discount, status: "Pending payment", payment_status: "Awaiting payment",
       };
       const { data: order, error } = await admin.from("store_orders").insert(orderPayload).select("*").single();
       if (error) return reply({ error: error.message }, 400);
       const { error: paymentError } = await admin.from("store_payments").insert({
-        order_id: order.id, user_id: user.id, amount_toman: price - discount, method, status: "Awaiting payment",
+        order_id: order.id, user_id: user.id, amount_toman: price - discount, method,
+        payment_reference: paymentReference, status: "Awaiting payment",
       });
       if (paymentError) {
         await admin.from("store_orders").delete().eq("id", order.id);
@@ -173,6 +177,25 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await admin.from("store_orders").select("*").order("created_at", { ascending: false }).limit(300);
       if (error) return reply({ error: error.message }, 400);
       return reply({ orders: data ?? [] });
+    }
+    case "admin-payments": {
+      const denied = await requireAdmin(); if (denied) return denied;
+      const { data, error } = await admin.from("store_payments").select("*").order("created_at", { ascending: false }).limit(300);
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ payments: data ?? [] });
+    }
+    case "admin-review-card-payment": {
+      const denied = await requireAdmin(); if (denied) return denied;
+      const orderId = String(body.orderId ?? "");
+      const decision = String(body.decision ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(orderId) || !["approve", "reject"].includes(decision)) {
+        return reply({ error: "Invalid payment review request" }, 400);
+      }
+      const { data, error } = await admin.rpc("voidcore_review_card_payment", {
+        p_order_id: orderId, p_decision: decision, p_admin_id: user.id,
+      });
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ review: data });
     }
     case "connection-start": {
       const deviceId = String(body.deviceId ?? "");
