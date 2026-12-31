@@ -34,7 +34,7 @@ Deno.serve(async (req: Request) => {
     if (data?.role === "admin") return true;
     const { data: authUser } = await admin.auth.admin.getUserById(user.id);
     const permissions = authUser.user?.app_metadata?.voidcore_admin?.permissions;
-    return permissions?.full_access === true || permissions?.manage_accounts === true;
+    return permissions?.full_access === true || permissions?.manage_accounts === true || permissions?.manage_payments === true || permissions?.manage_orders === true || permissions?.manage_store === true || permissions?.manage_subscriptions === true;
   };
   const requireAdmin = async () => (await isAdmin()) ? null : reply({ error: "Administrator permission required" }, 403);
 
