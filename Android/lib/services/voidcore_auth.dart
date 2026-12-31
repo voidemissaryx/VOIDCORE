@@ -350,6 +350,25 @@ class VoidcoreAuthService {
 
   Future<String?> accessTokenForApi() => _getAccessToken();
 
+  /// Calls the authenticated commerce Edge Function. All commerce writes are
+  /// validated server-side; the client never writes wallet balances directly.
+  Future<Map<String, dynamic>> commerceRequest(Map<String, dynamic> body) async {
+    if (!isConfigured) throw Exception('Supabase is not configured in this build.');
+    final token = await _getAccessToken();
+    if (token == null) throw Exception('Sign in to continue.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/commerce'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    ).timeout(const Duration(seconds: 15));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception((data['error'] ?? 'Commerce request failed').toString());
+    }
+    return data;
+  }
+
+
   Future<Map<String, dynamic>> adminRequest(Map<String, dynamic> body) async {
     final token = await _getAccessToken();
     if (token == null) throw Exception('Sign in to continue.');
