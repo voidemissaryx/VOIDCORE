@@ -9,7 +9,6 @@ import 'admin_users_page.dart';
 import 'admin_services_page.dart';
 import 'admin_dns_page.dart';
 import 'tickets_page.dart';
-import 'admin_module_page.dart';
 import 'commerce_pages.dart';
 
 class AdminDashboardPage extends StatefulWidget {
