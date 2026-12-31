@@ -1910,7 +1910,6 @@ class _RedeemPageState extends State<RedeemPage>{
     const SizedBox(height:16),TextField(controller:controller,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'Gift card code',border:OutlineInputBorder())),
     const SizedBox(height:12),FilledButton(onPressed:busy?null:redeem,child:busy?const CircularProgressIndicator():const Text('Redeem')),
     if(message!=null)Padding(padding:const EdgeInsets.only(top:14),child:Text(message!,textAlign:TextAlign.center)),
-    const _CommerceNotice(),
   ]));
 }
 
