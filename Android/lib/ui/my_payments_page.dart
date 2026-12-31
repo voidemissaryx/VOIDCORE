@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'commerce_pages.dart';
+import '../services/voidcore_auth.dart';
 
 class MyPaymentsPage extends StatefulWidget {
   const MyPaymentsPage({super.key});
@@ -11,7 +12,9 @@ class _MyPaymentsPageState extends State<MyPaymentsPage> {
   @override void initState(){super.initState();_load();}
   Future<void> _load() async {
     final values=await CommerceLocalStore.records(CommerceLocalStore.paymentsKey);
-    if(mounted)setState(()=>payments=values);
+    final user=await VoidcoreAuthService().currentUser();
+    final id=(user?['id']??'guest').toString();
+    if(mounted)setState(()=>payments=values.where((e)=>e['ownerId']==id).toList());
   }
 
   @override Widget build(BuildContext context) {
