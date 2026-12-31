@@ -12,59 +12,111 @@ class CommerceLocalStore {
   static const redeemedKey = 'voidcore.store.redeemed.v1';
   static const walletBalancesKey = 'voidcore.store.wallets.v1';
   static const entitlementsKey = 'voidcore.store.entitlements.v1';
-  static List<Map<String,dynamic>> seed() => [
-    {'id':'c200','type':'coin','name':'200 VCoins','amount':200,'bonus':0,'price':0,'enabled':true},
-    {'id':'c500','type':'coin','name':'500 VCoins','amount':500,'bonus':0,'price':0,'enabled':true},
-    {'id':'c1000','type':'coin','name':'1,000 VCoins','amount':1000,'bonus':100,'price':0,'enabled':true},
-    {'id':'c2500','type':'coin','name':'2,500 VCoins','amount':2500,'bonus':250,'price':0,'enabled':true},
-    {'id':'plus','type':'sub','name':'VOIDCORE Plus','volume':'50 GB','prices':{'1':0,'3':0,'6':0,'12':0},'enabled':true},
-    {'id':'pro','type':'sub','name':'VOIDCORE Pro','volume':'150 GB','prices':{'1':0,'3':0,'6':0,'12':0},'enabled':true},
-  ];
-  static Future<List<Map<String,dynamic>>> products() async {
-    final p=await SharedPreferences.getInstance(); final raw=p.getString(productsKey);
-    if(raw==null){final v=seed();await p.setString(productsKey,jsonEncode(v));return v;}
-    try{return (jsonDecode(raw) as List).map((e)=>Map<String,dynamic>.from(e)).toList();}catch(_){return seed();}
+
+  static List<Map<String,dynamic>> _mapRows(dynamic value) =>
+      (value as List? ?? const []).whereType<Map>()
+          .map((e) => Map<String,dynamic>.from(e)).toList();
+
+  static Map<String,dynamic> _productFromServer(Map<String,dynamic> row) {
+    final coin = row['type'] == 'coin';
+    final prices = row['prices'] is Map
+        ? Map<String,dynamic>.from(row['prices'] as Map)
+        : <String,dynamic>{};
+    return {
+      'id': row['id'], 'type': coin ? 'coin' : 'sub', 'name': row['name'],
+      'amount': row['amount'] ?? 0, 'bonus': row['bonus'] ?? 0,
+      'price': row['price_toman'] ?? 0, 'volume': row['volume_label'] ?? _volumeLabel(row['volume_bytes']),
+      'volumeBytes': row['volume_bytes'] ?? 0, 'prices': prices,
+      'features': row['features'] ?? const [], 'enabled': row['enabled'] == true,
+    };
   }
-  static Future<void> save(List<Map<String,dynamic>> v) async {final p=await SharedPreferences.getInstance();await p.setString(productsKey,jsonEncode(v));}
-  static Future<List<Map<String,dynamic>>> records(String key) async {final p=await SharedPreferences.getInstance();try{return (jsonDecode(p.getString(key)??'[]') as List).map((e)=>Map<String,dynamic>.from(e)).toList();}catch(_){return [];}}
-  static Future<void> saveRecords(String key,List<Map<String,dynamic>> rows) async {final p=await SharedPreferences.getInstance();await p.setString(key,jsonEncode(rows));}
+
+  static String _volumeLabel(dynamic bytes) {
+    final n = (bytes as num?)?.toInt() ?? 0;
+    if (n <= 0) return '—';
+    final gb = n / 1073741824;
+    return '${gb.toStringAsFixed(gb == gb.roundToDouble() ? 0 : 1)} GB';
+  }
+
+  static Map<String,dynamic> _orderFromServer(Map<String,dynamic> row) => {
+    'id': row['id'], 'product': row['product_name'], 'ownerId': row['user_id'],
+    'fullName': row['full_name'], 'email': row['email'],
+    'paymentMethod': row['payment_method'], 'originalPrice': row['original_price_toman'],
+    'price': row['final_price_toman'], 'discount': row['discount_toman'],
+    'status': row['status'], 'paymentStatus': row['payment_status'],
+    'createdAt': row['created_at'],
+  };
+
+  static Map<String,dynamic> _paymentFromServer(Map<String,dynamic> row) => {
+    'id': row['order_id'], 'product': row['product_name'] ?? 'Payment',
+    'ownerId': row['user_id'], 'price': row['amount_toman'],
+    'paymentMethod': row['method'], 'status': row['status'],
+    'createdAt': row['created_at'],
+  };
+
+  static Future<List<Map<String,dynamic>>> products() async {
+    final data = await VoidcoreAuthService().commerceRequest({'action':'products'});
+    return _mapRows(data['products']).map(_productFromServer).toList();
+  }
+
+  static Future<void> save(List<Map<String,dynamic>> rows) async {
+    final auth = VoidcoreAuthService();
+    for (final item in rows) {
+      final coin = item['type'] == 'coin';
+      await auth.commerceRequest({'action':'admin-save-product','product':{
+        'id': item['id'], 'type': coin ? 'coin' : 'subscription',
+        'name': item['name'], 'amount': item['amount'] ?? 0,
+        'bonus': item['bonus'] ?? 0, 'price_toman': item['price'] ?? 0,
+        'volume_bytes': item['volumeBytes'] ?? _parseVolume(item['volume']),
+        'prices': item['prices'] ?? {}, 'features': item['features'] ?? [],
+        'enabled': item['enabled'] != false,
+      }});
+    }
+  }
+
+  static int _parseVolume(dynamic value) {
+    final text = (value ?? '').toString().toUpperCase().replaceAll('GB','').trim();
+    final gb = double.tryParse(text) ?? 0;
+    return (gb * 1073741824).round();
+  }
+
+  static Future<List<Map<String,dynamic>>> records(String key) async {
+    final auth = VoidcoreAuthService();
+    if (key == ordersKey) {
+      final data = await auth.commerceRequest({'action':'my-orders'});
+      return _mapRows(data['orders']).map(_orderFromServer).toList();
+    }
+    if (key == paymentsKey) {
+      final data = await auth.commerceRequest({'action':'my-payments'});
+      return _mapRows(data['payments']).map(_paymentFromServer).toList();
+    }
+    // Gift cards and promo management are moved in the next commerce migration step.
+    throw Exception('This commerce record type is not connected to Supabase yet.');
+  }
+
+  static Future<void> saveRecords(String key,List<Map<String,dynamic>> rows) async {
+    throw Exception('Local commerce writes are disabled. This record type needs its Supabase endpoint.');
+  }
+
   static String normalizeCode(String value)=>value.trim().toUpperCase().replaceAll(' ','');
   static String formatCount(dynamic value){
     final number=(value as num?)?.toInt()??0;
-    return number.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(_)=>',');
+    return number.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(_)=>',');
   }
+
   static Future<int> walletBalance(String ownerId) async {
-    final wallets=await records(walletBalancesKey);
-    final index=wallets.indexWhere((e)=>e['ownerId']==ownerId);
-    return index<0?0:(wallets[index]['balance'] as num?)?.toInt()??0;
+    final data = await VoidcoreAuthService().commerceRequest({'action':'wallet'});
+    return (data['balance'] as num?)?.toInt() ?? 0;
   }
+
   static Future<Map<String,dynamic>?> redeemGiftCard(String code,String ownerId) async {
-    final cards=await records(giftCardsKey);final redeemed=await records(redeemedKey);final normalized=normalizeCode(code);
-    final index=cards.indexWhere((e)=>normalizeCode((e['code']??'').toString())==normalized&&e['enabled']!=false);
-    if(index<0)return {'error':'کد هدیه معتبر نیست یا غیرفعال شده است'};
-    final card=cards[index];final used=(card['used'] as num?)?.toInt()??0;final limit=(card['limit'] as num?)?.toInt()??1;
-    if(used>=limit)return {'error':'ظرفیت استفاده از این کد تمام شده است'};
-    if(redeemed.any((e)=>e['code']==normalized&&e['ownerId']==ownerId))return {'error':'این کد قبلاً توسط این حساب استفاده شده است'};
-    cards[index]={...card,'used':used+1};redeemed.insert(0,{'code':normalized,'ownerId':ownerId,'at':DateTime.now().toIso8601String()});
-    if(card['rewardType']=='coins'){
-      final wallets=await records(walletBalancesKey);final i=wallets.indexWhere((e)=>e['ownerId']==ownerId);
-      if(i<0){wallets.add({'ownerId':ownerId,'balance':(card['amount'] as num?)?.toInt()??0});}
-      else{wallets[i]={...wallets[i],'balance':((wallets[i]['balance'] as num?)?.toInt()??0)+((card['amount'] as num?)?.toInt()??0)};}
-      await saveRecords(walletBalancesKey,wallets);
-    }else{
-      final entitlements=await records(entitlementsKey);final days=(card['days'] as num?)?.toInt()??30;
-      final now=DateTime.now();final i=entitlements.indexWhere((e)=>e['ownerId']==ownerId);
-      final entitlement={'ownerId':ownerId,'name':card['name'],'volume':card['volume'],'days':days,'activatedAt':now.toIso8601String(),'expiresAt':now.add(Duration(days:days)).toIso8601String()};
-      if(i<0){entitlements.add(entitlement);}else{entitlements[i]=entitlement;}
-      await saveRecords(entitlementsKey,entitlements);
-    }
-    await saveRecords(giftCardsKey,cards);await saveRecords(redeemedKey,redeemed);return card;
+    throw Exception('Gift card redemption is not connected to Supabase yet.');
   }
+
   static Future<Map<String,dynamic>?> findPromo(String code) async {
-    final promos=await records(promoCodesKey);final normalized=normalizeCode(code);
-    for(final promo in promos){if(normalizeCode((promo['code']??'').toString())==normalized&&promo['enabled']!=false){final expiry=DateTime.tryParse((promo['expiresAt']??'').toString());if(expiry!=null&&expiry.isBefore(DateTime.now()))return null;final used=(promo['used'] as num?)?.toInt()??0;final limit=(promo['limit'] as num?)?.toInt()??0;if(limit>0&&used>=limit)return null;return promo;}}
-    return null;
+    throw Exception('Promo codes are not connected to Supabase yet.');
   }
+
   static Future<void> addOrder(
     Map<String,dynamic> item,
     int months,
@@ -76,49 +128,11 @@ class CommerceLocalStore {
     required int finalPrice,
     String? promoCode,
   }) async {
-    final p=await SharedPreferences.getInstance();
-    final list=await records(ordersKey);
-    final prices=item['prices'] as Map?;
-    final rawPrice=months==0?item['price']:(prices?[months.toString()]);
-    final originalPrice=(rawPrice as num? ?? 0).toInt();
-    final orderId='VC-'+DateTime.now().millisecondsSinceEpoch.toString();
-    final now=DateTime.now().toIso8601String();
-    list.insert(0,{
-      'id':orderId,
-      'product':item['name'],
-      'ownerId':ownerId,
-      'fullName':fullName.trim(),
-      'email':email.trim(),
+    await VoidcoreAuthService().commerceRequest({
+      'action':'create-order', 'productId':item['id'], 'months':months,
+      'fullName':fullName.trim(), 'email':email.trim(),
       'paymentMethod':paymentMethod,
-      'originalPrice':originalPrice,
-      'price':finalPrice,
-      'discount':discount,
-      'status':'Pending payment',
-      'paymentStatus':'Awaiting payment',
-      'createdAt':now,
     });
-    await p.setString(ordersKey,jsonEncode(list));
-    if(promoCode!=null && promoCode.isNotEmpty){
-      final promos=await records(promoCodesKey);
-      final i=promos.indexWhere((e)=>normalizeCode((e['code']??'').toString())==normalizeCode(promoCode));
-      if(i>=0){
-        final v=Map<String,dynamic>.from(promos[i]);
-        v['used']=((v['used'] as num?)?.toInt()??0)+1;
-        promos[i]=v;
-        await saveRecords(promoCodesKey,promos);
-      }
-    }
-    final payments=await records(paymentsKey);
-    payments.insert(0,{
-      'id':orderId,
-      'product':item['name'],
-      'ownerId':ownerId,
-      'price':finalPrice,
-      'paymentMethod':paymentMethod,
-      'status':'Awaiting payment',
-      'createdAt':now,
-    });
-    await p.setString(paymentsKey,jsonEncode(payments));
   }
 }
 
