@@ -1,6 +1,10 @@
 package com.bpb
 
+import android.content.Context
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Per-second traffic, split into proxied and direct, sampled from Xray's outbound stats.
@@ -42,7 +46,7 @@ object TrafficMeter {
     }
 
     /** Reads (and thereby resets) Xray's counters; call once per second while connected. */
-    fun sample() {
+    fun sample(context: Context) {
         val raw = try {
             CoreManager.controller.outboundTraffic()
         } catch (e: Exception) {
@@ -71,6 +75,32 @@ object TrafficMeter {
         val sample = Sample(proxyUp, proxyDown, directUp, directDown)
         rate = sample
         total += sample
+        recordDailyUsage(context, sample)
+    }
+
+    private const val USAGE_PREFS = "voidcore_traffic_usage"
+    private const val USAGE_PREFIX = "daily_bytes_"
+
+    /** Current Iranian calendar-day key (Iran is UTC+03:30). */
+    private fun iranDayKey(): String {
+        val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        formatter.timeZone = TimeZone.getTimeZone("GMT+03:30")
+        return formatter.format(Date())
+    }
+
+    @Synchronized
+    private fun recordDailyUsage(context: Context, sample: Sample) {
+        val prefs = context.getSharedPreferences(USAGE_PREFS, Context.MODE_PRIVATE)
+        val key = USAGE_PREFIX + iranDayKey()
+        val consumed = sample.proxyUp + sample.proxyDown + sample.directUp + sample.directDown
+        if (consumed <= 0L) return
+        prefs.edit().putLong(key, prefs.getLong(key, 0L) + consumed).apply()
+    }
+
+    @Synchronized
+    fun dailyUsageBytes(context: Context): Long {
+        val prefs = context.getSharedPreferences(USAGE_PREFS, Context.MODE_PRIVATE)
+        return prefs.getLong(USAGE_PREFIX + iranDayKey(), 0L).coerceAtLeast(0L)
     }
 
     /** 1536 → "1.5 KB", like the app's formatBytes. */
