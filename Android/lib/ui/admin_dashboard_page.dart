@@ -9,6 +9,7 @@ import 'admin_users_page.dart';
 import 'admin_services_page.dart';
 import 'admin_dns_page.dart';
 import 'tickets_page.dart';
+import 'admin_module_page.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   const AdminDashboardPage({super.key});
@@ -119,6 +120,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         badgeCount: _unreadMessageCount,
       ));
     }
+    if (_can('manage_store')) sections.add(_AdminSection('Store', 'Store & Finance', Symbols.storefront_rounded,
+      const AdminModulePage(title: 'Store', description: 'Manage store products, categories, images and pricing.', icon: Symbols.storefront_rounded)));
+    if (_can('manage_payments')) sections.add(_AdminSection('Payments', 'Store & Finance', Symbols.payments_rounded,
+      const AdminModulePage(title: 'Payments', description: 'Review payment receipts and manage payment decisions.', icon: Symbols.payments_rounded)));
+    if (_can('manage_orders')) sections.add(_AdminSection('Orders', 'Store & Finance', Symbols.receipt_long_rounded,
+      const AdminModulePage(title: 'Orders', description: 'Review customer orders, approve or reject requests and inspect order history.', icon: Symbols.receipt_long_rounded)));
+    if (_can('manage_wallet')) sections.add(_AdminSection('VCoin Management', 'Store & Finance', Symbols.toll_rounded,
+      const AdminModulePage(title: 'VCoin Management', description: 'Manage wallet balances and inspect VCoin transaction history.', icon: Symbols.toll_rounded)));
+    if (_can('manage_subscriptions')) sections.add(_AdminSection('Subscriptions', 'Store & Finance', Symbols.card_membership_rounded,
+      const AdminModulePage(title: 'Subscriptions', description: 'Review active plans, expiration dates and subscription history.', icon: Symbols.card_membership_rounded)));
+    if (_can('view_analytics')) sections.add(_AdminSection('Analytics', 'System', Symbols.query_stats_rounded,
+      const AdminModulePage(title: 'Analytics', description: 'View sales, revenue, orders and user activity reports.', icon: Symbols.query_stats_rounded)));
     return sections;
   }
 
