@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import '../services/voidcore_auth.dart';
 
 class CommerceLocalStore {
@@ -42,7 +43,7 @@ class CommerceLocalStore {
     'paymentMethod': row['payment_method'], 'originalPrice': row['original_price_toman'],
     'price': row['final_price_toman'], 'discount': row['discount_toman'],
     'status': row['status'], 'paymentStatus': row['payment_status'],
-    'paymentReference': row['payment_reference'], 'createdAt': row['created_at'],
+    'paymentReference': row['payment_reference'], 'receiptUrl': row['receipt_url'], 'createdAt': row['created_at'],
   };
 
   static Map<String,dynamic> _paymentFromServer(Map<String,dynamic> row) => {
@@ -231,11 +232,13 @@ class CommerceLocalStore {
     required int finalPrice,
     String? promoCode,
     required String paymentReference,
+    String? receiptPath,
   }) async {
     await VoidcoreAuthService().commerceRequest({
       'action':'create-order', 'productId':item['id'], 'months':months,
       'fullName':fullName.trim(), 'email':email.trim(),
       'paymentMethod':paymentMethod, 'paymentReference':paymentReference.trim(),
+      'receiptPath':receiptPath,
       'promoCode':promoCode,
     });
   }
@@ -505,6 +508,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
   final _emailController=TextEditingController();
   final _promoController=TextEditingController();
   final _paymentReferenceController=TextEditingController();
+  Uint8List? _receiptBytes;
+  String? _receiptName;
+  String? _receiptMime;
   String _paymentMethod='card_to_card';
   int _walletBalance=0;
   bool _walletLoading=true;
@@ -570,6 +576,39 @@ class _CheckoutPageState extends State<CheckoutPage> {
     });
   }
 
+  Future<void> _pickReceipt() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+        withData: true,
+        allowMultiple: false,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.single;
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) throw Exception('Could not read the selected image.');
+      if (bytes.length > 5 * 1024 * 1024) throw Exception('Receipt image must be 5 MB or smaller.');
+      final ext = (file.extension ?? '').toLowerCase();
+      final mime = switch (ext) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => '',
+      };
+      if (mime.isEmpty) throw Exception('Choose a JPG, PNG, or WEBP image.');
+      if (mounted) setState(() {
+        _receiptBytes = bytes;
+        _receiptName = file.name;
+        _receiptMime = mime;
+      });
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not select receipt: $error')),
+      );
+    }
+  }
+
   Future<void> _submit() async {
     final fullName=_nameController.text.trim();
     final email=_emailController.text.trim();
@@ -596,10 +635,23 @@ class _CheckoutPageState extends State<CheckoutPage> {
       );
       return;
     }
+    if(_paymentMethod=='card_to_card' && _receiptBytes==null){
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Upload the bank transfer receipt image.')),
+      );
+      return;
+    }
     setState(()=>_submitting=true);
     try{
       final user=await VoidcoreAuthService().currentUser();
-      final ownerId=(user?['id']??'guest').toString();
+      final ownerId=(user?['id']??'').toString();
+      if (_paymentMethod=='card_to_card' && ownerId.isEmpty) throw Exception('Sign in to upload a payment receipt.');
+      String? receiptPath;
+      if (_paymentMethod=='card_to_card') {
+        final safeName = (_receiptName ?? 'receipt').replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+        receiptPath = '$ownerId/${DateTime.now().microsecondsSinceEpoch}_$safeName';
+        await VoidcoreAuthService().uploadPaymentReceipt(receiptPath, _receiptBytes!, _receiptMime!);
+      }
       await CommerceLocalStore.addOrder(
         widget.item,
         widget.months,
@@ -611,6 +663,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         finalPrice:total,
         promoCode:_promoApplied?_promoController.text.trim():null,
         paymentReference:_paymentMethod=='card_to_card'?paymentReference:'',
+        receiptPath:receiptPath,
       );
       if(!mounted)return;
       await showDialog<void>(
@@ -769,6 +822,33 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 ),
               ],
               if(_paymentMethod=='card_to_card')...[
+                const SizedBox(height:14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest.withValues(alpha:.45),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: scheme.outlineVariant.withValues(alpha:.55)),
+                  ),
+                  child: Row(children:[
+                    Icon(_receiptBytes==null?Icons.add_photo_alternate_outlined:Icons.image_rounded,color:scheme.primary,size:25),
+                    const SizedBox(width:10),
+                    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      Text(_receiptName??'Payment receipt image',style:const TextStyle(fontWeight:FontWeight.w800)),
+                      Text(_receiptBytes==null?'JPG, PNG or WEBP · Max 5 MB':'Receipt attached and ready to upload',style:Theme.of(context).textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant)),
+                    ])),
+                    if(_receiptBytes!=null) IconButton(
+                      tooltip:'Remove receipt',
+                      onPressed:_submitting?null:()=>setState(()=>_receiptBytes=null),
+                      icon:const Icon(Icons.close_rounded),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed:_submitting?null:_pickReceipt,
+                      icon:const Icon(Icons.upload_file_rounded,size:18),
+                      label:Text(_receiptBytes==null?'Upload':'Change'),
+                    ),
+                  ]),
+                ),
                 const SizedBox(height:14),
                 TextField(
                   controller:_paymentReferenceController,
@@ -1186,6 +1266,17 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
               Text('${order['paymentMethod']} · ${order['paymentStatus'] ?? order['status']}'),
               if ((order['paymentReference'] ?? '').toString().isNotEmpty)
                 SelectableText('Reference: ${order['paymentReference']}'),
+              if ((order['receiptUrl'] ?? '').toString().isNotEmpty) ...[
+                const SizedBox(height:8),
+                Align(
+                  alignment:Alignment.centerLeft,
+                  child:OutlinedButton.icon(
+                    onPressed:()=>_showReceipt(order['receiptUrl'].toString()),
+                    icon:const Icon(Icons.receipt_long_rounded),
+                    label:const Text('View payment receipt'),
+                  ),
+                ),
+              ],
               if ((order['fullName'] ?? '').toString().isNotEmpty)
                 Text('${order['fullName']} · ${order['email']}'),
               if (order['paymentMethod'] == 'card_to_card' && order['paymentStatus'] == 'Awaiting payment') ...[
@@ -1208,6 +1299,48 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
             ]),
           )),
       ]);
+
+  Future<void> _showReceipt(String url) async {
+    await showDialog<void>(
+      context:context,
+      barrierColor:Colors.black.withValues(alpha:.92),
+      builder:(dialogContext)=>Dialog(
+        backgroundColor:Colors.black,
+        insetPadding:const EdgeInsets.all(12),
+        child:SizedBox(
+          width:double.infinity,
+          height:MediaQuery.of(dialogContext).size.height*.82,
+          child:Stack(children:[
+            Positioned.fill(
+              child:InteractiveViewer(
+                minScale:.7,
+                maxScale:5,
+                child:Image.network(
+                  url,
+                  fit:BoxFit.contain,
+                  loadingBuilder:(context,child,progress)=>progress==null?child:const Center(child:CircularProgressIndicator()),
+                  errorBuilder:(context,error,stack)=>const Center(child:Text('Could not load receipt image.',style:TextStyle(color:Colors.white))),
+                ),
+              ),
+            ),
+            Positioned(
+              top:8,
+              right:8,
+              child:Material(
+                color:Colors.black.withValues(alpha:.7),
+                shape:const CircleBorder(),
+                child:IconButton(
+                  tooltip:'Close receipt',
+                  onPressed:()=>Navigator.of(dialogContext).pop(),
+                  icon:const Icon(Icons.close_rounded,color:Colors.white),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 
   Future<void> _review(Map<String,dynamic> order, String decision) async {
     final id = (order['id'] ?? '').toString();
