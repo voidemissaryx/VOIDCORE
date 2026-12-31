@@ -8,9 +8,7 @@ import '../models/settings.dart';
 import '../state/app_state.dart';
 import 'chip_menu.dart';
 import 'connection_card.dart';
-import 'connection_history_page.dart';
 import 'format.dart';
-import 'log_page.dart';
 import 'settings_page.dart';
 import 'ip_changer_page.dart';
 import 'dns_page.dart';
@@ -30,7 +28,7 @@ import '../services/ticket_service.dart';
 import '../services/vpn_channel.dart';
 import '../widgets/account_avatar.dart';
 
-enum _AppSection { voidCore, v2rayNg, dnsChanger, ticket }
+enum _AppSection { voidCore, v2rayNg, dnsChanger, ticket, store }
 enum _DrawerTool { ticket, ipChanger }
 
 class HomePage extends StatefulWidget {
@@ -190,6 +188,16 @@ class _HomePageState extends State<HomePage> {
                   _refreshUnreadTicketCount();
                 },
               ),
+              _WorkspaceButton(
+                title: 'Store',
+                subtitle: 'Plans, VCoins & purchases',
+                icon: Symbols.storefront_rounded,
+                selected: _section == _AppSection.store,
+                onTap: () {
+                  setState(() { _section = _AppSection.store; _selectedDrawerTool = null; });
+                  Navigator.pop(context);
+                },
+              ),
               ListTile(
                 tileColor: theme.brightness == Brightness.dark ? Colors.white.withValues(alpha: .055) : scheme.surfaceContainerLow,
                 selected: _selectedDrawerTool == _DrawerTool.ipChanger,
@@ -289,9 +297,7 @@ class _HomePageState extends State<HomePage> {
           )),
         ),
         centerTitle: _section != _AppSection.voidCore,
-        title: _section == _AppSection.voidCore
-          ? const Text('VOIDCORE', maxLines: 1, overflow: TextOverflow.ellipsis)
-          : Text(_section == _AppSection.v2rayNg ? 'V2RayNG' : _section == _AppSection.dnsChanger ? 'DNS Changer' : 'Support Tickets', maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(_section == _AppSection.voidCore ? 'VOIDCORE' : _section == _AppSection.v2rayNg ? 'V2RayNG' : _section == _AppSection.dnsChanger ? 'DNS Changer' : _section == _AppSection.store ? 'Store' : 'Support Tickets', maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: _section == _AppSection.ticket ? [] : _section == _AppSection.voidCore ? [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 9),
@@ -330,11 +336,7 @@ class _HomePageState extends State<HomePage> {
 
           ChipMenu(values: AppMode.values, selected: state.device.appMode, label: (v) => v == AppMode.proxy ? 'Proxy mode' : 'VPN mode', onSelected: state.setAppMode, enabled: !state.isBusy),
           const SizedBox(width: 4),
-          IconButton(tooltip: state.appearanceText('navigation', 'connectionHistory', 'Connection history'), icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
-          IconButton(tooltip: state.appearanceText('navigation', 'logs', 'Logs'), icon: const Icon(Symbols.bug_report_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LogPage()))),
           IconButton(tooltip: state.appearanceText('navigation', 'settingsLabel', 'Settings'), icon: const Icon(Symbols.settings_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()))),
-        ] : _section == _AppSection.v2rayNg ? [
-          IconButton(tooltip: 'Connection history', icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
         ] : [],
       ),
       body: AnimatedSwitcher(
@@ -354,7 +356,9 @@ class _HomePageState extends State<HomePage> {
         ),
         child: _section == _AppSection.ticket
             ? const TicketInboxPage(key: ValueKey('workspace-ticket'), showAppBar: false)
-            : _section == _AppSection.v2rayNg
+            : _section == _AppSection.store
+                ? const StorePage(key: ValueKey('workspace-store'), showAppBar: false)
+                : _section == _AppSection.v2rayNg
             ? const V2rayNgPage(key: ValueKey('workspace-v2ray'))
             : _section == _AppSection.dnsChanger
                 ? const DnsPage(key: ValueKey('workspace-dns'), showAppBar: false)
@@ -547,7 +551,7 @@ class _WorkspaceButton extends StatelessWidget {
     final background = selected
         ? scheme.primary
         : theme.brightness == Brightness.dark
-            ? Colors.white.withValues(alpha: darkTones[title == 'VOIDCORE' ? 0 : title == 'V2RayNG' ? 1 : title == 'DNS Changer' ? 2 : 3])
+            ? Colors.white.withValues(alpha: darkTones[title == 'VOIDCORE' ? 0 : title == 'V2RayNG' ? 1 : title == 'DNS Changer' ? 2 : title == 'Ticket' ? 3 : 1])
             : scheme.surfaceContainerLow;
     final foreground = selected ? scheme.onPrimary : scheme.onSurface;
     return Padding(
