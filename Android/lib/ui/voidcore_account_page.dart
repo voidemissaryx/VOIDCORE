@@ -426,6 +426,16 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CfAccountsPage()))),
                   const Divider(height: 1),
                   ListTile(
+                    leading: Icon(Symbols.card_giftcard_rounded, color: scheme.primary),
+                    title: const Text('Redeem', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Redeem a VOIDCORE gift card code'),
+                    trailing: const Icon(Symbols.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const RedeemPage()),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
                     leading: Icon(Symbols.shopping_bag_rounded, color: scheme.primary),
                     title: const Text('My Orders', style: TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: const Text('View your order drafts on this device'),
