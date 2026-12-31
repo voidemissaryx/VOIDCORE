@@ -93,8 +93,9 @@ class CommerceLocalStore {
       final data = await auth.commerceRequest({'action':'my-payments'});
       return _mapRows(data['payments']).map(_paymentFromServer).toList();
     }
-    // Gift cards and promo management are moved in the next commerce migration step.
-    throw Exception('This commerce record type is not connected to Supabase yet.');
+    if (key == giftCardsKey) return adminGiftCards();
+    if (key == promoCodesKey) return adminPromoCodes();
+    throw Exception('Unsupported commerce record type: $key');
   }
 
   static Future<List<Map<String,dynamic>>> adminRecords(String key) async {
@@ -1324,7 +1325,7 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
       ]);
 }
 
-class _CommerceNotice extends StatelessWidget{const _CommerceNotice();@override Widget build(BuildContext context)=>Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.5),borderRadius:BorderRadius.circular(13)),child:const Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(Icons.info_outline_rounded,size:19),SizedBox(width:9),Expanded(child:Text('Gift card and promo code tools are still being connected. Live orders, payments, and VCoin balances are processed securely on the server.'))]));}
+class _CommerceNotice extends StatelessWidget{const _CommerceNotice();@override Widget build(BuildContext context)=>Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.5),borderRadius:BorderRadius.circular(13)),child:const Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(Icons.info_outline_rounded,size:19),SizedBox(width:9),Expanded(child:Text('Store products, orders, payments, VCoin wallets, gift cards, and promo codes are managed through the secure server API.'))]));}
 
 class MyOrdersPage extends StatefulWidget {
   const MyOrdersPage({super.key});
@@ -1344,11 +1345,26 @@ class RedeemPage extends StatefulWidget {
 class _RedeemPageState extends State<RedeemPage>{
   final controller=TextEditingController();bool busy=false;String? message;
   @override void dispose(){controller.dispose();super.dispose();}
-  Future<void> redeem()async{
-    final code=controller.text.trim();if(code.isEmpty)return;
-    setState(()=>busy=true);final user=await VoidcoreAuthService().currentUser();final id=(user?['id']??'guest').toString();
-    final result=await CommerceLocalStore.redeemGiftCard(code,id);
-    if(!mounted)return;setState(() { busy=false; message=result?['error']?.toString()??(result?['rewardType']=='coins'?'Added ${CommerceLocalStore.formatCount(result?['amount'])} VCoins to the local wallet':'Plan ${result?['name']} · ${result?['volume']} · ${result?['days']} days activated'); }); 
+  Future<void> redeem() async {
+    final code = controller.text.trim();
+    if (code.isEmpty) return;
+    setState(() { busy = true; message = null; });
+    try {
+      final user = await VoidcoreAuthService().currentUser();
+      final ownerId = (user?['id'] ?? '').toString();
+      if (ownerId.isEmpty) throw Exception('Sign in to redeem a gift card.');
+      final result = await CommerceLocalStore.redeemGiftCard(code, ownerId);
+      if (!mounted) return;
+      if (result == null) throw Exception('Gift card redemption returned no result.');
+      setState(() {
+        busy = false;
+        message = result['rewardType'] == 'coins'
+          ? 'Added ${CommerceLocalStore.formatCount(result['amount'])} VCoins. New balance: ${CommerceLocalStore.formatCount(result['balance'])}.'
+          : 'Plan ${result['name']} · ${CommerceLocalStore.formatCount(result['volume'])} bytes · ${result['days']} days activated.';
+      });
+    } catch (error) {
+      if (mounted) setState(() { busy = false; message = error.toString().replaceFirst('Exception: ', ''); });
+    }
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Redeem Gift Card')),body:ListView(padding:const EdgeInsets.all(20),children:[
     const Icon(Icons.card_giftcard_rounded,size:54),const SizedBox(height:18),
