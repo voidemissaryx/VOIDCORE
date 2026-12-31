@@ -61,6 +61,70 @@ Deno.serve(async (req: Request) => {
   };
 
   switch (body.action) {
+    case "payment-settings": {
+      const { data, error } = await admin.from("store_payment_settings")
+        .select("id,card_number,cardholder_name,card_color,bank_logo_path,updated_at")
+        .eq("id", 1).maybeSingle();
+      if (error) return actionError(error.message);
+      if (!data) return reply({ settings: null });
+      let bankLogoUrl: string | null = null;
+      if (data.bank_logo_path) {
+        const { data: signed, error: signError } = await admin.storage
+          .from("store-assets").createSignedUrl(data.bank_logo_path, 3600);
+        if (signError) return actionError(signError.message);
+        bankLogoUrl = signed?.signedUrl ?? null;
+      }
+      return reply({ settings: { ...data, bank_logo_url: bankLogoUrl } });
+    }
+    case "admin-save-payment-settings": {
+      const denied = await requirePermission("manage_store"); if (denied) return denied;
+      const cardNumber = String(body.cardNumber ?? "").replace(/\\D/g, "");
+      const cardholderName = String(body.cardholderName ?? "").trim();
+      const cardColor = String(body.cardColor ?? "");
+      const logoBase64 = String(body.logoBase64 ?? "");
+      const logoMime = String(body.logoMime ?? "");
+      if (!/^\\d{16}$/.test(cardNumber) || cardholderName.length < 2 ||
+          cardholderName.length > 100 || !/^#[0-9A-Fa-f]{6}$/.test(cardColor)) {
+        return reply({ error: "Enter a valid 16-digit card number, cardholder name, and card color" }, 400);
+      }
+      const { data: current, error: currentError } = await admin.from("store_payment_settings")
+        .select("bank_logo_path").eq("id", 1).maybeSingle();
+      if (currentError) return actionError(currentError.message);
+      let bankLogoPath = current?.bank_logo_path ?? null;
+      if (logoBase64) {
+        if (logoBase64.length > 3 * 1024 * 1024 ||
+            !["image/jpeg", "image/png", "image/webp"].includes(logoMime)) {
+          return reply({ error: "Bank logo must be a JPG, PNG, or WEBP image up to 2 MB" }, 400);
+        }
+        let binary: string;
+        try { binary = atob(logoBase64); } catch { return reply({ error: "Invalid bank logo image data" }, 400); }
+        if (!binary.length || binary.length > 2 * 1024 * 1024) {
+          return reply({ error: "Bank logo must be a valid image up to 2 MB" }, 400);
+        }
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const extension = logoMime === "image/jpeg" ? "jpg" : logoMime === "image/png" ? "png" : "webp";
+        bankLogoPath = "bank-card/logo-" + crypto.randomUUID() + "." + extension;
+        const { error: uploadError } = await admin.storage.from("store-assets").upload(
+          bankLogoPath, bytes, { contentType: logoMime, cacheControl: "3600", upsert: false },
+        );
+        if (uploadError) return actionError(uploadError.message);
+      }
+      const { data, error } = await admin.from("store_payment_settings").upsert({
+        id: 1, card_number: cardNumber, cardholder_name: cardholderName,
+        card_color: cardColor, bank_logo_path: bankLogoPath, updated_by: user.id,
+        updated_at: new Date().toISOString(),
+      }).select("id,card_number,cardholder_name,card_color,bank_logo_path,updated_at").single();
+      if (error) return actionError(error.message);
+      let bankLogoUrl: string | null = null;
+      if (data.bank_logo_path) {
+        const { data: signed, error: signError } = await admin.storage
+          .from("store-assets").createSignedUrl(data.bank_logo_path, 3600);
+        if (signError) return actionError(signError.message);
+        bankLogoUrl = signed?.signedUrl ?? null;
+      }
+      return reply({ settings: { ...data, bank_logo_url: bankLogoUrl } });
+    }
     case "products": {
       const { data, error } = await admin.from("store_products").select("*").eq("enabled", true).order("sort_order");
       if (error) return actionError(error.message);
@@ -103,12 +167,10 @@ Deno.serve(async (req: Request) => {
       const email = String(body.email ?? "").trim();
       const method = String(body.paymentMethod ?? "");
       const months = Number(body.months ?? 0);
-      const paymentReference = String(body.paymentReference ?? "").trim();
       const receiptPath = String(body.receiptPath ?? "").trim();
       if (!productId || fullName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
           !["card_to_card", "zibal", "crypto", "buy_with_vcoin"].includes(method) || ![0, 1, 3, 6, 12].includes(months) ||
-          (method === "card_to_card" && (paymentReference.length < 4 || paymentReference.length > 100 ||
-            !receiptPath.startsWith(user.id + "/") || receiptPath.length > 500))) {
+          (method === "card_to_card" && (!receiptPath.startsWith(user.id + "/") || receiptPath.length > 500))) {
         return reply({ error: "Invalid order details or missing payment receipt" }, 400);
       }
       if (method === "card_to_card") {
@@ -164,7 +226,7 @@ Deno.serve(async (req: Request) => {
       const orderPayload = {
         user_id: user.id, product_id: product.id, product_name: product.name,
         product_type: product.type, quantity: 1, months, full_name: fullName, email,
-        payment_method: method, payment_reference: method === "card_to_card" ? paymentReference : null,
+        payment_method: method,
         receipt_path: method === "card_to_card" ? receiptPath : null,
         original_price_toman: price, discount_toman: discount,
         final_price_toman: price - discount, status: "Pending payment", payment_status: "Awaiting payment",
@@ -173,7 +235,7 @@ Deno.serve(async (req: Request) => {
       if (error) return actionError(error.message);
       const { error: paymentError } = await admin.from("store_payments").insert({
         order_id: order.id, user_id: user.id, amount_toman: price - discount, method,
-        payment_reference: paymentReference, status: "Awaiting payment",
+        status: "Awaiting payment",
       });
       if (paymentError) {
         await admin.from("store_orders").delete().eq("id", order.id);
