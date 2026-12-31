@@ -311,6 +311,18 @@ Deno.serve(async (req: Request) => {
       if (error) return actionError(error.message);
       return reply({ giftCard: data });
     }
+    case "admin-delete-gift-card": {
+      const denied = await requirePermission("manage_store"); if (denied) return denied;
+      const code = String(body.code ?? "").trim().toUpperCase().replaceAll(" ", "");
+      if (!/^[A-Z0-9_-]{3,64}$/.test(code)) return reply({ error: "Invalid gift card code" }, 400);
+      const { data, error: readError } = await admin.from("store_gift_cards")
+        .select("code").eq("code", code).maybeSingle();
+      if (readError) return actionError(readError.message);
+      if (!data) return reply({ error: "Gift card not found" }, 404);
+      const { error } = await admin.from("store_gift_cards").delete().eq("code", code);
+      if (error) return actionError(error.message);
+      return reply({ success: true, deletedGiftCardCode: code });
+    }
     case "admin-toggle-gift-card": {
       const denied = await requirePermission("manage_store"); if (denied) return denied;
       const code = String(body.code ?? "").trim().toUpperCase();
@@ -349,6 +361,18 @@ Deno.serve(async (req: Request) => {
       }).select("*").single();
       if (error) return actionError(error.message);
       return reply({ promoCode: data });
+    }
+    case "admin-delete-promo-code": {
+      const denied = await requirePermission("manage_store"); if (denied) return denied;
+      const code = String(body.code ?? "").trim().toUpperCase().replaceAll(" ", "");
+      if (!/^[A-Z0-9_-]{3,64}$/.test(code)) return reply({ error: "Invalid promo code" }, 400);
+      const { data, error: readError } = await admin.from("store_promo_codes")
+        .select("code").eq("code", code).maybeSingle();
+      if (readError) return actionError(readError.message);
+      if (!data) return reply({ error: "Promo code not found" }, 404);
+      const { error } = await admin.from("store_promo_codes").delete().eq("code", code);
+      if (error) return actionError(error.message);
+      return reply({ success: true, deletedPromoCode: code });
     }
     case "admin-toggle-promo-code": {
       const denied = await requirePermission("manage_store"); if (denied) return denied;
