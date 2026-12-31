@@ -27,6 +27,7 @@ import 'connected_users_card.dart';
 import 'commerce_pages.dart';
 import '../services/voidcore_auth.dart';
 import '../services/ticket_service.dart';
+import '../services/vpn_channel.dart';
 import '../widgets/account_avatar.dart';
 
 enum _AppSection { voidCore, v2rayNg, dnsChanger, ticket }
@@ -364,7 +365,7 @@ class _HomePageState extends State<HomePage> {
                   padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom + 16),
                   child: Column(children: [
                     const UpdateBanner(),
-                    const _SubscriptionBanner(),
+                    _SubscriptionBanner(),
                     const ConnectedUsersCard(),
                     if (state.needsReconnect) const _ReconnectBanner(),
                     const SizedBox(height: 16),
@@ -385,17 +386,58 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-class _SubscriptionBanner extends StatelessWidget {
+class _SubscriptionBanner extends StatefulWidget {
   const _SubscriptionBanner();
+
+  @override
+  State<_SubscriptionBanner> createState() => _SubscriptionBannerState();
+}
+
+class _SubscriptionBannerState extends State<_SubscriptionBanner> {
+  static const int _freeQuotaBytes = 500 * 1024 * 1024;
+  Timer? _usageTimer;
+  int _dailyUsedBytes = 0;
+  bool _loadingUsage = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshUsage();
+    _usageTimer = Timer.periodic(const Duration(seconds: 1), (_) => _refreshUsage());
+  }
+
+  @override
+  void dispose() {
+    _usageTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshUsage() async {
+    if (_loadingUsage) return;
+    _loadingUsage = true;
+    try {
+      final traffic = await VpnChannel.traffic();
+      if (mounted && traffic.dailyBytes != _dailyUsedBytes) {
+        setState(() => _dailyUsedBytes = traffic.dailyBytes.clamp(0, 1 << 62));
+      }
+    } catch (_) {
+      // Keep the last server/native-confirmed sample during temporary failures.
+    } finally {
+      _loadingUsage = false;
+    }
+  }
+
+  String _formatVolume(int bytes) {
+    if (bytes >= 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // The Android client does not yet receive subscription entitlements from a
-    // wallet/subscription API. Free is the requested default-plan presentation.
-    const planName = 'Free';
-    const remainingVolume = '500 MB';
+    final remainingBytes = (_freeQuotaBytes - _dailyUsedBytes).clamp(0, _freeQuotaBytes);
+    final remainingVolume = _formatVolume(remainingBytes);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -424,9 +466,9 @@ class _SubscriptionBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(planName, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  Text('Free', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 3),
-                  Text('Remaining volume', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  Text('Daily remaining volume', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
                 ],
               ),
             ),
