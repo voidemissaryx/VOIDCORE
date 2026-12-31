@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _LocalCommerce {
+class CommerceLocalStore {
   static const productsKey = 'voidcore.store.products.v1';
   static const ordersKey = 'voidcore.store.orders.v1';
   static List<Map<String,dynamic>> seed() => [
@@ -36,12 +36,12 @@ class StorePage extends StatefulWidget {
 class _StorePageState extends State<StorePage> {
   List<Map<String,dynamic>> items=[]; bool loading=true; String category='Coins'; String period='1';
   @override void initState(){super.initState();category=widget.initialCategory;load();}
-  Future<void> load() async {final v=await _LocalCommerce.products();if(mounted)setState(()=>{items=v,loading=false});}
+  Future<void> load() async {final v=await CommerceLocalStore.products();if(mounted)setState(() { items=v; loading=false; });}
   String money(dynamic value){final n=(value as num?)?.toInt()??0;if(n<=0)return 'قیمت تعیین نشده';return n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(_)=>',')+' T';}
   Future<void> choose(Map<String,dynamic> item) async {
     final prices=item['prices'] as Map?;final cost=item['type']=='coin'?item['price']:(prices?[period]??0);
     if((cost as num? ?? 0)<=0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('قیمت این محصول هنوز تنظیم نشده است')));return;}
-    await _LocalCommerce.addOrder(item,item['type']=='coin'?0:int.parse(period));
+    await CommerceLocalStore.addOrder(item,item['type']=='coin'?0:int.parse(period));
     if(!mounted)return;showDialog(context:context,builder:(c)=>AlertDialog(title:const Text('Local order draft'),content:const Text('این سفارش فقط روی همین دستگاه ذخیره شد. پرداخت واقعی، تأیید رسید و شارژ VCoin به سرویس سرور نیاز دارد.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('باشه'))]));
   }
   @override Widget build(BuildContext context){
@@ -69,15 +69,15 @@ class AdminCommercePage extends StatefulWidget {
 class _AdminCommercePageState extends State<AdminCommercePage>{
   List<Map<String,dynamic>> items=[];List<Map<String,dynamic>> orders=[];bool loading=true;
   @override void initState(){super.initState();load();}
-  Future<void> load()async{final a=await _LocalCommerce.products();final b=await _LocalCommerce.records(_LocalCommerce.ordersKey);if(mounted)setState(()=>{items=a,orders=b,loading=false});}
+  Future<void> load()async{final a=await CommerceLocalStore.products();final b=await CommerceLocalStore.records(CommerceLocalStore.ordersKey);if(mounted)setState(() { items=a; orders=b; loading=false; });}
   String money(dynamic v){final n=(v as num?)?.toInt()??0;return n<=0?'Not set':n.toString()+' T';}
-  @override Widget build(BuildContext context){return Scaffold(appBar:AppBar(title:Text(widget.section),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]),body:loading?const Center(child:CircularProgressIndicator()):switch(widget.section){'Store'=>storeBody(),'Orders'=>recordsBody(),'Payments'=>recordsBody(),'VCoin Management'=>walletBody(),'Subscriptions'=>subscriptionsBody(),_=>storeBody()});}
+  @override Widget build(BuildContext context){return Column(children:[Padding(padding:const EdgeInsets.fromLTRB(16,12,16,8),child:Row(children:[Expanded(child:Text(widget.section,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))])),Expanded(child:loading?const Center(child:CircularProgressIndicator()):switch(widget.section){'Store'=>storeBody(),'Orders'=>recordsBody(),'Payments'=>recordsBody(),'VCoin Management'=>walletBody(),'Subscriptions'=>subscriptionsBody(),_=>storeBody()})]);}
   Widget storeBody()=>ListView(padding:const EdgeInsets.all(16),children:[Text('Product management',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),const Text('ویرایش قیمت، نام، حجم و وضعیت محصولات. تغییرات فقط روی همین دستگاه ذخیره می‌شوند.'),const SizedBox(height:12),for(final item in items)Card(child:ListTile(leading:Icon(item['type']=='coin'?Icons.toll_rounded:Icons.workspace_premium_rounded),title:Text(item['name'].toString()),subtitle:Text(item['type']=='coin'?(item['amount'].toString()+' VCoins · '+money(item['price'])):(item['volume'].toString()+' · '+(item['prices'] as Map).entries.map((e)=>e.key+'M '+money(e.value)).join(' / '))),trailing:PopupMenuButton<String>(onSelected:(v)=>v=='edit'?edit(item):toggle(item),itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'toggle',child:Text('Enable / disable'))]))),const _CommerceNotice()]);
-  Future<void> toggle(Map<String,dynamic> item)async{final next=items.map((e)=>e['id']==item['id']?({...e,'enabled':e['enabled']!=true}):e).toList();await _LocalCommerce.save(next);if(mounted)setState(()=>items=next);}
+  Future<void> toggle(Map<String,dynamic> item)async{final next=items.map((e)=>e['id']==item['id']?({...e,'enabled':e['enabled']!=true}):e).toList();await CommerceLocalStore.save(next);if(mounted)setState(()=>items=next);}
   Future<void> edit(Map<String,dynamic> item)async{
     final name=TextEditingController(text:item['name'].toString());final amount=TextEditingController(text:(item['amount']??'').toString());final volume=TextEditingController(text:(item['volume']??'').toString());final price=TextEditingController(text:(item['price']??0).toString());final bonus=TextEditingController(text:(item['bonus']??0).toString());final prices=Map<String,dynamic>.from(item['prices'] as Map? ?? {});final coin=item['type']=='coin';
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text('Edit '+item['name'].toString()),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,decoration:const InputDecoration(labelText:'Name')),if(coin)...[TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'VCoin amount')),TextField(controller:bonus,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Bonus VCoins')),TextField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (Toman)'))]else... [TextField(controller:volume,decoration:const InputDecoration(labelText:'Volume')),for(final p in const [('1','Monthly'),('3','3 Months'),('6','6 Months'),('12','Yearly')])TextField(key:ValueKey(p.$1),controller:TextEditingController(text:(prices[p.$1]??0).toString()),keyboardType:TextInputType.number,decoration:InputDecoration(labelText:p.$2+' price (Toman)'),onChanged:(v)=>prices[p.$1]=int.tryParse(v)??0)] ])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))]));
-    if(ok!=true)return;final next=items.map((e){if(e['id']!=item['id'])return e;final v=Map<String,dynamic>.from(e)..['name']=name.text.trim();if(coin){v['amount']=int.tryParse(amount.text)??e['amount'];v['bonus']=int.tryParse(bonus.text)??0;v['price']=int.tryParse(price.text)??0;}else{v['volume']=volume.text.trim();v['prices']=prices;}return v;}).toList();await _LocalCommerce.save(next);if(mounted)setState(()=>items=next);
+    if(ok!=true)return;final next=items.map((e){if(e['id']!=item['id'])return e;final v=Map<String,dynamic>.from(e)..['name']=name.text.trim();if(coin){v['amount']=int.tryParse(amount.text)??e['amount'];v['bonus']=int.tryParse(bonus.text)??0;v['price']=int.tryParse(price.text)??0;}else{v['volume']=volume.text.trim();v['prices']=prices;}return v;}).toList();await CommerceLocalStore.save(next);if(mounted)setState(()=>items=next);
   }
   Widget recordsBody()=>orders.isEmpty?const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('No local order/payment records yet.'))):ListView(padding:const EdgeInsets.all(16),children:[for(final r in orders)Card(child:ListTile(leading:const Icon(Icons.receipt_long_rounded),title:Text((r['product']??r['id']).toString()),subtitle:Text(r['id'].toString()+' · '+money(r['price'])+' · '+r['status'].toString()))) ,const _CommerceNotice()]);
   Widget walletBody()=>const ListView(padding:EdgeInsets.all(18),children:[ListTile(leading:Icon(Icons.toll_rounded),title:Text('VCoin wallet'),subtitle:Text('موجودی واقعی به کیف پول سرور متصل نیست. شارژ یا کسر سکه از این صفحه انجام نمی‌شود.')), _CommerceNotice()]);
@@ -85,3 +85,14 @@ class _AdminCommercePageState extends State<AdminCommercePage>{
 }
 
 class _CommerceNotice extends StatelessWidget{const _CommerceNotice();@override Widget build(BuildContext context)=>Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.5),borderRadius:BorderRadius.circular(13)),child:const Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(Icons.info_outline_rounded,size:19),SizedBox(width:9),Expanded(child:Text('Android-only local preview. Data is saved on this device only. Real payments, admin approval, shared wallet balances and VPN subscription enforcement require a secure server connection.'))]));}
+
+class MyOrdersPage extends StatefulWidget {
+  const MyOrdersPage({super.key});
+  @override State<MyOrdersPage> createState()=>_MyOrdersPageState();
+}
+class _MyOrdersPageState extends State<MyOrdersPage> {
+  List<Map<String,dynamic>> records=[];
+  @override void initState(){super.initState();_load();}
+  Future<void> _load() async {final r=await CommerceLocalStore.records(CommerceLocalStore.ordersKey);if(mounted)setState(()=>records=r);}
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Orders'),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh_rounded))]),body:records.isEmpty?const Center(child:Text('No local order drafts yet.')):ListView(padding:const EdgeInsets.all(16),children:[for(final r in records)Card(child:ListTile(leading:const Icon(Icons.receipt_long_rounded),title:Text((r['product']??'Order').toString()),subtitle:Text((r['id']??'').toString()+' · '+(r['status']??'').toString()))),const _CommerceNotice()]));
+}
