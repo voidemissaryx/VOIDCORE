@@ -1295,18 +1295,22 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
         child: Row(children: [
-          Container(width:42,height:42,decoration:BoxDecoration(color:sectionAccent.withValues(alpha:.14),borderRadius:BorderRadius.circular(14)),child:Icon(sectionIcon,color:sectionAccent)),
+          Container(
+            width:42,height:42,
+            decoration:BoxDecoration(color:sectionAccent.withValues(alpha:.14),borderRadius:BorderRadius.circular(14)),
+            child:Icon(sectionIcon,color:sectionAccent),
+          ),
           const SizedBox(width:12),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(widget.section,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
             Text(sectionDescription,style:Theme.of(context).textTheme.bodySmall?.copyWith(color:Theme.of(context).colorScheme.onSurfaceVariant),maxLines:2,overflow:TextOverflow.ellipsis),
           ])),
-          IconButton.filledTonal(onPressed:load,tooltip:'Refresh',style:IconButton.styleFrom(foregroundColor:sectionAccent),icon:const Icon(Icons.refresh_rounded)),
-        ]),
-      ),
-      Expanded(child: Text(widget.section,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))),
-          IconButton(onPressed: load, tooltip: 'Refresh', icon: const Icon(Icons.refresh_rounded)),
+          IconButton.filledTonal(
+            onPressed:load,
+            tooltip:'Refresh',
+            style:IconButton.styleFrom(foregroundColor:sectionAccent),
+            icon:const Icon(Icons.refresh_rounded),
+          ),
         ]),
       ),
       Expanded(
