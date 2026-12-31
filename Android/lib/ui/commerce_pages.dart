@@ -79,7 +79,8 @@ class CommerceLocalStore {
     final p=await SharedPreferences.getInstance();
     final list=await records(ordersKey);
     final prices=item['prices'] as Map?;
-    final originalPrice=(months==0?(item['price']??0):(prices?[months.toString()]??0) as num).toInt();
+    final rawPrice=months==0?item['price']:(prices?[months.toString()]);
+    final originalPrice=(rawPrice as num? ?? 0).toInt();
     final orderId='VC-'+DateTime.now().millisecondsSinceEpoch.toString();
     final now=DateTime.now().toIso8601String();
     list.insert(0,{
@@ -147,12 +148,13 @@ class _StorePageState extends State<StorePage> {
   String money(dynamic value){
     final n=(value as num?)?.toInt()??0;
     if(n<=0)return 'Price not set';
-    return n.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(_)=>',')+' T';
+    return n.toString().replaceAllMapped(RegExp(r'\B(?=(\\d{3})+(?!\\d))'),(_)=>',')+' T';
   }
 
   Future<void> choose(Map<String,dynamic> item) async {
     final prices=item['prices'] as Map?;
-    final cost=(item['type']=='coin'?item['price']:(prices?[period]??0) as num).toInt();
+    final rawCost=item['type']=='coin'?item['price']:(prices?[period]??0);
+    final cost=(rawCost as num? ?? 0).toInt();
     if(cost<=0){
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content:Text('The price for this product has not been configured yet.')),
@@ -259,7 +261,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   String _money(int value)=>value.toString().replaceAllMapped(
-    RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),
+    RegExp(r'\B(?=(\\d{3})+(?!\\d))'),
     (_)=>',',
   )+' T';
 
@@ -296,7 +298,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       );
       return;
     }
-    if(!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$').hasMatch(email)){
+    if(!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)){
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content:Text('Enter a valid email address.')),
       );
@@ -348,7 +350,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   @override
   Widget build(BuildContext context){
     final scheme=Theme.of(context).colorScheme;
-    final total=(widget.originalPrice-_discount).clamp(0,widget.originalPrice);
+    final total=(widget.originalPrice-_discount).clamp(0,widget.originalPrice).toInt();
     return Scaffold(
       appBar:AppBar(title:const Text('Checkout')),
       body:ListView(
