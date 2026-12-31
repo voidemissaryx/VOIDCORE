@@ -249,8 +249,8 @@ class VpnChannel {
 
   /// Proxied traffic: bytes in the last second and since connecting, sampled by the
   /// VPN service (which also shows proxy and direct rates in its notification).
-  static Future<({int up, int down, int totalUp, int totalDown, int dailyBytes})> traffic() async {
-    if (!_isAndroid) return (up: 0, down: 0, totalUp: 0, totalDown: 0, dailyBytes: 0);
+  static Future<({int up, int down, int totalUp, int totalDown, int dailyBytes, int pendingUsageBytes})> traffic() async {
+    if (!_isAndroid) return (up: 0, down: 0, totalUp: 0, totalDown: 0, dailyBytes: 0, pendingUsageBytes: 0);
     final m = await _methods.invokeMapMethod<String, int>('trafficStats');
     return (
       up: m?['proxyUp'] ?? 0,
@@ -258,7 +258,13 @@ class VpnChannel {
       totalUp: m?['proxyUpTotal'] ?? 0,
       totalDown: m?['proxyDownTotal'] ?? 0,
       dailyBytes: m?['dailyUsageBytes'] ?? 0,
+      pendingUsageBytes: m?['pendingUsageBytes'] ?? 0,
     );
+  }
+
+  static Future<int> acknowledgeUsage(int bytes) async {
+    if (!_isAndroid || bytes <= 0) return 0;
+    return await _methods.invokeMethod<int>('acknowledgeUsage', {'bytes': bytes}) ?? 0;
   }
 
   static Future<List<InstalledApp>> installedApps() async {
