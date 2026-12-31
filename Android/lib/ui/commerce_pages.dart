@@ -312,8 +312,9 @@ class _StorePageState extends State<StorePage> {
 
   void addToBasket(Map<String,dynamic> item) {
     final prices=item['prices'] as Map? ?? {};
-    final selected=_periodFor(item);
-    final cost=(prices[selected] as num? ?? 0).toInt();
+    final isCoin=item['type']=='coin';
+    final selected=isCoin?'1':_periodFor(item);
+    final cost=isCoin?((item['price'] as num?)?.toInt()??0):((prices[selected] as num? ?? 0).toInt());
     if(cost<=0){
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('The price for this plan has not been configured yet.')));
       return;
@@ -338,7 +339,7 @@ class _StorePageState extends State<StorePage> {
               ListTile(
                 contentPadding:EdgeInsets.zero,
                 title:Text(basket[i]['item']['name'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
-                subtitle:Text('${basket[i]['item']['volume']} · ${periodName(basket[i]['period'])} · ${money(basket[i]['cost'])}'),
+                subtitle:Text('${basket[i]['item']['volume']??'${CommerceLocalStore.formatCount(basket[i]['item']['amount'])} VCoins'} · ${basket[i]['item']['type']=='coin'?'VCoin package':periodName(basket[i]['period'])} · ${money(basket[i]['cost'])}'),
                 trailing:IconButton(icon:const Icon(Icons.delete_outline_rounded),onPressed:()=>setState(()=>basket.removeAt(i))),
                 onTap:() async {
                   final entry=basket[i];
@@ -359,6 +360,7 @@ class _StorePageState extends State<StorePage> {
   @override Widget build(BuildContext context){
     final theme=Theme.of(context);final scheme=theme.colorScheme;
     final shown=items.where((e)=>e['enabled']!=false&&(category=='All'||(category=='Coins'?e['type']=='coin':(e['type']=='sub'||e['type']=='subscription')))).toList();
+    if(category=='Coins') shown.sort((a,b)=>((a['amount'] as num?)??0).compareTo((b['amount'] as num?)??0));
     return Scaffold(appBar:widget.showAppBar?AppBar(title:const Text('VOIDCORE Store'),actions:[IconButton(onPressed:openBasket,icon:Stack(clipBehavior:Clip.none,children:[const Icon(Icons.shopping_basket_outlined),if(basket.isNotEmpty)Positioned(right:-7,top:-7,child:Container(padding:const EdgeInsets.all(3),decoration:const BoxDecoration(color:Color(0xFF9B6BFF),shape:BoxShape.circle),child:Text('${basket.length}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900))))])),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]):null,
       body:loading?const Center(child:CircularProgressIndicator()):loadError!=null
         ?Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -372,6 +374,7 @@ class _StorePageState extends State<StorePage> {
           ])))
         :ListView(padding:const EdgeInsets.all(16),children:[
         Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF211637),Color(0xFF39205F)])),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('VOIDCORE STORE',style:TextStyle(color:Colors.white70,fontWeight:FontWeight.w800,letterSpacing:1.4)),SizedBox(height:8),Text('Upgrade your experience',style:TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900)),Text('VCoin packages and plans',style:TextStyle(color:Colors.white70))])),
+        if(!widget.showAppBar)Align(alignment:Alignment.centerRight,child:Padding(padding:const EdgeInsets.only(top:8),child:OutlinedButton.icon(onPressed:openBasket,icon:const Icon(Icons.shopping_basket_outlined),label:Text('Basket (${basket.length})')))),
         const SizedBox(height:18),
         SegmentedButton<String>(segments:const [ButtonSegment(value:'All',label:Text('All'),icon:Icon(Icons.apps_rounded)),ButtonSegment(value:'Coins',label:Text('Coins'),icon:Icon(Icons.toll_rounded)),ButtonSegment(value:'Plan',label:Text('Plan'),icon:Icon(Icons.workspace_premium_rounded))],selected:{category},onSelectionChanged:(v)=>setState(()=>category=v.first)),
         if(category=='Plan')... [const SizedBox(height:12),Card(child:ListTile(leading:const Icon(Icons.shield_rounded),title:const Text('Free'),subtitle:const Text('500 MB · Free plan is not sold in Store'),trailing:const Text('FREE',style:TextStyle(color:Colors.green,fontWeight:FontWeight.w900))))],
@@ -402,7 +405,7 @@ class _StorePageState extends State<StorePage> {
                       const SizedBox(height:5),
                       Text(money(item['price']),style:TextStyle(color:scheme.primary,fontWeight:FontWeight.w900)),
                     ])),
-                    FilledButton(onPressed:()=>choose(item),child:const Text('Select')),
+                    FilledButton.icon(onPressed:()=>addToBasket(item),icon:const Icon(Icons.add_shopping_cart_rounded),label:const Text('Add to basket')),
                   ])
                 :Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                     Row(children:[
