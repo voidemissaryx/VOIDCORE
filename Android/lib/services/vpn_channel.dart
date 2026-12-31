@@ -249,14 +249,15 @@ class VpnChannel {
 
   /// Proxied traffic: bytes in the last second and since connecting, sampled by the
   /// VPN service (which also shows proxy and direct rates in its notification).
-  static Future<({int up, int down, int totalUp, int totalDown})> traffic() async {
-    if (!_isAndroid) return (up: 0, down: 0, totalUp: 0, totalDown: 0);
+  static Future<({int up, int down, int totalUp, int totalDown, int dailyBytes})> traffic() async {
+    if (!_isAndroid) return (up: 0, down: 0, totalUp: 0, totalDown: 0, dailyBytes: 0);
     final m = await _methods.invokeMapMethod<String, int>('trafficStats');
     return (
       up: m?['proxyUp'] ?? 0,
       down: m?['proxyDown'] ?? 0,
       totalUp: m?['proxyUpTotal'] ?? 0,
       totalDown: m?['proxyDownTotal'] ?? 0,
+      dailyBytes: m?['dailyUsageBytes'] ?? 0,
     );
   }
 
