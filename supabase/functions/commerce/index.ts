@@ -23,20 +23,37 @@ Deno.serve(async (req: Request) => {
   if (!url || !serviceKey) return reply({ error: "Commerce service is not configured" }, 500);
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const userClient = createClient(url, serviceKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false },
+  });
   const { data: { user }, error: authError } = await admin.auth.getUser(authorization.slice(7));
   if (authError || !user) return reply({ error: "Invalid session" }, 401);
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
 
-  const isAdmin = async () => {
-    if (user.id === OWNER_USER_ID) return true;
-    const { data } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
-    if (data?.role === "admin") return true;
+  let cachedPermissions: Record<string, unknown> | null = null;
+  let cachedIsProfileAdmin = false;
+  const loadAdminPermissions = async () => {
+    if (cachedPermissions) return cachedPermissions;
+    const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    cachedIsProfileAdmin = profile?.role === "admin";
     const { data: authUser } = await admin.auth.admin.getUserById(user.id);
-    const permissions = authUser.user?.app_metadata?.voidcore_admin?.permissions;
-    return permissions?.full_access === true || permissions?.manage_accounts === true || permissions?.manage_payments === true || permissions?.manage_orders === true || permissions?.manage_store === true || permissions?.manage_subscriptions === true || permissions?.manage_wallet === true;
+    const root = authUser.user?.app_metadata?.voidcore_admin;
+    const raw = root && typeof root === "object" ? (root as Record<string, unknown>).permissions : null;
+    cachedPermissions = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+    return cachedPermissions;
   };
-  const requireAdmin = async () => (await isAdmin()) ? null : reply({ error: "Administrator permission required" }, 403);
+  const hasPermission = async (permission: string) => {
+    if (user.id === OWNER_USER_ID) return true;
+    const permissions = await loadAdminPermissions();
+    return cachedIsProfileAdmin || permissions.full_access === true || permissions[permission] === true;
+  };
+  const requirePermission = async (permission: string) =>
+    (await hasPermission(permission)) ? null : reply({ error: "Missing permission: " + permission }, 403);
+  const requireAnyPermission = async (required: string[]) => {
+    for (const permission of required) if (await hasPermission(permission)) return null;
+    return reply({ error: "Administrator permission required" }, 403);
 
   switch (body.action) {
     case "products": {
@@ -60,7 +77,7 @@ Deno.serve(async (req: Request) => {
       return reply({ balance: data?.balance ?? 0 });
     }
     case "entitlement": {
-      const { data, error } = await admin.rpc("voidcore_get_entitlement", { p_user_id: user.id });
+      const { data, error } = await userClient.rpc("voidcore_get_entitlement", { p_user_id: user.id });
       if (error) return reply({ error: error.message }, 400);
       return reply({ entitlement: data });
     }
@@ -69,7 +86,7 @@ Deno.serve(async (req: Request) => {
       if (!Number.isSafeInteger(delta) || delta < 0 || delta > 1073741824) {
         return reply({ error: "Invalid usage delta" }, 400);
       }
-      const { data, error } = await admin.rpc("voidcore_record_usage", {
+      const { data, error } = await userClient.rpc("voidcore_record_usage", {
         p_user_id: user.id, p_delta_bytes: delta,
       });
       if (error) return reply({ error: error.message }, 400);
@@ -150,13 +167,13 @@ Deno.serve(async (req: Request) => {
       return reply({ order });
     }
     case "admin-products": {
-      const denied = await requireAdmin(); if (denied) return denied;
+      const denied = await requirePermission("manage_store"); if (denied) return denied;
       const { data, error } = await admin.from("store_products").select("*").order("sort_order");
       if (error) return reply({ error: error.message }, 400);
       return reply({ products: data ?? [] });
     }
     case "admin-save-product": {
-      const denied = await requireAdmin(); if (denied) return denied;
+      const denied = await requirePermission("manage_wallet"); if (denied) return denied;
       const p = body.product as Record<string, unknown> | undefined;
       if (!p || typeof p.id !== "string" || typeof p.name !== "string" ||
           !["coin", "subscription"].includes(String(p.type))) return reply({ error: "Invalid product" }, 400);
@@ -172,8 +189,121 @@ Deno.serve(async (req: Request) => {
       if (error) return reply({ error: error.message }, 400);
       return reply({ product: data });
     }
+    case "admin-plans": {
+      const denied = await requirePermission("manage_subscriptions"); if (denied) return denied;
+      const { data, error } = await admin.from("store_products")
+        .select("*").eq("type", "subscription").order("sort_order");
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ plans: data ?? [] });
+    }
+    case "admin-gift-cards": {
+      const denied = await requirePermission("manage_store"); if (denied) return denied;
+      const { data, error } = await admin.from("store_gift_cards")
+        .select("code,reward_type,amount,plan_name,volume_bytes,duration_days,max_uses,used_count,enabled,expires_at")
+        .order("code");
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ giftCards: data ?? [] });
+    }
+    case "admin-save-gift-card": {
+      const denied = await requirePermission("manage_store"); if (denied) return denied;
+      const code = String(body.code ?? "").trim().toUpperCase().replaceAll(" ", "");
+      const rewardType = String(body.rewardType ?? "");
+      const amount = Number(body.amount ?? 0);
+      const planName = String(body.planName ?? "").trim();
+      const volumeBytes = Number(body.volumeBytes ?? 0);
+      const durationDays = Number(body.durationDays ?? 0);
+      const maxUses = Number(body.maxUses ?? 0);
+      const enabled = body.enabled !== false;
+      if (!/^[A-Z0-9_-]{3,64}$/.test(code) || !["coins", "subscription"].includes(rewardType) ||
+          !Number.isSafeInteger(maxUses) || maxUses < 0 || maxUses > 1000000 ||
+          (rewardType === "coins" && (!Number.isSafeInteger(amount) || amount <= 0)) ||
+          (rewardType === "subscription" && (!planName || !Number.isSafeInteger(volumeBytes) ||
+            volumeBytes <= 0 || !Number.isSafeInteger(durationDays) || durationDays < 1 || durationDays > 3650))) {
+        return reply({ error: "Invalid gift card details" }, 400);
+      }
+      const row = {
+        code, reward_type: rewardType,
+        amount: rewardType === "coins" ? amount : null,
+        plan_name: rewardType === "subscription" ? planName : null,
+        volume_bytes: rewardType === "subscription" ? volumeBytes : null,
+        duration_days: rewardType === "subscription" ? durationDays : null,
+        max_uses: maxUses, enabled,
+      };
+      const { data, error } = await admin.from("store_gift_cards")
+        .upsert(row).select("*").single();
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ giftCard: data });
+    }
+    case "admin-toggle-gift-card": {
+      const denied = await requirePermission("manage_store"); if (denied) return denied;
+      const code = String(body.code ?? "").trim().toUpperCase();
+      const enabled = body.enabled === true;
+      const { data, error } = await admin.from("store_gift_cards")
+        .update({ enabled }).eq("code", code).select("*").maybeSingle();
+      if (error) return reply({ error: error.message }, 400);
+      if (!data) return reply({ error: "Gift card not found" }, 404);
+      return reply({ giftCard: data });
+    }
+    case "admin-promo-codes": {
+      const denied = await requirePermission("manage_store"); if (denied) return denied;
+      const { data, error } = await admin.from("store_promo_codes")
+        .select("code,discount_kind,discount_value,max_uses,used_count,enabled,expires_at,created_at")
+        .order("created_at", { ascending: false });
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ promoCodes: data ?? [] });
+    }
+    case "admin-save-promo-code": {
+      const denied = await requirePermission("manage_store"); if (denied) return denied;
+      const code = String(body.code ?? "").trim().toUpperCase().replaceAll(" ", "");
+      const kind = String(body.kind ?? "");
+      const value = Number(body.value ?? 0);
+      const maxUses = Number(body.maxUses ?? 0);
+      const expiryRaw = body.expiresAt == null ? "" : String(body.expiresAt).trim();
+      const expiresAt = expiryRaw ? new Date(expiryRaw) : null;
+      if (!/^[A-Z0-9_-]{3,64}$/.test(code) || !["percent", "fixed"].includes(kind) ||
+          !Number.isSafeInteger(value) || value <= 0 || (kind === "percent" && value > 100) ||
+          !Number.isSafeInteger(maxUses) || maxUses < 0 || maxUses > 1000000 ||
+          (expiresAt && !Number.isFinite(expiresAt.getTime()))) {
+        return reply({ error: "Invalid promo code details" }, 400);
+      }
+      const { data, error } = await admin.from("store_promo_codes").upsert({
+        code, discount_kind: kind, discount_value: value, max_uses: maxUses,
+        enabled: body.enabled !== false, expires_at: expiresAt?.toISOString() ?? null,
+      }).select("*").single();
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ promoCode: data });
+    }
+    case "admin-toggle-promo-code": {
+      const denied = await requirePermission("manage_store"); if (denied) return denied;
+      const code = String(body.code ?? "").trim().toUpperCase();
+      const enabled = body.enabled === true;
+      const { data, error } = await admin.from("store_promo_codes")
+        .update({ enabled }).eq("code", code).select("*").maybeSingle();
+      if (error) return reply({ error: error.message }, 400);
+      if (!data) return reply({ error: "Promo code not found" }, 404);
+      return reply({ promoCode: data });
+    }
+    case "validate-promo": {
+      const code = String(body.code ?? "").trim().toUpperCase().replaceAll(" ", "");
+      if (!/^[A-Z0-9_-]{3,64}$/.test(code)) return reply({ promo: null });
+      const { data, error } = await admin.from("store_promo_codes")
+        .select("code,discount_kind,discount_value,max_uses,used_count,enabled,expires_at")
+        .eq("code", code).eq("enabled", true).maybeSingle();
+      if (error) return reply({ error: error.message }, 400);
+      if (!data || (data.expires_at && Date.parse(data.expires_at) <= Date.now()) ||
+          (data.max_uses > 0 && data.used_count >= data.max_uses)) return reply({ promo: null });
+      return reply({ promo: { code: data.code, kind: data.discount_kind, value: data.discount_value } });
+    }
+    case "redeem-gift-card": {
+      const code = String(body.code ?? "").trim();
+      const { data, error } = await userClient.rpc("voidcore_redeem_gift_card", {
+        p_user_id: user.id, p_code: code,
+      });
+      if (error) return reply({ error: error.message }, 400);
+      return reply({ redemption: data });
+    }
     case "admin-vcoin-wallets": {
-      const denied = await requireAdmin(); if (denied) return denied;
+      const denied = await requirePermission("manage_orders"); if (denied) return denied;
       const { data: profiles, error: profileError } = await admin.from("profiles")
         .select("id,username,created_at").order("created_at", { ascending: false }).limit(500);
       if (profileError) return reply({ error: profileError.message }, 400);
@@ -196,7 +326,7 @@ Deno.serve(async (req: Request) => {
       return reply({ wallets });
     }
     case "admin-adjust-vcoins": {
-      const denied = await requireAdmin(); if (denied) return denied;
+      const denied = await requirePermission("manage_payments"); if (denied) return denied;
       const userId = String(body.userId ?? "");
       const amount = Number(body.amount ?? 0);
       const reason = String(body.reason ?? "").trim();
@@ -215,7 +345,7 @@ Deno.serve(async (req: Request) => {
       return reply({ adjustment: data });
     }
     case "admin-orders": {
-      const denied = await requireAdmin(); if (denied) return denied;
+      const denied = await requireAnyPermission(["manage_payments", "manage_orders"]); if (denied) return denied;
       const { data, error } = await admin.from("store_orders").select("*").order("created_at", { ascending: false }).limit(300);
       if (error) return reply({ error: error.message }, 400);
       return reply({ orders: data ?? [] });
