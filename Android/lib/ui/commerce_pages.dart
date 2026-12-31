@@ -65,13 +65,59 @@ class CommerceLocalStore {
     for(final promo in promos){if(normalizeCode((promo['code']??'').toString())==normalized&&promo['enabled']!=false){final expiry=DateTime.tryParse((promo['expiresAt']??'').toString());if(expiry!=null&&expiry.isBefore(DateTime.now()))return null;final used=(promo['used'] as num?)?.toInt()??0;final limit=(promo['limit'] as num?)?.toInt()??0;if(limit>0&&used>=limit)return null;return promo;}}
     return null;
   }
-  static Future<void> addOrder(Map<String,dynamic> item,int months,String ownerId,{int discount=0,String? promoCode}) async {
-    final p=await SharedPreferences.getInstance(); final list=await records(ordersKey);
-    final prices=item['prices'] as Map?; final price=months==0?(item['price']??0):(prices?[months.toString()]??0);
-    list.insert(0,{'id':'VC-'+DateTime.now().millisecondsSinceEpoch.toString(),'product':item['name'],'ownerId':ownerId,'originalPrice':price,'price':((price as num).toInt()-discount).clamp(0,(price as num).toInt()),'discount':discount,'promoCode':promoCode,'status':'Local draft','createdAt':DateTime.now().toIso8601String()});
+  static Future<void> addOrder(
+    Map<String,dynamic> item,
+    int months,
+    String ownerId, {
+    required String fullName,
+    required String email,
+    required String paymentMethod,
+    required int discount,
+    required int finalPrice,
+    String? promoCode,
+  }) async {
+    final p=await SharedPreferences.getInstance();
+    final list=await records(ordersKey);
+    final prices=item['prices'] as Map?;
+    final originalPrice=(months==0?(item['price']??0):(prices?[months.toString()]??0) as num).toInt();
+    final orderId='VC-'+DateTime.now().millisecondsSinceEpoch.toString();
+    final now=DateTime.now().toIso8601String();
+    list.insert(0,{
+      'id':orderId,
+      'product':item['name'],
+      'ownerId':ownerId,
+      'fullName':fullName.trim(),
+      'email':email.trim(),
+      'paymentMethod':paymentMethod,
+      'originalPrice':originalPrice,
+      'price':finalPrice,
+      'discount':discount,
+      'status':'Pending payment',
+      'paymentStatus':'Awaiting payment',
+      'createdAt':now,
+    });
     await p.setString(ordersKey,jsonEncode(list));
-    if(promoCode!=null){final promos=await records(promoCodesKey);final i=promos.indexWhere((e)=>normalizeCode((e['code']??'').toString())==normalizeCode(promoCode));if(i>=0){final v=Map<String,dynamic>.from(promos[i]);v['used']=((v['used'] as num?)?.toInt()??0)+1;promos[i]=v;await saveRecords(promoCodesKey,promos);}}
-    if(item['type']=='coin'){final pay=await records(paymentsKey);pay.insert(0,{'id':list.first['id'],'product':item['name'],'ownerId':ownerId,'price':price,'status':'Payment setup required','createdAt':DateTime.now().toIso8601String()});await p.setString(paymentsKey,jsonEncode(pay));}
+    if(promoCode!=null && promoCode.isNotEmpty){
+      final promos=await records(promoCodesKey);
+      final i=promos.indexWhere((e)=>normalizeCode((e['code']??'').toString())==normalizeCode(promoCode));
+      if(i>=0){
+        final v=Map<String,dynamic>.from(promos[i]);
+        v['used']=((v['used'] as num?)?.toInt()??0)+1;
+        promos[i]=v;
+        await saveRecords(promoCodesKey,promos);
+      }
+    }
+    final payments=await records(paymentsKey);
+    payments.insert(0,{
+      'id':orderId,
+      'product':item['name'],
+      'ownerId':ownerId,
+      'price':finalPrice,
+      'paymentMethod':paymentMethod,
+      'status':'Awaiting payment',
+      'createdAt':now,
+    });
+    await p.setString(paymentsKey,jsonEncode(payments));
   }
 }
 
@@ -81,32 +127,47 @@ class StorePage extends StatefulWidget {
   @override State<StorePage> createState()=>_StorePageState();
 }
 class _StorePageState extends State<StorePage> {
-  List<Map<String,dynamic>> items=[]; bool loading=true; String category='Coins'; String period='1';
-  @override void initState(){super.initState();category=widget.initialCategory;load();}
-  Future<void> load() async {final v=await CommerceLocalStore.products();if(mounted)setState(() { items=v; loading=false; });}
-  String money(dynamic value){final n=(value as num?)?.toInt()??0;if(n<=0)return 'قیمت تعیین نشده';return n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(_)=>',')+' T';}
-  Future<void> choose(Map<String,dynamic> item) async {
-    final prices=item['prices'] as Map?;final cost=item['type']=='coin'?item['price']:(prices?[period]??0);
-    if((cost as num? ?? 0)<=0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('قیمت این محصول هنوز تنظیم نشده است')));return;}
-    final promoController=TextEditingController();
-    int discount=0;String? promoCode;
-    final checkout=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setDialogState)=>AlertDialog(
-      title:const Text('Checkout'),
-      content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(item['name'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
-        const SizedBox(height:8),Text('Price: ${money(cost)}'),
-        const SizedBox(height:12),TextField(controller:promoController,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'Promo code',prefixIcon:Icon(Icons.local_offer_outlined))),
-        if(promoCode!=null)Padding(padding:const EdgeInsets.only(top:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Discount applied: ${money(discount)}',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w700)),Text('Final price: ${money(((cost as num).toInt()-discount).clamp(0,(cost as num).toInt()))}',style:const TextStyle(fontWeight:FontWeight.w800))])),
-        TextButton(onPressed:()async{final promo=await CommerceLocalStore.findPromo(promoController.text);if(promo==null){setDialogState((){promoCode=null;discount=0;});ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Promo code is invalid or expired')));return;}final raw=(promo['value'] as num?)?.toInt()??0;final computed=promo['kind']=='percent'?(((cost as num).toDouble()*raw)/100).round():raw;setDialogState((){promoCode=CommerceLocalStore.normalizeCode(promoController.text);discount=computed.clamp(0,(cost as num).toInt());});},child:const Text('Apply promo code')),
-      ]),
-      actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('Continue'))],
-    )));
-    promoController.dispose();if(checkout!=true)return;
-    final user=await VoidcoreAuthService().currentUser();
-    final ownerId=(user?['id']??'guest').toString();
-    await CommerceLocalStore.addOrder(item,item['type']=='coin'?0:int.parse(period),ownerId,discount:discount,promoCode:promoCode);
-    if(!mounted)return;showDialog(context:context,builder:(c)=>AlertDialog(title:const Text('Local order draft'),content:const Text('این سفارش فقط روی همین دستگاه ذخیره شد. پرداخت واقعی، تأیید رسید و شارژ VCoin به سرویس سرور نیاز دارد.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('باشه'))]));
+  List<Map<String,dynamic>> items=[];
+  bool loading=true;
+  String category='Coins';
+  String period='1';
+
+  @override
+  void initState(){
+    super.initState();
+    category=widget.initialCategory;
+    load();
   }
+
+  Future<void> load() async {
+    final v=await CommerceLocalStore.products();
+    if(mounted)setState(() { items=v; loading=false; });
+  }
+
+  String money(dynamic value){
+    final n=(value as num?)?.toInt()??0;
+    if(n<=0)return 'Price not set';
+    return n.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(_)=>',')+' T';
+  }
+
+  Future<void> choose(Map<String,dynamic> item) async {
+    final prices=item['prices'] as Map?;
+    final cost=(item['type']=='coin'?item['price']:(prices?[period]??0) as num).toInt();
+    if(cost<=0){
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('The price for this product has not been configured yet.')),
+      );
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder:(_)=>CheckoutPage(
+        item:Map<String,dynamic>.from(item),
+        months:item['type']=='coin'?0:int.parse(period),
+        originalPrice:cost,
+      ),
+    ));
+  }
+
   @override Widget build(BuildContext context){
     final theme=Theme.of(context);final scheme=theme.colorScheme;
     final shown=items.where((e)=>e['enabled']!=false&&(category=='All'||(category=='Coins'?e['type']=='coin':(e['type']=='sub'||e['type']=='subscription')))).toList();
@@ -162,6 +223,397 @@ class _StorePageState extends State<StorePage> {
       ]));
   }
   String periodLabel()=>switch(period){'1'=>'Monthly','3'=>'3 Months','6'=>'6 Months',_=>'Yearly'};
+}
+
+class CheckoutPage extends StatefulWidget {
+  final Map<String,dynamic> item;
+  final int months;
+  final int originalPrice;
+
+  const CheckoutPage({
+    super.key,
+    required this.item,
+    required this.months,
+    required this.originalPrice,
+  });
+
+  @override
+  State<CheckoutPage> createState()=>_CheckoutPageState();
+}
+
+class _CheckoutPageState extends State<CheckoutPage> {
+  final _nameController=TextEditingController();
+  final _emailController=TextEditingController();
+  final _promoController=TextEditingController();
+  String _paymentMethod='card_to_card';
+  int _discount=0;
+  bool _promoApplied=false;
+  bool _submitting=false;
+
+  @override
+  void dispose(){
+    _nameController.dispose();
+    _emailController.dispose();
+    _promoController.dispose();
+    super.dispose();
+  }
+
+  String _money(int value)=>value.toString().replaceAllMapped(
+    RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),
+    (_)=>',',
+  )+' T';
+
+  Future<void> _applyPromo() async {
+    final code=_promoController.text.trim();
+    if(code.isEmpty){
+      setState((){_discount=0;_promoApplied=false;});
+      return;
+    }
+    final promo=await CommerceLocalStore.findPromo(code);
+    if(promo==null){
+      setState((){_discount=0;_promoApplied=false;});
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Promo code is invalid, expired, or unavailable.')),
+      );
+      return;
+    }
+    final raw=(promo['value'] as num?)?.toInt()??0;
+    final calculated=promo['kind']=='percent'
+      ?(widget.originalPrice*raw/100).round()
+      :raw;
+    setState((){
+      _discount=calculated.clamp(0,widget.originalPrice);
+      _promoApplied=true;
+    });
+  }
+
+  Future<void> _submit() async {
+    final fullName=_nameController.text.trim();
+    final email=_emailController.text.trim();
+    if(fullName.length<2){
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Enter your full name.')),
+      );
+      return;
+    }
+    if(!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$').hasMatch(email)){
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Enter a valid email address.')),
+      );
+      return;
+    }
+    setState(()=>_submitting=true);
+    try{
+      final user=await VoidcoreAuthService().currentUser();
+      final ownerId=(user?['id']??'guest').toString();
+      await CommerceLocalStore.addOrder(
+        widget.item,
+        widget.months,
+        ownerId,
+        fullName:fullName,
+        email:email,
+        paymentMethod:_paymentMethod,
+        discount:_discount,
+        finalPrice:(widget.originalPrice-_discount).clamp(0,widget.originalPrice),
+        promoCode:_promoApplied?_promoController.text.trim():null,
+      );
+      if(!mounted)return;
+      await showDialog<void>(
+        context:context,
+        builder:(dialogContext)=>AlertDialog(
+          icon:const Icon(Icons.receipt_long_rounded,size:34),
+          title:const Text('Order created'),
+          content:const Text(
+            'Your order has been saved with Pending payment status. '
+            'Card-to-card transfer instructions are not configured yet, so no bank details or payment confirmation are shown in the app.',
+          ),
+          actions:[
+            FilledButton(
+              onPressed:()=>Navigator.pop(dialogContext),
+              child:const Text('Done'),
+            ),
+          ],
+        ),
+      );
+      if(mounted)Navigator.pop(context);
+    }catch(error){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('Could not create order: $error')),
+      );
+    }finally{
+      if(mounted)setState(()=>_submitting=false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context){
+    final scheme=Theme.of(context).colorScheme;
+    final total=(widget.originalPrice-_discount).clamp(0,widget.originalPrice);
+    return Scaffold(
+      appBar:AppBar(title:const Text('Checkout')),
+      body:ListView(
+        padding:const EdgeInsets.all(16),
+        children:[
+          _CheckoutSection(
+            title:'Customer information',
+            child:Column(children:[
+              TextField(
+                controller:_nameController,
+                textCapitalization:TextCapitalization.words,
+                textInputAction:TextInputAction.next,
+                decoration:const InputDecoration(
+                  labelText:'Full name',
+                  prefixIcon:Icon(Icons.person_outline_rounded),
+                ),
+              ),
+              const SizedBox(height:12),
+              TextField(
+                controller:_emailController,
+                keyboardType:TextInputType.emailAddress,
+                textInputAction:TextInputAction.next,
+                decoration:const InputDecoration(
+                  labelText:'Email',
+                  prefixIcon:Icon(Icons.email_outlined),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height:14),
+          _CheckoutSection(
+            title:'Order summary',
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(widget.item['name'].toString(),
+                style:const TextStyle(fontWeight:FontWeight.w800,fontSize:16)),
+              if(widget.months>0)
+                Padding(
+                  padding:const EdgeInsets.only(top:4),
+                  child:Text(switch(widget.months){
+                    1=>'Monthly',
+                    3=>'3 Months',
+                    6=>'6 Months',
+                    _=>'Yearly',
+                  },style:TextStyle(color:scheme.onSurfaceVariant)),
+                ),
+              const SizedBox(height:12),
+              _CheckoutPriceRow(label:'Subtotal',value:_money(widget.originalPrice)),
+              if(_discount>0)
+                _CheckoutPriceRow(label:'Discount',value:'− ${_money(_discount)}'),
+              const Divider(height:22),
+              _CheckoutPriceRow(label:'Total',value:_money(total),strong:true),
+            ]),
+          ),
+          const SizedBox(height:14),
+          _CheckoutSection(
+            title:'Promo code',
+            child:Column(children:[
+              Row(children:[
+                Expanded(child:TextField(
+                  controller:_promoController,
+                  textCapitalization:TextCapitalization.characters,
+                  decoration:const InputDecoration(
+                    hintText:'Enter promo code',
+                    prefixIcon:Icon(Icons.local_offer_outlined),
+                  ),
+                )),
+                const SizedBox(width:8),
+                FilledButton.tonal(onPressed:_applyPromo,child:const Text('Apply')),
+              ]),
+              if(_promoApplied)
+                Padding(
+                  padding:const EdgeInsets.only(top:8),
+                  child:Row(children:[
+                    Icon(Icons.check_circle_rounded,color:scheme.primary,size:17),
+                    const SizedBox(width:6),
+                    Text('Discount applied',style:TextStyle(color:scheme.primary,fontWeight:FontWeight.w700)),
+                  ]),
+                ),
+            ]),
+          ),
+          const SizedBox(height:14),
+          _CheckoutSection(
+            title:'Payment method',
+            child:Column(children:[
+              _PaymentMethodTile(
+                selected:_paymentMethod=='card_to_card',
+                onTap:()=>setState(()=>_paymentMethod='card_to_card'),
+                leading:Container(
+                  width:48,height:48,
+                  decoration:BoxDecoration(
+                    color:scheme.primary.withValues(alpha:.13),
+                    borderRadius:BorderRadius.circular(14),
+                  ),
+                  child:Icon(Icons.credit_card_rounded,color:scheme.primary,size:27),
+                ),
+                title:'Card to Card',
+                subtitle:'Manual bank transfer',
+              ),
+              const SizedBox(height:10),
+              Opacity(
+                opacity:.38,
+                child:_PaymentMethodTile(
+                  selected:false,
+                  enabled:false,
+                  onTap:(){},
+                  leading:const _ZibalLogo(),
+                  title:'Zibal Gateway',
+                  subtitle:'Online payment gateway',
+                  trailing:const Text(
+                    'Soon...',
+                    style:TextStyle(fontWeight:FontWeight.w800,color:Colors.white70),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height:20),
+          SizedBox(
+            height:52,
+            child:FilledButton(
+              onPressed:_submitting?null:_submit,
+              child:_submitting
+                ?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2))
+                :Text('Place order · ${_money(total)}',style:const TextStyle(fontWeight:FontWeight.w800)),
+            ),
+          ),
+          const SizedBox(height:12),
+          Text(
+            'Zibal is currently unavailable. Card-to-card orders remain pending until payment instructions and verification are configured.',
+            textAlign:TextAlign.center,
+            style:Theme.of(context).textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CheckoutSection extends StatelessWidget {
+  final String title;
+  final Widget child;
+  const _CheckoutSection({required this.title,required this.child});
+
+  @override
+  Widget build(BuildContext context){
+    return Card(
+      child:Padding(
+        padding:const EdgeInsets.all(16),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(title,style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w900)),
+          const SizedBox(height:14),
+          child,
+        ]),
+      ),
+    );
+  }
+}
+
+class _CheckoutPriceRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool strong;
+  const _CheckoutPriceRow({required this.label,required this.value,this.strong=false});
+
+  @override
+  Widget build(BuildContext context){
+    final style=strong
+      ?Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w900)
+      :Theme.of(context).textTheme.bodyMedium;
+    return Padding(
+      padding:const EdgeInsets.symmetric(vertical:3),
+      child:Row(children:[
+        Expanded(child:Text(label,style:style)),
+        Text(value,style:style),
+      ]),
+    );
+  }
+}
+
+class _PaymentMethodTile extends StatelessWidget {
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+  final Widget leading;
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+
+  const _PaymentMethodTile({
+    required this.selected,
+    required this.onTap,
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+    this.enabled=true,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context){
+    final scheme=Theme.of(context).colorScheme;
+    return Material(
+      color:selected?scheme.primary.withValues(alpha:.10):scheme.surfaceContainerLow,
+      borderRadius:BorderRadius.circular(16),
+      child:InkWell(
+        onTap:enabled?onTap:null,
+        borderRadius:BorderRadius.circular(16),
+        child:Container(
+          padding:const EdgeInsets.all(12),
+          decoration:BoxDecoration(
+            borderRadius:BorderRadius.circular(16),
+            border:Border.all(
+              color:selected?scheme.primary:scheme.outlineVariant.withValues(alpha:.65),
+              width:selected?1.5:1,
+            ),
+          ),
+          child:Row(children:[
+            leading,
+            const SizedBox(width:12),
+            Expanded(child:Column(
+              crossAxisAlignment:CrossAxisAlignment.start,
+              children:[
+                Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),
+                const SizedBox(height:3),
+                Text(subtitle,style:Theme.of(context).textTheme.bodySmall),
+              ],
+            )),
+            if(trailing!=null)trailing!,
+            if(enabled)
+              Radio<bool>(
+                value:true,
+                groupValue:selected,
+                onChanged:(_)=>onTap(),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _ZibalLogo extends StatelessWidget {
+  const _ZibalLogo();
+
+  @override
+  Widget build(BuildContext context){
+    const brand=Color(0xFF3A3AE4);
+    return Container(
+      width:48,height:48,
+      decoration:BoxDecoration(
+        color:brand.withValues(alpha:.12),
+        borderRadius:BorderRadius.circular(14),
+      ),
+      child:Stack(
+        alignment:Alignment.center,
+        children:[
+          Transform.rotate(angle:.785398,child:Container(width:15,height:15,decoration:const BoxDecoration(color:brand,borderRadius:BorderRadius.all(Radius.circular(3))))),
+          Positioned(
+            bottom:7,
+            child:Text('Z',style:TextStyle(color:brand,fontSize:10,fontWeight:FontWeight.w900)),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class AdminCommercePage extends StatefulWidget {
