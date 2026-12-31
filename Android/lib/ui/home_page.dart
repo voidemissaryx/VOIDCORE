@@ -395,9 +395,14 @@ class _SubscriptionBanner extends StatefulWidget {
 
 class _SubscriptionBannerState extends State<_SubscriptionBanner> {
   static const int _freeQuotaBytes = 500 * 1024 * 1024;
+  static const int _maxUsageBatchBytes = 1024 * 1024 * 1024;
+  final _auth = VoidcoreAuthService();
   Timer? _usageTimer;
-  int _dailyUsedBytes = 0;
+  Map<String, dynamic>? _entitlement;
+  int _pendingUsageBytes = 0;
   bool _loadingUsage = false;
+  bool _syncingUsage = false;
+  DateTime? _lastUsageSync;
 
   @override
   void initState() {
@@ -417,12 +422,47 @@ class _SubscriptionBannerState extends State<_SubscriptionBanner> {
     _loadingUsage = true;
     try {
       final traffic = await VpnChannel.traffic();
-      if (mounted && traffic.dailyBytes != _dailyUsedBytes) {
-        setState(() => _dailyUsedBytes = traffic.dailyBytes < 0 ? 0 : traffic.dailyBytes);
+      if (!mounted) return;
+      if (traffic.pendingUsageBytes != _pendingUsageBytes) {
+        setState(() => _pendingUsageBytes = traffic.pendingUsageBytes.clamp(0, 1 << 62).toInt());
+      }
+
+      final now = DateTime.now();
+      final shouldSync = traffic.pendingUsageBytes > 0 &&
+          !_syncingUsage &&
+          (_lastUsageSync == null || now.difference(_lastUsageSync!).inSeconds >= 10);
+      final shouldRefresh = _entitlement == null ||
+          _lastUsageSync == null ||
+          now.difference(_lastUsageSync!).inSeconds >= 30;
+
+      if (shouldSync) {
+        _syncingUsage = true;
+        _lastUsageSync = now;
+        final batch = traffic.pendingUsageBytes.clamp(1, _maxUsageBatchBytes).toInt();
+        final result = await _auth.commerceRequest({
+          'action': 'record-usage',
+          'deltaBytes': batch,
+        });
+        await VpnChannel.acknowledgeUsage(batch);
+        final entitlement = result['entitlement'];
+        if (mounted && entitlement is Map) {
+          setState(() {
+            _entitlement = Map<String, dynamic>.from(entitlement);
+            _pendingUsageBytes = (traffic.pendingUsageBytes - batch).clamp(0, 1 << 62).toInt();
+          });
+        }
+      } else if (shouldRefresh) {
+        _lastUsageSync = now;
+        final result = await _auth.commerceRequest({'action': 'entitlement'});
+        final entitlement = result['entitlement'];
+        if (mounted && entitlement is Map) {
+          setState(() => _entitlement = Map<String, dynamic>.from(entitlement));
+        }
       }
     } catch (_) {
-      // Keep the last server/native-confirmed sample during temporary failures.
+      // Retain queued bytes and the last confirmed entitlement for retry.
     } finally {
+      _syncingUsage = false;
       _loadingUsage = false;
     }
   }
@@ -436,8 +476,12 @@ class _SubscriptionBannerState extends State<_SubscriptionBanner> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final remainingBytes = (_freeQuotaBytes - _dailyUsedBytes).clamp(0, _freeQuotaBytes).toInt();
+    final plan = (_entitlement?['plan_name'] ?? _entitlement?['planName'] ?? 'Free').toString();
+    final volume = (_entitlement?['volume_bytes'] as num?)?.toInt() ?? _freeQuotaBytes;
+    final used = (_entitlement?['used_bytes'] as num?)?.toInt() ?? 0;
+    final remainingBytes = (volume - used - _pendingUsageBytes).clamp(0, volume).toInt();
     final remainingVolume = _formatVolume(remainingBytes);
+    final subtitle = plan.toLowerCase() == 'free' ? 'Daily remaining volume' : 'Subscription remaining volume';
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -466,9 +510,9 @@ class _SubscriptionBannerState extends State<_SubscriptionBanner> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Free', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  Text(plan, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 3),
-                  Text('Daily remaining volume', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  Text(subtitle, style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
                 ],
               ),
             ),
@@ -486,7 +530,6 @@ class _SubscriptionBannerState extends State<_SubscriptionBanner> {
     );
   }
 }
-
 class _WorkspaceButton extends StatelessWidget {
   final String title;
   final String subtitle;
