@@ -353,6 +353,7 @@ class _HomePageState extends State<HomePage> {
                   padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom + 16),
                   child: Column(children: [
                     const UpdateBanner(),
+                    const _SubscriptionBanner(),
                     const ConnectedUsersCard(),
                     if (state.needsReconnect) const _ReconnectBanner(),
                     const SizedBox(height: 16),
@@ -368,6 +369,66 @@ class _HomePageState extends State<HomePage> {
                   ]),
                 ),
               ),
+      ),
+    );
+  }
+}
+
+class _SubscriptionBanner extends StatelessWidget {
+  const _SubscriptionBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    // The Android client does not yet receive subscription entitlements from a
+    // wallet/subscription API. Free is the requested default-plan presentation.
+    const planName = 'Free';
+    const remainingVolume = '500 MB';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        decoration: BoxDecoration(
+          color: scheme.primary.withValues(alpha: theme.brightness == Brightness.dark ? .13 : .07),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: scheme.primary.withValues(alpha: .32)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: .16),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(Symbols.card_membership_rounded, color: scheme.primary, size: 21),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(planName, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 3),
+                  Text('Remaining volume', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            Text(
+              remainingVolume,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: scheme.primary,
+                fontWeight: FontWeight.w900,
+                fontFeatures: const [ui.FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
