@@ -455,7 +455,7 @@ class BpbVpnService : VpnService() {
         tick = ticker.scheduleWithFixedDelay({
             if (CoreManager.state != CoreManager.State.CONNECTED &&
                 CoreManager.state != CoreManager.State.CONNECTING) return@scheduleWithFixedDelay
-            TrafficMeter.sample()
+            TrafficMeter.sample(this)
             notify(buildNotification(remark, connected = CoreManager.state == CoreManager.State.CONNECTED))
         }, 1, 1, TimeUnit.SECONDS)
     }
