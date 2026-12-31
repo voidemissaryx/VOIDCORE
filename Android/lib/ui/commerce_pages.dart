@@ -282,7 +282,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       ?(widget.originalPrice*raw/100).round()
       :raw;
     setState((){
-      _discount=calculated.clamp(0,widget.originalPrice);
+      _discount=calculated.clamp(0,widget.originalPrice).toInt();
       _promoApplied=true;
     });
   }
@@ -314,7 +314,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         email:email,
         paymentMethod:_paymentMethod,
         discount:_discount,
-        finalPrice:(widget.originalPrice-_discount).clamp(0,widget.originalPrice),
+        finalPrice:(widget.originalPrice-_discount).clamp(0,widget.originalPrice).toInt(),
         promoCode:_promoApplied?_promoController.text.trim():null,
       );
       if(!mounted)return;
@@ -605,11 +605,10 @@ class _ZibalLogo extends StatelessWidget {
       child:Stack(
         alignment:Alignment.center,
         children:[
-          Transform.rotate(angle:.785398,child:Container(width:15,height:15,decoration:const BoxDecoration(color:brand,borderRadius:BorderRadius.all(Radius.circular(3))))),
-          Positioned(
-            bottom:7,
-            child:Text('Z',style:TextStyle(color:brand,fontSize:10,fontWeight:FontWeight.w900)),
-          ),
+          Positioned(left:10,top:10,child:Transform.rotate(angle:.785398,child:Container(width:11,height:11,decoration:const BoxDecoration(color:brand,borderRadius:BorderRadius.all(Radius.circular(2)))))),
+          Positioned(right:10,top:10,child:Transform.rotate(angle:.785398,child:Container(width:11,height:11,decoration:const BoxDecoration(color:brand,borderRadius:BorderRadius.all(Radius.circular(2)))))),
+          Positioned(left:10,bottom:10,child:Transform.rotate(angle:.785398,child:Container(width:11,height:11,decoration:const BoxDecoration(color:brand,borderRadius:BorderRadius.all(Radius.circular(2)))))),
+          Positioned(right:10,bottom:10,child:Transform.rotate(angle:.785398,child:Container(width:11,height:11,decoration:const BoxDecoration(color:brand,borderRadius:BorderRadius.all(Radius.circular(2)))))),
         ],
       ),
     );
