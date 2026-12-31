@@ -189,7 +189,7 @@ class _HomePageState extends State<HomePage> {
                 },
               ),
               _WorkspaceButton(
-                title: 'Store',
+                title: 'VOIDCORE Store',
                 subtitle: 'Plans, VCoins & purchases',
                 icon: Symbols.storefront_rounded,
                 selected: _section == _AppSection.store,
@@ -297,7 +297,7 @@ class _HomePageState extends State<HomePage> {
           )),
         ),
         centerTitle: _section != _AppSection.voidCore,
-        title: Text(_section == _AppSection.voidCore ? 'VOIDCORE' : _section == _AppSection.v2rayNg ? 'V2RayNG' : _section == _AppSection.dnsChanger ? 'DNS Changer' : _section == _AppSection.store ? 'Store' : 'Support Tickets', maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(_section == _AppSection.voidCore ? 'VOIDCORE' : _section == _AppSection.v2rayNg ? 'V2RayNG' : _section == _AppSection.dnsChanger ? 'DNS Changer' : _section == _AppSection.store ? 'VOIDCORE Store' : 'Support Tickets', maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: _section == _AppSection.ticket ? [] : _section == _AppSection.voidCore ? [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 9),
@@ -306,9 +306,10 @@ class _HomePageState extends State<HomePage> {
               borderRadius: BorderRadius.circular(11),
               child: InkWell(
                 borderRadius: BorderRadius.circular(11),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const StorePage(initialCategory: 'Coins')),
-                ).then((_) => _refreshCoinBalance()),
+                onTap: () {
+                  setState(() { _section = _AppSection.store; _selectedDrawerTool = null; });
+                  _refreshCoinBalance();
+                },
                 child: Container(
                   padding: const EdgeInsets.only(left: 12, right: 9),
                   decoration: BoxDecoration(
