@@ -987,6 +987,7 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
   List<Map<String,dynamic>> orders = [];
   List<Map<String,dynamic>> payments = [];
   List<Map<String,dynamic>> wallets = [];
+  List<Map<String,dynamic>> plans = [];
   bool loading = true;
   String? loadError;
 
@@ -1013,6 +1014,7 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
           wallets = await CommerceLocalStore.adminWallets();
           break;
         case 'Plans':
+          plans = await CommerceLocalStore.adminPlans();
           break;
       }
     } catch (error) {
@@ -1304,11 +1306,22 @@ class _AdminCommercePageState extends State<AdminCommercePage> {
     }
   }
 
-  Widget plansBody() => ListView(padding: const EdgeInsets.all(18), children: const [
-    ListTile(leading: Icon(Icons.shield_rounded), title: Text('Free'), subtitle: Text('500 MB · not sold')),
-    ListTile(leading: Icon(Icons.workspace_premium_rounded), title: Text('Plus'), subtitle: Text('50 GB · Monthly / 3 / 6 / 12 months')),
-    ListTile(leading: Icon(Icons.workspace_premium_rounded), title: Text('Pro'), subtitle: Text('150 GB · Monthly / 3 / 6 / 12 months')),
-  ]);
+  Widget plansBody() => plans.isEmpty
+    ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No subscription plans found. Add plans in Store product management.')))
+    : ListView(padding: const EdgeInsets.all(16), children: [
+        Text('Subscription plan catalog', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 4),
+        const Text('These plans are loaded from the server product catalog. Edit pricing and availability in Store.'),
+        const SizedBox(height: 12),
+        for (final plan in plans)
+          Card(child: ListTile(
+            leading: const Icon(Icons.workspace_premium_rounded),
+            title: Text(plan['name'].toString()),
+            subtitle: Text('${plan['volume']} · ${(plan['prices'] as Map).entries.map((e) => '${e.key} months: ${money(e.value)}').join(' · ')}'),
+            trailing: Icon(plan['enabled'] == true ? Icons.check_circle_rounded : Icons.pause_circle_rounded,
+              color: plan['enabled'] == true ? Colors.green : Theme.of(context).colorScheme.onSurfaceVariant),
+          )),
+      ]);
 }
 
 class _CommerceNotice extends StatelessWidget{const _CommerceNotice();@override Widget build(BuildContext context)=>Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.5),borderRadius:BorderRadius.circular(13)),child:const Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(Icons.info_outline_rounded,size:19),SizedBox(width:9),Expanded(child:Text('Gift card and promo code tools are still being connected. Live orders, payments, and VCoin balances are processed securely on the server.'))]));}
@@ -1348,52 +1361,215 @@ class _RedeemPageState extends State<RedeemPage>{
 }
 
 class AdminCodeManagementPage extends StatefulWidget {
-  final String kind;const AdminCodeManagementPage({super.key,required this.kind});
-  @override State<AdminCodeManagementPage> createState()=>_AdminCodeManagementPageState();
+  final String kind;
+  const AdminCodeManagementPage({super.key, required this.kind});
+  @override
+  State<AdminCodeManagementPage> createState() => _AdminCodeManagementPageState();
 }
-class _AdminCodeManagementPageState extends State<AdminCodeManagementPage>{
-  List<Map<String,dynamic>> rows=[];bool loading=true;
-  String get key=>widget.kind=='Gift Cards'?CommerceLocalStore.giftCardsKey:CommerceLocalStore.promoCodesKey;
-  @override void initState(){super.initState();load();}
-  Future<void> load()async{final v=await CommerceLocalStore.records(key);if(mounted)setState(() { rows=v; loading=false; });}
-  Future<void> create()async{
-    final code=TextEditingController(text:'VOID-'+DateTime.now().millisecondsSinceEpoch.toString().substring(7));
-    final value=TextEditingController(text:'100');
-    final name=TextEditingController(text:'VOIDCORE Plus');
-    final volume=TextEditingController(text:'50 GB');
-    final days=TextEditingController(text:'30');
-    final limit=TextEditingController(text:'1');
-    String reward='coins';String promoKind='percent';String? expiry;
-    final isGift=widget.kind=='Gift Cards';
-    final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,setDialog)=>AlertDialog(
-      title:Text('Create ${widget.kind == 'Gift Cards'?'Gift Card':'Promo Code'}'),
-      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextField(controller:code,decoration:const InputDecoration(labelText:'Code')),
-        if(isGift)...[
-          DropdownButtonFormField<String>(value:reward,decoration:const InputDecoration(labelText:'Reward type'),items:const [DropdownMenuItem(value:'coins',child:Text('VCoins')),DropdownMenuItem(value:'subscription',child:Text('Plan'))],onChanged:(v)=>setDialog(()=>reward=v??'coins')),
-          if(reward=='coins')TextField(controller:value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'VCoin amount')),
-          if(reward=='subscription')...[
-            TextField(controller:name,decoration:const InputDecoration(labelText:'Plan name')),
-            TextField(controller:volume,decoration:const InputDecoration(labelText:'Volume (e.g. 50 GB)')),
-            TextField(controller:days,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Duration (days)')),
-          ],
-        ]else...[
-          DropdownButtonFormField<String>(value:promoKind,decoration:const InputDecoration(labelText:'Discount type'),items:const [DropdownMenuItem(value:'percent',child:Text('Percentage')),DropdownMenuItem(value:'fixed',child:Text('Fixed amount (Toman)'))],onChanged:(v)=>setDialog(()=>promoKind=v??'percent')),
-          TextField(controller:value,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:promoKind=='percent'?'Discount (%)':'Discount (Toman)')),
-        ],
-        TextField(controller:limit,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Maximum uses (0 = unlimited)')),
-      ])),
-      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Create'))],
-    )));
-    if(ok!=true)return;
-    final normalized=CommerceLocalStore.normalizeCode(code.text);if(normalized.isEmpty)return;
-    rows.insert(0,isGift?{'code':normalized,'rewardType':reward,'amount':int.tryParse(value.text)??0,'name':name.text,'volume':volume.text,'days':int.tryParse(days.text)??30,'limit':int.tryParse(limit.text)??1,'used':0,'enabled':true}:{'code':normalized,'kind':promoKind,'value':int.tryParse(value.text)??0,'limit':int.tryParse(limit.text)??0,'used':0,'enabled':true});
-    await CommerceLocalStore.saveRecords(key,rows);if(mounted)setState((){});
+
+class _AdminCodeManagementPageState extends State<AdminCodeManagementPage> {
+  List<Map<String,dynamic>> rows = [];
+  bool loading = true;
+  String? loadError;
+  bool saving = false;
+
+  bool get isGift => widget.kind == 'Gift Cards';
+
+  @override
+  void initState() {
+    super.initState();
+    load();
   }
-  Future<void> toggle(Map<String,dynamic> row)async{final i=rows.indexOf(row);rows[i]={...row,'enabled':row['enabled']!=true};await CommerceLocalStore.saveRecords(key,rows);if(mounted)setState((){});}
-  @override Widget build(BuildContext context)=>Column(children:[
-    Padding(padding:const EdgeInsets.fromLTRB(16,12,16,8),child:Row(children:[Expanded(child:Text(widget.kind,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900))),FilledButton.icon(onPressed:create,icon:const Icon(Icons.add),label:const Text('Create'))])),
-    Expanded(child:loading?const Center(child:CircularProgressIndicator()):rows.isEmpty?Center(child:Text('No ${widget.kind.toLowerCase()} created yet.')):ListView(padding:const EdgeInsets.all(12),children:[for(final row in rows)Card(child:ListTile(leading:Icon(widget.kind=='Gift Cards'?Icons.card_giftcard_rounded:Icons.local_offer_rounded),title:Text(row['code'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(widget.kind=='Gift Cards'?(row['rewardType']=='coins'?' ${CommerceLocalStore.formatCount(row['amount'])} VCoins · ${CommerceLocalStore.formatCount(row['used'])}/${CommerceLocalStore.formatCount(row['limit'])} uses':'${row['name']} · ${row['volume']} · ${row['days']} days'):'${row['kind']=='percent'?'${row['value']}%':'${row['value']} T'} discount · ${row['used']} used'),trailing:Switch(value:row['enabled']==true,onChanged:(_)=>toggle(row))))])),
-    const _CommerceNotice(),
+
+  Future<void> load() async {
+    if (mounted) setState(() { loading = true; loadError = null; });
+    try {
+      final result = isGift
+        ? await CommerceLocalStore.adminGiftCards()
+        : await CommerceLocalStore.adminPromoCodes();
+      if (mounted) setState(() => rows = result);
+    } catch (error) {
+      if (mounted) setState(() => loadError = error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> create() async {
+    final code = TextEditingController(
+      text: 'VOID-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
+    );
+    final value = TextEditingController(text: '100');
+    final name = TextEditingController(text: 'VOIDCORE Plus');
+    final volume = TextEditingController(text: '50 GB');
+    final days = TextEditingController(text: '30');
+    final limit = TextEditingController(text: isGift ? '1' : '0');
+    String reward = 'coins';
+    String promoKind = 'percent';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) => AlertDialog(
+          title: Text('Create ${isGift ? 'Gift Card' : 'Promo Code'}'),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: code, textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(labelText: 'Code')),
+            if (isGift) ...[
+              DropdownButtonFormField<String>(
+                value: reward,
+                decoration: const InputDecoration(labelText: 'Reward type'),
+                items: const [
+                  DropdownMenuItem(value: 'coins', child: Text('VCoins')),
+                  DropdownMenuItem(value: 'subscription', child: Text('Plan')),
+                ],
+                onChanged: (value) => setDialog(() => reward = value ?? 'coins'),
+              ),
+              if (reward == 'coins')
+                TextField(controller: value, keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'VCoin amount')),
+              if (reward == 'subscription') ...[
+                TextField(controller: name, decoration: const InputDecoration(labelText: 'Plan name')),
+                TextField(controller: volume, decoration: const InputDecoration(labelText: 'Volume (e.g. 50 GB)')),
+                TextField(controller: days, keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Duration (days)')),
+              ],
+            ] else ...[
+              DropdownButtonFormField<String>(
+                value: promoKind,
+                decoration: const InputDecoration(labelText: 'Discount type'),
+                items: const [
+                  DropdownMenuItem(value: 'percent', child: Text('Percentage')),
+                  DropdownMenuItem(value: 'fixed', child: Text('Fixed amount (Toman)')),
+                ],
+                onChanged: (value) => setDialog(() => promoKind = value ?? 'percent'),
+              ),
+              TextField(controller: value, keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: promoKind == 'percent' ? 'Discount (%)' : 'Discount (Toman)')),
+            ],
+            TextField(controller: limit, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Maximum uses (0 = unlimited)')),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Create')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) {
+      code.dispose(); value.dispose(); name.dispose(); volume.dispose(); days.dispose(); limit.dispose();
+      return;
+    }
+    final normalized = CommerceLocalStore.normalizeCode(code.text);
+    final number = int.tryParse(value.text) ?? 0;
+    final maxUses = int.tryParse(limit.text) ?? -1;
+    final row = isGift
+      ? <String,dynamic>{
+          'code': normalized, 'rewardType': reward, 'amount': number,
+          'name': name.text.trim(), 'volume': volume.text.trim(),
+          'volumeBytes': CommerceLocalStore.parseVolume(volume.text),
+          'days': int.tryParse(days.text) ?? 0, 'limit': maxUses,
+          'enabled': true,
+        }
+      : <String,dynamic>{
+          'code': normalized, 'kind': promoKind, 'value': number,
+          'limit': maxUses, 'enabled': true,
+        };
+    code.dispose(); value.dispose(); name.dispose(); volume.dispose(); days.dispose(); limit.dispose();
+    if (normalized.length < 3 || maxUses < 0 || number <= 0 ||
+        (isGift && reward == 'subscription' &&
+          (row['volumeBytes'] <= 0 || row['days'] <= 0 || row['name'].toString().isEmpty))) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Check the code, reward, value, volume, duration, and usage limit.')),
+      );
+      return;
+    }
+    if (mounted) setState(() => saving = true);
+    try {
+      if (isGift) {
+        await CommerceLocalStore.saveGiftCard(row);
+      } else {
+        await CommerceLocalStore.savePromoCode(row);
+      }
+      await load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${widget.kind == 'Gift Cards' ? 'Gift card' : 'Promo code'} saved to the server.')),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not create code: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  Future<void> toggle(Map<String,dynamic> row, bool enabled) async {
+    try {
+      if (isGift) {
+        await CommerceLocalStore.toggleGiftCard(row['code'].toString(), enabled);
+      } else {
+        await CommerceLocalStore.togglePromoCode(row['code'].toString(), enabled);
+      }
+      await load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update code: $error')),
+      );
+    }
+  }
+
+  String _rowSubtitle(Map<String,dynamic> row) {
+    if (isGift) {
+      if (row['rewardType'] == 'coins') {
+        return '${CommerceLocalStore.formatCount(row['amount'])} VCoins · ${CommerceLocalStore.formatCount(row['used'])}/${row['limit'] == 0 ? '∞' : CommerceLocalStore.formatCount(row['limit'])} uses';
+      }
+      return '${row['name']} · ${row['volume']} · ${row['days']} days · ${row['used']}/${row['limit'] == 0 ? '∞' : row['limit']} uses';
+    }
+    return '${row['kind'] == 'percent' ? '${row['value']}%' : '${row['value']} T'} discount · ${row['used']} used';
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Row(children: [
+        Expanded(child: Text(widget.kind,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))),
+        IconButton(onPressed: loading ? null : load, tooltip: 'Refresh', icon: const Icon(Icons.refresh_rounded)),
+        const SizedBox(width: 4),
+        FilledButton.icon(onPressed: saving ? null : create,
+          icon: const Icon(Icons.add_rounded), label: const Text('Create')),
+      ]),
+    ),
+    Expanded(
+      child: loading
+        ? const Center(child: CircularProgressIndicator())
+        : loadError != null
+          ? Center(child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.cloud_off_rounded, size: 38),
+                const SizedBox(height: 10),
+                Text(loadError!, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                FilledButton.icon(onPressed: load, icon: const Icon(Icons.refresh_rounded), label: const Text('Try again')),
+              ]),
+            ))
+          : rows.isEmpty
+            ? Center(child: Text('No ${widget.kind.toLowerCase()} found. Create the first one.'))
+            : ListView(padding: const EdgeInsets.all(12), children: [
+                for (final row in rows)
+                  Card(child: ListTile(
+                    leading: Icon(isGift ? Icons.card_giftcard_rounded : Icons.local_offer_rounded),
+                    title: Text(row['code'].toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(_rowSubtitle(row)),
+                    trailing: Switch(
+                      value: row['enabled'] == true,
+                      onChanged: (value) => toggle(row, value),
+                    ),
+                  )),
+              ]),
+    ),
   ]);
 }
