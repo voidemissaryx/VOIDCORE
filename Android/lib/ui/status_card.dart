@@ -10,6 +10,7 @@ import '../services/vpn_channel.dart';
 import '../services/voidcore_auth.dart';
 import '../state/app_state.dart';
 import 'voidcore_account_page.dart';
+import 'commerce_pages.dart';
 import 'format.dart';
 import 'theme.dart';
 
@@ -420,8 +421,9 @@ class _PowerButtonState extends State<_PowerButton> with SingleTickerProviderSta
 
   Future<void> _handlePowerTap(AppState state, VpnStatus homeStatus) async {
     if (homeStatus == VpnStatus.disconnected) {
+      Map<String, dynamic>? user;
       try {
-        final user = await VoidcoreAuthService().currentUser();
+        user = await VoidcoreAuthService().currentUser();
         if (!mounted) return;
         if (user == null) {
           await showDialog<void>(
@@ -465,6 +467,79 @@ class _PowerButtonState extends State<_PowerButton> with SingleTickerProviderSta
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Could not verify your VOIDCORE ID. Check your connection and try again.'),
+          ),
+        );
+        return;
+      }
+
+      // Check the server-authoritative daily Free quota before starting VOIDCORE.
+      try {
+        final result = await VoidcoreAuthService().commerceRequest({
+          'action': 'entitlement',
+        });
+        if (!mounted) return;
+        final raw = result['entitlement'];
+        if (raw is Map) {
+          final entitlement = Map<String, dynamic>.from(raw);
+          final plan = (entitlement['plan_name'] ?? entitlement['planName'] ?? 'Free')
+              .toString()
+              .toLowerCase();
+          final volume = (entitlement['volume_bytes'] as num?)?.toInt() ?? 0;
+          final used = (entitlement['used_bytes'] as num?)?.toInt() ?? 0;
+          if (plan == 'free' && volume > 0 && used >= volume) {
+            final purchase = await showDialog<bool>(
+              context: context,
+              barrierDismissible: true,
+              builder: (dialogContext) {
+                final colors = Theme.of(dialogContext).colorScheme;
+                return AlertDialog(
+                  icon: Icon(
+                    Symbols.data_usage_rounded,
+                    size: 42,
+                    color: colors.primary,
+                  ),
+                  title: const Text('Limit reached'),
+                  content: const Text(
+                    'You have reached your limit. Purchase plans for more volume.',
+                    textAlign: TextAlign.center,
+                  ),
+                  actionsAlignment: MainAxisAlignment.center,
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.onSurfaceVariant.withValues(alpha: .72),
+                      ),
+                      child: const Text('Dismiss'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialogContext, true),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colors.primary,
+                        foregroundColor: colors.onPrimary,
+                      ),
+                      child: const Text('Purchase now'),
+                    ),
+                  ],
+                );
+              },
+            );
+            if (!mounted) return;
+            if (purchase == true) {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const StorePage(initialCategory: 'Plan'),
+                ),
+              );
+            }
+            return;
+          }
+        }
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not verify your plan volume. Please try again.'),
           ),
         );
         return;
