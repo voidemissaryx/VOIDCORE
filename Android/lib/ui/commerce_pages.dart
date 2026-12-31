@@ -469,7 +469,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
       );
       return;
     }
-    if(!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$').hasMatch(email)){
+    final emailParts=email.split('@');
+    if(emailParts.length!=2 || emailParts.first.isEmpty ||
+       !emailParts.last.contains('.') || emailParts.last.startsWith('.') ||
+       emailParts.last.endsWith('.')){
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content:Text('Enter a valid email address.')),
       );
