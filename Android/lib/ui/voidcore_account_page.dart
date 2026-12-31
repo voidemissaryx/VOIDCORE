@@ -479,8 +479,21 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                     ),
                   ],
                   const Divider(height: 1),
-                  ListTile(leading: Icon(Symbols.logout_rounded, color: _buttonIconColor),
-                    title: Text(appState.appearanceText('account', 'signOut', 'Sign Out'), style: TextStyle(color: scheme.error)), onTap: _busy ? null : _signOut),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: scheme.error.withValues(alpha: .10),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: scheme.error.withValues(alpha: .18)),
+                    ),
+                    child: ListTile(
+                      leading: Icon(Symbols.logout_rounded, color: scheme.error),
+                      title: Text(
+                        appState.appearanceText('account', 'signOut', 'Sign Out'),
+                        style: TextStyle(color: scheme.error, fontWeight: FontWeight.w800),
+                      ),
+                      onTap: _busy ? null : _signOut,
+                    ),
+                  ),
                 ])),
               ] else ...[
                 const SizedBox(height: 12),
