@@ -289,18 +289,20 @@ class MainActivity : FlutterActivity() {
             "scannerResume" -> result.success(scannerBridge.resumeScan())
             "scannerStop" -> result.success(scannerBridge.stopScan())
             "trafficStats" -> {
-                // Sampled by the VPN service (Xray's counters reset on each read, so it's the only reader).
+                // Xray counters are sampled only by the VPN service. Daily usage is persisted
+                // independently, so Home can still show today's remaining quota while offline.
+                val connected = CoreManager.state == CoreManager.State.CONNECTED
                 val rate = TrafficMeter.rate
                 val total = TrafficMeter.total
                 result.success(
-                    if (CoreManager.state != CoreManager.State.CONNECTED) null
-                    else mapOf(
-                        "proxyUp" to rate.proxyUp,
-                        "proxyDown" to rate.proxyDown,
-                        "directUp" to rate.directUp,
-                        "directDown" to rate.directDown,
-                        "proxyUpTotal" to total.proxyUp,
-                        "proxyDownTotal" to total.proxyDown,
+                    mapOf(
+                        "proxyUp" to if (connected) rate.proxyUp else 0L,
+                        "proxyDown" to if (connected) rate.proxyDown else 0L,
+                        "directUp" to if (connected) rate.directUp else 0L,
+                        "directDown" to if (connected) rate.directDown else 0L,
+                        "proxyUpTotal" to if (connected) total.proxyUp else 0L,
+                        "proxyDownTotal" to if (connected) total.proxyDown else 0L,
+                        "dailyUsageBytes" to TrafficMeter.dailyUsageBytes(this),
                     ),
                 )
             }
