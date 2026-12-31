@@ -8,6 +8,7 @@ import '../services/voidcore_auth.dart';
 import '../services/auth_validators.dart';
 import 'cf_accounts_page.dart';
 import 'admin_dashboard_page.dart';
+import 'my_payments_page.dart';
 import '../state/app_state.dart';
 
 class VoidcoreAccountPage extends StatefulWidget {
@@ -422,6 +423,16 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                   ListTile(leading: const Icon(Symbols.cloud_done_rounded), title: Text(appState.appearanceText('account', 'cloudflareVerification', 'Cloudflare Verification')),
                     subtitle: const Text('Verify one API token for VOIDCORE'), trailing: const Icon(Symbols.chevron_right_rounded),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CfAccountsPage()))),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(Symbols.receipt_long_rounded, color: scheme.primary),
+                    title: const Text('My Payments', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('View your own payment history'),
+                    trailing: const Icon(Symbols.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const MyPaymentsPage()),
+                    ),
+                  ),
                   if (_isAdmin) ...[
                     const Divider(height: 1),
                     ListTile(
