@@ -865,7 +865,7 @@ class _AdminCommercePageState extends State<AdminCommercePage>{
       final b=await CommerceLocalStore.adminRecords(CommerceLocalStore.ordersKey);
       final d=await CommerceLocalStore.adminRecords(CommerceLocalStore.paymentsKey);
       if(mounted)setState((){items=a;orders=b;payments=d;loading=false;});
-    }catch(error){if(mounted)setState(()=>loading=false); rethrow;}
+    }catch(error){if(mounted){setState(()=>loading=false);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not load commerce records: $error')));}}
   }
   String money(dynamic v){final n=(v as num?)?.toInt()??0;return n<=0?'Not set':n.toString()+' T';}
   @override Widget build(BuildContext context){return Column(children:[Padding(padding:const EdgeInsets.fromLTRB(16,12,16,8),child:Row(children:[Expanded(child:Text(widget.section,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))])),Expanded(child:loading?const Center(child:CircularProgressIndicator()):switch(widget.section){'Store'=>storeBody(),'Orders'=>ordersBody(),'Payments'=>recordsBody(payments),'VCoin Management'=>walletBody(),'Plans'=>plansBody(),_=>storeBody()})]);}
@@ -1043,7 +1043,7 @@ class _AdminCodeManagementPageState extends State<AdminCodeManagementPage>{
           title:Text(_paymentMethod=='buy_with_vcoin'?'Payment successful':'Order created'),
           content:Text(_paymentMethod=='buy_with_vcoin'
             ? 'Payment completed successfully. ${((total+999)~/1000)} VCoins were deducted from your wallet and your plan is active.'
-            : 'Your order has been saved with Pending payment status. Card-to-card transfer instructions are not configured yet, so no bank details or payment confirmation are shown in the app.'),
+            : 'Your order and transfer reference were submitted. Payment is awaiting administrator confirmation. The plan or VCoins will be delivered only after the transfer is verified.'),
           actions:[
             FilledButton(
               onPressed:()=>Navigator.pop(dialogContext),
