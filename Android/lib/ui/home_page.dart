@@ -418,7 +418,7 @@ class _SubscriptionBannerState extends State<_SubscriptionBanner> {
     try {
       final traffic = await VpnChannel.traffic();
       if (mounted && traffic.dailyBytes != _dailyUsedBytes) {
-        setState(() => _dailyUsedBytes = traffic.dailyBytes.clamp(0, 1 << 62));
+        setState(() => _dailyUsedBytes = traffic.dailyBytes < 0 ? 0 : traffic.dailyBytes);
       }
     } catch (_) {
       // Keep the last server/native-confirmed sample during temporary failures.
