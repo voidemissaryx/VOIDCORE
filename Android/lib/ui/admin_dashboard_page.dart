@@ -130,8 +130,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       const AdminModulePage(title: 'VCoin Management', description: 'Manage wallet balances and inspect VCoin transaction history.', icon: Symbols.toll_rounded)));
     if (_can('manage_subscriptions')) sections.add(_AdminSection('Subscriptions', 'Store & Finance', Symbols.card_membership_rounded,
       const AdminModulePage(title: 'Subscriptions', description: 'Review active plans, expiration dates and subscription history.', icon: Symbols.card_membership_rounded)));
-    if (_can('view_analytics')) sections.add(_AdminSection('Analytics', 'System', Symbols.query_stats_rounded,
-      const AdminModulePage(title: 'Analytics', description: 'View sales, revenue, orders and user activity reports.', icon: Symbols.query_stats_rounded)));
     return sections;
   }
 
