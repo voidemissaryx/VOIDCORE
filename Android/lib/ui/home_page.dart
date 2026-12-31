@@ -278,6 +278,44 @@ class _HomePageState extends State<HomePage> {
           ? const Text('VOIDCORE', maxLines: 1, overflow: TextOverflow.ellipsis)
           : Text(_section == _AppSection.v2rayNg ? 'V2RayNG' : _section == _AppSection.dnsChanger ? 'DNS Changer' : 'Support Tickets', maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: _section == _AppSection.ticket ? [] : _section == _AppSection.voidCore ? [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Container(
+              padding: const EdgeInsets.only(left: 10, right: 4),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: .72),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: scheme.outlineVariant.withValues(alpha: .65)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('🪙', style: TextStyle(fontSize: 17)),
+                  const SizedBox(width: 6),
+                  const Text('—', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                  const SizedBox(width: 5),
+                  Container(width: 1, height: 20, color: scheme.outlineVariant),
+                  SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: IconButton(
+                      tooltip: 'Open coin store',
+                      padding: EdgeInsets.zero,
+                      iconSize: 19,
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Coin Store will be available when wallet services are connected.')),
+                        );
+                      },
+                      icon: Icon(Symbols.add_rounded, color: scheme.primary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+
           ChipMenu(values: AppMode.values, selected: state.device.appMode, label: (v) => v == AppMode.proxy ? 'Proxy mode' : 'VPN mode', onSelected: state.setAppMode, enabled: !state.isBusy),
           const SizedBox(width: 4),
           IconButton(tooltip: state.appearanceText('navigation', 'connectionHistory', 'Connection history'), icon: const Icon(Symbols.history_rounded), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionHistoryPage()))),
