@@ -487,7 +487,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ),
           const SizedBox(height:12),
           Text(
-            'Zibal is currently unavailable. Card-to-card orders remain pending until payment instructions and verification are configured.',
+            'Zibal and Crypto payments are coming soon. Card-to-card orders remain pending until payment instructions and verification are configured.',
             textAlign:TextAlign.center,
             style:Theme.of(context).textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant),
           ),
