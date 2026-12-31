@@ -48,12 +48,14 @@ class _HomePageState extends State<HomePage> {
   Timer? _ticketUnreadTimer;
   int _unreadTicketMessages = 0;
   bool _loadingUnreadCount = false;
+  int _coinBalance = 0;
 
   @override
   void initState() {
     super.initState();
     _adminStatus = VoidcoreAuthService().isAdmin();
     _refreshUnreadTicketCount();
+    _refreshCoinBalance();
     _ticketUnreadTimer = Timer.periodic(const Duration(seconds: 8), (_) => _refreshUnreadTicketCount());
   }
 
@@ -61,6 +63,17 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _ticketUnreadTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _refreshCoinBalance() async {
+    try {
+      final user = await VoidcoreAuthService().currentUser();
+      final ownerId = (user?['id'] ?? 'guest').toString();
+      final balance = await CommerceLocalStore.walletBalance(ownerId);
+      if (mounted && balance != _coinBalance) setState(() => _coinBalance = balance);
+    } catch (_) {
+      // Keep the last known local wallet balance.
+    }
   }
 
   Future<void> _refreshUnreadTicketCount() async {
@@ -215,7 +228,7 @@ class _HomePageState extends State<HomePage> {
                         onTap: () {
                           Navigator.pop(context);
                           Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VoidcoreAccountPage()))
-                            .then((_) { if (mounted) { setState(() {}); _refreshAdminStatus(); } });
+                            .then((_) { if (mounted) { setState(() {}); _refreshAdminStatus(); _refreshCoinBalance(); } });
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
@@ -291,7 +304,7 @@ class _HomePageState extends State<HomePage> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('130+', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                  Text(CommerceLocalStore.formatCount(_coinBalance), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                   const SizedBox(width: 7),
                   const Text('🪙', style: TextStyle(fontSize: 17)),
                   const SizedBox(width: 5),
@@ -305,7 +318,7 @@ class _HomePageState extends State<HomePage> {
                       iconSize: 19,
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const StorePage(initialCategory: 'Coins')),
-                      ),
+                      ).then((_) => _refreshCoinBalance()),
                       icon: Icon(Symbols.add_rounded, color: scheme.primary),
                     ),
                   ),
