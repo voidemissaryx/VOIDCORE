@@ -282,18 +282,18 @@ class _HomePageState extends State<HomePage> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 9),
             child: Container(
-              padding: const EdgeInsets.only(left: 10, right: 4),
+              padding: const EdgeInsets.only(left: 12, right: 5),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHighest.withValues(alpha: .72),
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(11),
                 border: Border.all(color: scheme.outlineVariant.withValues(alpha: .65)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  const Text('130+', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                  const SizedBox(width: 7),
                   const Text('🪙', style: TextStyle(fontSize: 17)),
-                  const SizedBox(width: 6),
-                  const Text('—', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                   const SizedBox(width: 5),
                   Container(width: 1, height: 20, color: scheme.outlineVariant),
                   SizedBox(
