@@ -57,6 +57,11 @@ class CommerceLocalStore {
     return _mapRows(data['products']).map(_productFromServer).toList();
   }
 
+  static Future<List<Map<String,dynamic>>> adminProducts() async {
+    final data = await VoidcoreAuthService().commerceRequest({'action':'admin-products'});
+    return _mapRows(data['products']).map(_productFromServer).toList();
+  }
+
   static Future<void> save(List<Map<String,dynamic>> rows) async {
     final auth = VoidcoreAuthService();
     for (final item in rows) {
@@ -98,6 +103,23 @@ class CommerceLocalStore {
     return key == ordersKey
       ? _mapRows(data['orders']).map(_orderFromServer).toList()
       : _mapRows(data['payments']).map(_paymentFromServer).toList();
+  }
+
+  static Future<List<Map<String,dynamic>>> adminWallets() async {
+    final data = await VoidcoreAuthService().commerceRequest({'action':'admin-vcoin-wallets'});
+    return _mapRows(data['wallets']);
+  }
+
+  static Future<int> adjustVCoins(String userId, int amount, String reason) async {
+    final data = await VoidcoreAuthService().commerceRequest({
+      'action':'admin-adjust-vcoins',
+      'userId':userId,
+      'amount':amount,
+      'reason':reason.trim(),
+    });
+    final adjustment = data['adjustment'];
+    if (adjustment is Map) return (adjustment['balance'] as num?)?.toInt() ?? 0;
+    return 0;
   }
 
   static Future<void> reviewCardPayment(String orderId, String decision) async {
@@ -253,7 +275,7 @@ class _StorePageState extends State<StorePage> {
                 },
               ),
             ],
-            if(basket.isNotEmpty)const Padding(padding:EdgeInsets.only(top:4),child:Text('برای ادامه خرید، روی محصول موردنظر بزنید تا وارد Checkout شوید.',style:TextStyle(fontSize:12))),
+            if(basket.isNotEmpty)const Padding(padding:EdgeInsets.only(top:4),child:Text('Select a product to continue to checkout.',style:TextStyle(fontSize:12))),
           ]),
         ),
       ),
@@ -894,72 +916,334 @@ class AdminCommercePage extends StatefulWidget {
   final String section;const AdminCommercePage({super.key,required this.section});
   @override State<AdminCommercePage> createState()=>_AdminCommercePageState();
 }
-class _AdminCommercePageState extends State<AdminCommercePage>{
-  List<Map<String,dynamic>> items=[];List<Map<String,dynamic>> orders=[];List<Map<String,dynamic>> payments=[];bool loading=true;
-  @override void initState(){super.initState();load();}
-  Future<void> load()async{
-    try{
-      final a=await CommerceLocalStore.products();
-      final b=await CommerceLocalStore.adminRecords(CommerceLocalStore.ordersKey);
-      final d=await CommerceLocalStore.adminRecords(CommerceLocalStore.paymentsKey);
-      if(mounted)setState((){items=a;orders=b;payments=d;loading=false;});
-    }catch(error){if(mounted){setState(()=>loading=false);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not load commerce records: $error')));}}
+class _AdminCommercePageState extends State<AdminCommercePage> {
+  List<Map<String,dynamic>> items = [];
+  List<Map<String,dynamic>> orders = [];
+  List<Map<String,dynamic>> payments = [];
+  List<Map<String,dynamic>> wallets = [];
+  bool loading = true;
+  String? loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
   }
-  String money(dynamic v){final n=(v as num?)?.toInt()??0;return n<=0?'Not set':n.toString()+' T';}
-  @override Widget build(BuildContext context){return Column(children:[Padding(padding:const EdgeInsets.fromLTRB(16,12,16,8),child:Row(children:[Expanded(child:Text(widget.section,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))])),Expanded(child:loading?const Center(child:CircularProgressIndicator()):switch(widget.section){'Store'=>storeBody(),'Orders'=>ordersBody(),'Payments'=>recordsBody(payments),'VCoin Management'=>walletBody(),'Plans'=>plansBody(),_=>storeBody()})]);}
-  Widget storeBody()=>ListView(padding:const EdgeInsets.all(16),children:[Text('Product management',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),const Text('ویرایش قیمت، نام، حجم و وضعیت محصولات. تغییرات فقط روی همین دستگاه ذخیره می‌شوند.'),const SizedBox(height:12),for(final item in items)Card(child:ListTile(leading:Icon(item['type']=='coin'?Icons.toll_rounded:Icons.workspace_premium_rounded),title:Text(item['name'].toString()),subtitle:Text(item['type']=='coin'?(CommerceLocalStore.formatCount(item['amount'])+' VCoins · '+money(item['price'])):(item['volume'].toString()+' · '+(item['prices'] as Map).entries.map((e)=>e.key+'M '+money(e.value)).join(' / '))),trailing:PopupMenuButton<String>(onSelected:(v)=>v=='edit'?edit(item):toggle(item),itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'toggle',child:Text('Enable / disable'))]))),const _CommerceNotice()]);
-  Future<void> toggle(Map<String,dynamic> item)async{final next=items.map((e)=>e['id']==item['id']?({...e,'enabled':e['enabled']!=true}):e).toList();await CommerceLocalStore.save(next);if(mounted)setState(()=>items=next);}
-  Future<void> edit(Map<String,dynamic> item)async{
-    final name=TextEditingController(text:item['name'].toString());final amount=TextEditingController(text:(item['amount']??'').toString());final volume=TextEditingController(text:(item['volume']??'').toString());final price=TextEditingController(text:(item['price']??0).toString());final bonus=TextEditingController(text:(item['bonus']??0).toString());final prices=Map<String,dynamic>.from(item['prices'] as Map? ?? {});final coin=item['type']=='coin';
-    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text('Edit '+item['name'].toString()),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,decoration:const InputDecoration(labelText:'Name')),if(coin)...[TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'VCoin amount')),TextField(controller:bonus,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Bonus VCoins')),TextField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (Toman)'))]else... [TextField(controller:volume,decoration:const InputDecoration(labelText:'Volume')),for(final p in const [('1','Monthly'),('3','3 Months'),('6','6 Months'),('12','Yearly')])TextField(key:ValueKey(p.$1),controller:TextEditingController(text:(prices[p.$1]??0).toString()),keyboardType:TextInputType.number,decoration:InputDecoration(labelText:p.$2+' price (Toman)'),onChanged:(v)=>prices[p.$1]=int.tryParse(v)??0)] ])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))]));
-    if(ok!=true)return;final next=items.map((e){if(e['id']!=item['id'])return e;final v=Map<String,dynamic>.from(e)..['name']=name.text.trim();if(coin){v['amount']=int.tryParse(amount.text)??e['amount'];v['bonus']=int.tryParse(bonus.text)??0;v['price']=int.tryParse(price.text)??0;}else{v['volume']=volume.text.trim();v['prices']=prices;}return v;}).toList();await CommerceLocalStore.save(next);if(mounted)setState(()=>items=next);
-  }
-  Widget recordsBody(List<Map<String,dynamic>> records)=>records.isEmpty?const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('No payment records yet.'))):ListView(padding:const EdgeInsets.all(16),children:[for(final r in records)Card(child:ListTile(leading:const Icon(Icons.payments_rounded),title:Text((r['product']??r['id']).toString()),subtitle:Text(r['id'].toString()+' · '+money(r['price'])+' · '+r['status'].toString()+' · '+(r['paymentReference']??'').toString()))) ,const _CommerceNotice()]);
-  Widget ordersBody()=>orders.isEmpty?const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('No orders yet.'))):ListView(padding:const EdgeInsets.all(16),children:[
-    for(final order in orders)Card(
-      child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text((order['product']??'Order').toString(),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
-        const SizedBox(height:5),
-        Text('${order['id']} · ${money(order['price'])}'),
-        Text('${order['paymentMethod']} · ${order['paymentStatus']??order['status']}'),
-        if((order['paymentReference']??'').toString().isNotEmpty)
-          SelectableText('Reference: ${order['paymentReference']}'),
-        if((order['fullName']??'').toString().isNotEmpty)Text('${order['fullName']} · ${order['email']}'),
-        if(order['paymentMethod']=='card_to_card' && order['paymentStatus']=='Awaiting payment')...[
-          const SizedBox(height:10),
-          Row(children:[
-            Expanded(child:OutlinedButton.icon(
-              onPressed:()=>_review(order,'reject'),
-              icon:const Icon(Icons.close_rounded),label:const Text('Reject'),
-              style:OutlinedButton.styleFrom(foregroundColor:Colors.red),
-            )),
-            const SizedBox(width:8),
-            Expanded(child:FilledButton.icon(
-              onPressed:()=>_review(order,'approve'),
-              icon:const Icon(Icons.check_circle_rounded),label:const Text('Confirm'),
-            )),
-          ]),
-        ],
-      ])),
-    ),
-  ]);
-  Future<void> _review(Map<String,dynamic> order,String decision)async{
-    final id=(order['id']??'').toString();
-    if(id.isEmpty)return;
-    try{
-      await CommerceLocalStore.reviewCardPayment(id,decision);
-      if(!mounted)return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(decision=='approve'?'Payment confirmed and product delivered.':'Payment rejected.')));
-      await load();
-    }catch(error){
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not review payment: $error')));
+
+  Future<void> load() async {
+    if (mounted) setState(() { loading = true; loadError = null; });
+    try {
+      switch (widget.section) {
+        case 'Store':
+          items = await CommerceLocalStore.adminProducts();
+          break;
+        case 'Orders':
+          orders = await CommerceLocalStore.adminRecords(CommerceLocalStore.ordersKey);
+          break;
+        case 'Payments':
+          payments = await CommerceLocalStore.adminRecords(CommerceLocalStore.paymentsKey);
+          break;
+        case 'VCoin Management':
+          wallets = await CommerceLocalStore.adminWallets();
+          break;
+        case 'Plans':
+          break;
+      }
+    } catch (error) {
+      loadError = error.toString().replaceFirst('Exception: ', '');
+    } finally {
+      if (mounted) setState(() => loading = false);
     }
   }
-  Widget walletBody()=>ListView(padding:const EdgeInsets.all(18),children:const [ListTile(leading:Icon(Icons.toll_rounded),title:Text('VCoin wallet'),subtitle:Text('موجودی واقعی به کیف پول سرور متصل نیست. شارژ یا کسر سکه از این صفحه انجام نمی‌شود.')), _CommerceNotice()]);
-  Widget plansBody()=>ListView(padding:const EdgeInsets.all(18),children:const [ListTile(leading:Icon(Icons.shield_rounded),title:Text('Free'),subtitle:Text('500 MB · not sold')),ListTile(leading:Icon(Icons.workspace_premium_rounded),title:Text('Plus'),subtitle:Text('50 GB · Monthly / 3 / 6 / 12 months')),ListTile(leading:Icon(Icons.workspace_premium_rounded),title:Text('Pro'),subtitle:Text('150 GB · Monthly / 3 / 6 / 12 months')),_CommerceNotice()]);
+
+  String money(dynamic value) {
+    final amount = (value as num?)?.toInt() ?? 0;
+    return amount <= 0 ? 'Not set' : '${amount.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'), (_) => ',')} T';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Row(children: [
+          Expanded(child: Text(widget.section,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))),
+          IconButton(onPressed: load, tooltip: 'Refresh', icon: const Icon(Icons.refresh_rounded)),
+        ]),
+      ),
+      Expanded(
+        child: loading
+          ? const Center(child: CircularProgressIndicator())
+          : loadError != null
+            ? Center(child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.cloud_off_rounded, size: 38),
+                  const SizedBox(height: 10),
+                  Text(loadError!, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(onPressed: load, icon: const Icon(Icons.refresh_rounded), label: const Text('Try again')),
+                ]),
+              ))
+            : switch (widget.section) {
+                'Store' => storeBody(),
+                'Orders' => ordersBody(),
+                'Payments' => recordsBody(payments),
+                'VCoin Management' => walletBody(),
+                'Plans' => plansBody(),
+                _ => storeBody(),
+              },
+      ),
+    ]);
+  }
+
+  Widget storeBody() => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [
+      Text('Product management', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+      const Text('Manage product names, pricing, quotas, and availability. Changes are saved to the server.'),
+      const SizedBox(height: 12),
+      if (items.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('No products found.')),
+      for (final item in items)
+        Card(child: ListTile(
+          leading: Icon(item['type'] == 'coin' ? Icons.toll_rounded : Icons.workspace_premium_rounded),
+          title: Text(item['name'].toString()),
+          subtitle: Text(item['type'] == 'coin'
+            ? '${CommerceLocalStore.formatCount(item['amount'])} VCoins · ${money(item['price'])}'
+            : '${item['volume']} · ${(item['prices'] as Map).entries.map((e) => '${e.key}M ${money(e.value)}').join(' / ')}'),
+          trailing: PopupMenuButton<String>(
+            onSelected: (value) => value == 'edit' ? edit(item) : toggle(item),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'edit', child: Text('Edit')),
+              PopupMenuItem(value: 'toggle', child: Text('Enable / disable')),
+            ],
+          ),
+        )),
+    ],
+  );
+
+  Future<void> toggle(Map<String,dynamic> item) async {
+    final next = items.map((entry) => entry['id'] == item['id']
+      ? ({...entry, 'enabled': entry['enabled'] != true})
+      : entry).toList();
+    try {
+      await CommerceLocalStore.save(next);
+      if (mounted) setState(() => items = next);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update product: $error')));
+    }
+  }
+
+  Future<void> edit(Map<String,dynamic> item) async {
+    final name = TextEditingController(text: item['name'].toString());
+    final amount = TextEditingController(text: (item['amount'] ?? '').toString());
+    final volume = TextEditingController(text: (item['volume'] ?? '').toString());
+    final price = TextEditingController(text: (item['price'] ?? 0).toString());
+    final bonus = TextEditingController(text: (item['bonus'] ?? 0).toString());
+    final prices = Map<String,dynamic>.from(item['prices'] as Map? ?? {});
+    final coin = item['type'] == 'coin';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Edit ${item['name']}'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
+          if (coin) ...[
+            TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'VCoin amount')),
+            TextField(controller: bonus, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Bonus VCoins')),
+            TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Price (Toman)')),
+          ] else ...[
+            TextField(controller: volume, decoration: const InputDecoration(labelText: 'Volume')),
+            for (final period in const [('1','Monthly'),('3','3 Months'),('6','6 Months'),('12','Yearly')])
+              TextField(
+                key: ValueKey(period.$1),
+                controller: TextEditingController(text: (prices[period.$1] ?? 0).toString()),
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: '${period.$2} price (Toman)'),
+                onChanged: (value) => prices[period.$1] = int.tryParse(value) ?? 0,
+              ),
+          ],
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final next = items.map((entry) {
+      if (entry['id'] != item['id']) return entry;
+      final updated = Map<String,dynamic>.from(entry)..['name'] = name.text.trim();
+      if (coin) {
+        updated['amount'] = int.tryParse(amount.text) ?? entry['amount'];
+        updated['bonus'] = int.tryParse(bonus.text) ?? 0;
+        updated['price'] = int.tryParse(price.text) ?? 0;
+      } else {
+        updated['volume'] = volume.text.trim();
+        updated['prices'] = prices;
+      }
+      return updated;
+    }).toList();
+    try {
+      await CommerceLocalStore.save(next);
+      if (mounted) setState(() => items = next);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save product: $error')));
+    }
+  }
+
+  Widget recordsBody(List<Map<String,dynamic>> records) => records.isEmpty
+    ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No payment records yet.')))
+    : ListView(padding: const EdgeInsets.all(16), children: [
+        for (final record in records)
+          Card(child: ListTile(
+            leading: const Icon(Icons.payments_rounded),
+            title: Text((record['product'] ?? record['id']).toString()),
+            subtitle: Text('${record['id']} · ${money(record['price'])} · ${record['status']} · ${record['paymentReference'] ?? ''}'),
+          )),
+      ]);
+
+  Widget ordersBody() => orders.isEmpty
+    ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No orders yet.')))
+    : ListView(padding: const EdgeInsets.all(16), children: [
+        for (final order in orders)
+          Card(child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text((order['product'] ?? 'Order').toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              const SizedBox(height: 5),
+              Text('${order['id']} · ${money(order['price'])}'),
+              Text('${order['paymentMethod']} · ${order['paymentStatus'] ?? order['status']}'),
+              if ((order['paymentReference'] ?? '').toString().isNotEmpty)
+                SelectableText('Reference: ${order['paymentReference']}'),
+              if ((order['fullName'] ?? '').toString().isNotEmpty)
+                Text('${order['fullName']} · ${order['email']}'),
+              if (order['paymentMethod'] == 'card_to_card' && order['paymentStatus'] == 'Awaiting payment') ...[
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: () => _review(order, 'reject'),
+                    icon: const Icon(Icons.close_rounded),
+                    label: const Text('Reject'),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                  )),
+                  const SizedBox(width: 8),
+                  Expanded(child: FilledButton.icon(
+                    onPressed: () => _review(order, 'approve'),
+                    icon: const Icon(Icons.check_circle_rounded),
+                    label: const Text('Confirm'),
+                  )),
+                ]),
+              ],
+            ]),
+          )),
+      ]);
+
+  Future<void> _review(Map<String,dynamic> order, String decision) async {
+    final id = (order['id'] ?? '').toString();
+    if (id.isEmpty) return;
+    try {
+      await CommerceLocalStore.reviewCardPayment(id, decision);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(decision == 'approve' ? 'Payment confirmed and product delivered.' : 'Payment rejected.'),
+      ));
+      await load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not review payment: $error')));
+    }
+  }
+
+  Widget walletBody() => wallets.isEmpty
+    ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No user wallets found yet.')))
+    : ListView(padding: const EdgeInsets.all(16), children: [
+        Text('Live VCoin wallets', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 4),
+        const Text('Balances are read directly from the server. Every adjustment is recorded in the wallet ledger and admin audit log.'),
+        const SizedBox(height: 12),
+        for (final wallet in wallets)
+          Card(child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text((wallet['username'] ?? 'VOIDCORE user').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              SelectableText(wallet['user_id'].toString(), style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(child: Text('${CommerceLocalStore.formatCount(wallet['balance'])} VCoins',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900))),
+                TextButton.icon(
+                  onPressed: () => _adjustWallet(wallet, true),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Add'),
+                ),
+                TextButton.icon(
+                  onPressed: () => _adjustWallet(wallet, false),
+                  icon: const Icon(Icons.remove_rounded),
+                  label: const Text('Deduct'),
+                ),
+              ]),
+            ]),
+          )),
+      ]);
+
+  Future<void> _adjustWallet(Map<String,dynamic> wallet, bool add) async {
+    final amountController = TextEditingController();
+    final reasonController = TextEditingController();
+    final amount = await showDialog<Map<String,String>?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(add ? 'Add VCoins' : 'Deduct VCoins'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Account: ${wallet['username'] ?? wallet['user_id']}'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: amountController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'VCoin amount', hintText: 'Enter a positive amount'),
+          ),
+          TextField(
+            controller: reasonController,
+            maxLength: 200,
+            decoration: const InputDecoration(labelText: 'Reason', hintText: 'Required for the audit log'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, {
+            'amount': amountController.text.trim(),
+            'reason': reasonController.text.trim(),
+          }), child: Text(add ? 'Add VCoins' : 'Deduct VCoins')),
+        ],
+      ),
+    );
+    if (amount == null) return;
+    final value = int.tryParse(amount['amount'] ?? '');
+    final reason = amount['reason'] ?? '';
+    if (value == null || value <= 0 || reason.length < 3) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a positive amount and a reason of at least 3 characters.')));
+      return;
+    }
+    try {
+      final signedAmount = add ? value : -value;
+      final balance = await CommerceLocalStore.adjustVCoins(wallet['user_id'].toString(), signedAmount, reason);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Wallet updated. New balance: ${CommerceLocalStore.formatCount(balance)} VCoins.')));
+      await load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update wallet: $error')));
+    }
+  }
+
+  Widget plansBody() => ListView(padding: const EdgeInsets.all(18), children: const [
+    ListTile(leading: Icon(Icons.shield_rounded), title: Text('Free'), subtitle: Text('500 MB · not sold')),
+    ListTile(leading: Icon(Icons.workspace_premium_rounded), title: Text('Plus'), subtitle: Text('50 GB · Monthly / 3 / 6 / 12 months')),
+    ListTile(leading: Icon(Icons.workspace_premium_rounded), title: Text('Pro'), subtitle: Text('150 GB · Monthly / 3 / 6 / 12 months')),
+  ]);
 }
 
-class _CommerceNotice extends StatelessWidget{const _CommerceNotice();@override Widget build(BuildContext context)=>Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.5),borderRadius:BorderRadius.circular(13)),child:const Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(Icons.info_outline_rounded,size:19),SizedBox(width:9),Expanded(child:Text('Android-only local preview. Data is saved on this device only. Real payments, admin approval, shared wallet balances and VPN plan enforcement require a secure server connection.'))]));}
+class _CommerceNotice extends StatelessWidget{const _CommerceNotice();@override Widget build(BuildContext context)=>Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.5),borderRadius:BorderRadius.circular(13)),child:const Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(Icons.info_outline_rounded,size:19),SizedBox(width:9),Expanded(child:Text('Gift card and promo code tools are still being connected. Live orders, payments, and VCoin balances are processed securely on the server.'))]));}
 
 class MyOrdersPage extends StatefulWidget {
   const MyOrdersPage({super.key});
@@ -983,7 +1267,7 @@ class _RedeemPageState extends State<RedeemPage>{
     final code=controller.text.trim();if(code.isEmpty)return;
     setState(()=>busy=true);final user=await VoidcoreAuthService().currentUser();final id=(user?['id']??'guest').toString();
     final result=await CommerceLocalStore.redeemGiftCard(code,id);
-    if(!mounted)return;setState(() { busy=false; message=result?['error']?.toString()??(result?['rewardType']=='coins'?'${CommerceLocalStore.formatCount(result?['amount'])} VCoins به کیف پول محلی اضافه شد':'پلن ${result?['name']} · ${result?['volume']} · ${result?['days']} روز فعال شد'); }); 
+    if(!mounted)return;setState(() { busy=false; message=result?['error']?.toString()??(result?['rewardType']=='coins'?'Added ${CommerceLocalStore.formatCount(result?['amount'])} VCoins to the local wallet':'Plan ${result?['name']} · ${result?['volume']} · ${result?['days']} days activated'); }); 
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Redeem Gift Card')),body:ListView(padding:const EdgeInsets.all(20),children:[
     const Icon(Icons.card_giftcard_rounded,size:54),const SizedBox(height:18),
