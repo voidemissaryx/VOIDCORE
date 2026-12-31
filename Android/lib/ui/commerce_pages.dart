@@ -10,6 +10,8 @@ class CommerceLocalStore {
   static const giftCardsKey = 'voidcore.store.giftcards.v1';
   static const promoCodesKey = 'voidcore.store.promos.v1';
   static const redeemedKey = 'voidcore.store.redeemed.v1';
+  static const walletBalancesKey = 'voidcore.store.wallets.v1';
+  static const entitlementsKey = 'voidcore.store.entitlements.v1';
   static List<Map<String,dynamic>> seed() => [
     {'id':'c200','type':'coin','name':'200 VCoins','amount':200,'bonus':0,'price':0,'enabled':true},
     {'id':'c500','type':'coin','name':'500 VCoins','amount':500,'bonus':0,'price':0,'enabled':true},
@@ -35,6 +37,18 @@ class CommerceLocalStore {
     if(used>=limit)return {'error':'ظرفیت استفاده از این کد تمام شده است'};
     if(redeemed.any((e)=>e['code']==normalized&&e['ownerId']==ownerId))return {'error':'این کد قبلاً توسط این حساب استفاده شده است'};
     cards[index]={...card,'used':used+1};redeemed.insert(0,{'code':normalized,'ownerId':ownerId,'at':DateTime.now().toIso8601String()});
+    if(card['rewardType']=='coins'){
+      final wallets=await records(walletBalancesKey);final i=wallets.indexWhere((e)=>e['ownerId']==ownerId);
+      if(i<0){wallets.add({'ownerId':ownerId,'balance':(card['amount'] as num?)?.toInt()??0});}
+      else{wallets[i]={...wallets[i],'balance':((wallets[i]['balance'] as num?)?.toInt()??0)+((card['amount'] as num?)?.toInt()??0)};}
+      await saveRecords(walletBalancesKey,wallets);
+    }else{
+      final entitlements=await records(entitlementsKey);final days=(card['days'] as num?)?.toInt()??30;
+      final now=DateTime.now();final i=entitlements.indexWhere((e)=>e['ownerId']==ownerId);
+      final entitlement={'ownerId':ownerId,'name':card['name'],'volume':card['volume'],'days':days,'activatedAt':now.toIso8601String(),'expiresAt':now.add(Duration(days:days)).toIso8601String()};
+      if(i<0){entitlements.add(entitlement);}else{entitlements[i]=entitlement;}
+      await saveRecords(entitlementsKey,entitlements);
+    }
     await saveRecords(giftCardsKey,cards);await saveRecords(redeemedKey,redeemed);return card;
   }
   static Future<Map<String,dynamic>?> findPromo(String code) async {
@@ -45,7 +59,7 @@ class CommerceLocalStore {
   static Future<void> addOrder(Map<String,dynamic> item,int months,String ownerId,{int discount=0,String? promoCode}) async {
     final p=await SharedPreferences.getInstance(); final list=await records(ordersKey);
     final prices=item['prices'] as Map?; final price=months==0?(item['price']??0):(prices?[months.toString()]??0);
-    list.insert(0,{'id':'VC-'+DateTime.now().millisecondsSinceEpoch.toString(),'product':item['name'],'ownerId':ownerId,'price':price,'discount':discount,'promoCode':promoCode,'status':'Local draft','createdAt':DateTime.now().toIso8601String()});
+    list.insert(0,{'id':'VC-'+DateTime.now().millisecondsSinceEpoch.toString(),'product':item['name'],'ownerId':ownerId,'originalPrice':price,'price':((price as num).toInt()-discount).clamp(0,(price as num).toInt()),'discount':discount,'promoCode':promoCode,'status':'Local draft','createdAt':DateTime.now().toIso8601String()});
     await p.setString(ordersKey,jsonEncode(list));
     if(promoCode!=null){final promos=await records(promoCodesKey);final i=promos.indexWhere((e)=>normalizeCode((e['code']??'').toString())==normalizeCode(promoCode));if(i>=0){final v=Map<String,dynamic>.from(promos[i]);v['used']=((v['used'] as num?)?.toInt()??0)+1;promos[i]=v;await saveRecords(promoCodesKey,promos);}}
     if(item['type']=='coin'){final pay=await records(paymentsKey);pay.insert(0,{'id':list.first['id'],'product':item['name'],'ownerId':ownerId,'price':price,'status':'Payment setup required','createdAt':DateTime.now().toIso8601String()});await p.setString(paymentsKey,jsonEncode(pay));}
@@ -148,7 +162,7 @@ class _RedeemPageState extends State<RedeemPage>{
     final code=controller.text.trim();if(code.isEmpty)return;
     setState(()=>busy=true);final user=await VoidcoreAuthService().currentUser();final id=(user?['id']??'guest').toString();
     final result=await CommerceLocalStore.redeemGiftCard(code,id);
-    if(!mounted)return;setState(() { busy=false; message=result?['error']?.toString()??'کد با موفقیت ثبت شد: ${result?['rewardType']=='coins'?'VCoin':'Subscription'}'; }); 
+    if(!mounted)return;setState(() { busy=false; message=result?['error']?.toString()??(result?['rewardType']=='coins'?'${result?['amount']} VCoins به کیف پول محلی اضافه شد':'اشتراک ${result?['name']} · ${result?['volume']} · ${result?['days']} روز فعال شد'); }); 
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Redeem Gift Card')),body:ListView(padding:const EdgeInsets.all(20),children:[
     const Icon(Icons.card_giftcard_rounded,size:54),const SizedBox(height:18),
