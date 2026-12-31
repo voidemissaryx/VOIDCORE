@@ -898,7 +898,7 @@ class _AdminCommercePageState extends State<AdminCommercePage>{
             const SizedBox(width:8),
             Expanded(child:FilledButton.icon(
               onPressed:()=>_review(order,'approve'),
-              icon:const Icon(Icons.check_circle_rounded),label:const Text('Confirm payment'),
+              icon:const Icon(Icons.check_circle_rounded),label:const Text('Confirm'),
             )),
           ]),
         ],
