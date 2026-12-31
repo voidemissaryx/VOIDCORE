@@ -131,7 +131,7 @@ class CommerceLocalStore {
     await VoidcoreAuthService().commerceRequest({
       'action':'create-order', 'productId':item['id'], 'months':months,
       'fullName':fullName.trim(), 'email':email.trim(),
-      'paymentMethod':paymentMethod,
+      'paymentMethod':paymentMethod, 'promoCode':promoCode,
     });
   }
 }
