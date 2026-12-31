@@ -143,7 +143,8 @@ class _StorePageState extends State<StorePage> {
   List<Map<String,dynamic>> items=[];
   bool loading=true;
   String category='Coins';
-  String period='1';
+  final Map<String,String> selectedPeriods={};
+  String _periodFor(Map<String,dynamic> item)=>selectedPeriods[(item['id']??item['name']).toString()]??'1';
   final List<Map<String,dynamic>> basket=[];
 
   @override
@@ -165,7 +166,7 @@ class _StorePageState extends State<StorePage> {
   }
 
   Future<void> choose(Map<String,dynamic> item,{String? selectedPeriod,int? fixedCost}) async {
-    final selected=selectedPeriod??period;
+    final selected=selectedPeriod??_periodFor(item);
     final prices=item['prices'] as Map?;
     final rawCost=fixedCost??(item['type']=='coin'?item['price']:(prices?[selected]??0));
     final cost=(rawCost as num? ?? 0).toInt();
@@ -187,12 +188,13 @@ class _StorePageState extends State<StorePage> {
 
   void addToBasket(Map<String,dynamic> item) {
     final prices=item['prices'] as Map? ?? {};
-    final cost=(prices[period] as num? ?? 0).toInt();
+    final selected=_periodFor(item);
+    final cost=(prices[selected] as num? ?? 0).toInt();
     if(cost<=0){
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('The price for this plan has not been configured yet.')));
       return;
     }
-    setState(()=>basket.add({'item':Map<String,dynamic>.from(item),'period':period,'cost':cost}));
+    setState(()=>basket.add({'item':Map<String,dynamic>.from(item),'period':selected,'cost':cost}));
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('${item['name']} added to basket')));
   }
 
@@ -238,7 +240,6 @@ class _StorePageState extends State<StorePage> {
         Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF211637),Color(0xFF39205F)])),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('VOIDCORE STORE',style:TextStyle(color:Colors.white70,fontWeight:FontWeight.w800,letterSpacing:1.4)),SizedBox(height:8),Text('Upgrade your experience',style:TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900)),Text('VCoin packages and plans',style:TextStyle(color:Colors.white70))])),
         const SizedBox(height:18),
         SegmentedButton<String>(segments:const [ButtonSegment(value:'All',label:Text('All'),icon:Icon(Icons.apps_rounded)),ButtonSegment(value:'Coins',label:Text('Coins'),icon:Icon(Icons.toll_rounded)),ButtonSegment(value:'Plan',label:Text('Plan'),icon:Icon(Icons.workspace_premium_rounded))],selected:{category},onSelectionChanged:(v)=>setState(()=>category=v.first)),
-        if(category=='Plan')... [const SizedBox(height:14),Text('Billing period',style:theme.textTheme.titleSmall),const SizedBox(height:8),Wrap(spacing:7,children:[for(final p in const [('1','Monthly'),('3','3 Months'),('6','6 Months'),('12','Yearly')])ChoiceChip(label:Text(p.$2),selected:period==p.$1,onSelected:(_)=>setState(()=>period=p.$1))])],
         if(category=='Plan')... [const SizedBox(height:12),Card(child:ListTile(leading:const Icon(Icons.shield_rounded),title:const Text('Free'),subtitle:const Text('500 MB · Free plan is not sold in Store'),trailing:const Text('FREE',style:TextStyle(color:Colors.green,fontWeight:FontWeight.w900))))],
         for(final item in shown)...[
           const SizedBox(height:10),
@@ -275,23 +276,55 @@ class _StorePageState extends State<StorePage> {
                       const SizedBox(width:12),
                       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                         Text(item['name'].toString(),style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w900)),
-                        Text(item['volume'].toString()+' · '+periodLabel(),style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant)),
+                        Text(item['volume'].toString()+' · '+periodLabel(_periodFor(item)),style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant)),
                       ])),
                       AnimatedSwitcher(
-                        duration:const Duration(milliseconds:220),
-                        switchInCurve:Curves.easeOut,
-                        switchOutCurve:Curves.easeIn,
+                        duration:const Duration(milliseconds:240),
+                        switchInCurve:Curves.easeOutCubic,
+                        switchOutCurve:Curves.easeInCubic,
                         transitionBuilder:(child,animation)=>FadeTransition(
                           opacity:animation,
-                          child:ScaleTransition(scale:Tween<double>(begin:.96,end:1).animate(animation),child:child),
+                          child:ScaleTransition(scale:Tween<double>(begin:.94,end:1).animate(animation),child:child),
                         ),
-                        child:Text(
-                          money((item['prices'] as Map?)?[period]??0),
-                          key:ValueKey('${period}-${(item['prices'] as Map?)?[period]??0}'),
-                          style:TextStyle(color:scheme.primary,fontWeight:FontWeight.w900),
+                        child:DropdownButtonHideUnderline(
+                          key:ValueKey('period-${_periodFor(item)}'),
+                          child:DropdownButton<String>(
+                            value:_periodFor(item),
+                            isDense:true,
+                            borderRadius:BorderRadius.circular(14),
+                            items:const [
+                              DropdownMenuItem(value:'1',child:Text('Monthly')),
+                              DropdownMenuItem(value:'3',child:Text('3 Months')),
+                              DropdownMenuItem(value:'6',child:Text('6 Months')),
+                              DropdownMenuItem(value:'12',child:Text('Yearly')),
+                            ],
+                            onChanged:(value){
+                              if(value==null)return;
+                              setState(()=>selectedPeriods[(item['id']??item['name']).toString()]=value);
+                            },
+                          ),
                         ),
                       ),
                     ]),
+                    const SizedBox(height:14),
+                    Align(
+                      alignment:Alignment.centerRight,
+                      child:AnimatedSwitcher(
+                        duration:const Duration(milliseconds:240),
+                        transitionBuilder:(child,animation)=>FadeTransition(
+                          opacity:animation,
+                          child:SlideTransition(
+                            position:Tween<Offset>(begin:const Offset(0,.12),end:Offset.zero).animate(animation),
+                            child:child,
+                          ),
+                        ),
+                        child:Text(
+                          money((item['prices'] as Map?)?[_periodFor(item)]??0),
+                          key:ValueKey('price-${_periodFor(item)}-${(item['prices'] as Map?)?[_periodFor(item)]??0}'),
+                          style:TextStyle(color:scheme.primary,fontWeight:FontWeight.w900,fontSize:17),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height:14),
                     Text('Features',style:theme.textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w900)),
                     const SizedBox(height:7),
@@ -319,7 +352,7 @@ class _StorePageState extends State<StorePage> {
         const SizedBox(height:16),const _CommerceNotice(),
       ]));
   }
-  String periodLabel()=>switch(period){'1'=>'Monthly','3'=>'3 Months','6'=>'6 Months',_=>'Yearly'};
+  String periodLabel(String value)=>switch(value){'1'=>'Monthly','3'=>'3 Months','6'=>'6 Months',_=>'Yearly'};
 }
 
 class CheckoutPage extends StatefulWidget {
