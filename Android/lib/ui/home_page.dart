@@ -24,6 +24,7 @@ import 'cf_accounts_page.dart';
 import 'admin_dashboard_page.dart';
 import 'tickets_page.dart';
 import 'connected_users_card.dart';
+import 'commerce_pages.dart';
 import '../services/voidcore_auth.dart';
 import '../services/ticket_service.dart';
 import '../widgets/account_avatar.dart';
@@ -302,11 +303,9 @@ class _HomePageState extends State<HomePage> {
                       tooltip: 'Open coin store',
                       padding: EdgeInsets.zero,
                       iconSize: 19,
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Coin Store will be available when wallet services are connected.')),
-                        );
-                      },
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const StorePage(initialCategory: 'Coins')),
+                      ),
                       icon: Icon(Symbols.add_rounded, color: scheme.primary),
                     ),
                   ),
