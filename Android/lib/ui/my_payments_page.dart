@@ -1,24 +1,55 @@
 import 'package:flutter/material.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'commerce_pages.dart';
 
-class MyPaymentsPage extends StatelessWidget {
+class MyPaymentsPage extends StatefulWidget {
   const MyPaymentsPage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Scaffold(appBar: AppBar(title: const Text('My Payments')),
-      body: Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 76, height: 76, decoration: BoxDecoration(color: scheme.primary.withValues(alpha: .14), borderRadius: BorderRadius.circular(24)),
-          child: Icon(Symbols.receipt_long_rounded, size: 38, color: scheme.primary)),
-        const SizedBox(height: 18),
-        Text('Payment History', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        Text('Your payment records will appear here. Only payments belonging to your signed-in account should be shown.',
-          textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant, height: 1.5)),
-        const SizedBox(height: 16),
-        Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: .55), borderRadius: BorderRadius.circular(13)),
-          child: const Row(children: [Icon(Symbols.info_outline_rounded, size: 20), SizedBox(width: 10),
-            Expanded(child: Text('Payment history is not connected yet. Backend access is required to load your private payment records.'))])),
-      ]))));
+  @override State<MyPaymentsPage> createState()=>_MyPaymentsPageState();
+}
+
+class _MyPaymentsPageState extends State<MyPaymentsPage> {
+  List<Map<String,dynamic>> payments=[];
+  @override void initState(){super.initState();_load();}
+  Future<void> _load() async {
+    final values=await CommerceLocalStore.records(CommerceLocalStore.paymentsKey);
+    if(mounted)setState(()=>payments=values);
   }
+
+  @override Widget build(BuildContext context) {
+    final scheme=Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar:AppBar(title:const Text('My Payments'),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh_rounded))]),
+      body:payments.isEmpty
+        ? Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
+            Icon(Icons.receipt_long_rounded,size:54,color:scheme.primary),
+            const SizedBox(height:16),
+            Text('Payment History',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
+            const SizedBox(height:8),
+            Text('No local payment drafts yet. Only payment records associated with your account should appear here.',
+              textAlign:TextAlign.center,style:TextStyle(color:scheme.onSurfaceVariant)),
+            const SizedBox(height:16),
+            const _PaymentNotice(),
+          ])))
+        : ListView(padding:const EdgeInsets.all(16),children:[
+            for(final item in payments)Card(child:ListTile(
+              leading:const Icon(Icons.payments_rounded),
+              title:Text((item['product']??'Payment').toString()),
+              subtitle:Text((item['id']??'').toString()+' · '+(item['status']??'').toString()),
+              trailing:Text((item['price']??0).toString()+' T'),
+            )),
+            const _PaymentNotice(),
+          ]),
+    );
+  }
+}
+
+class _PaymentNotice extends StatelessWidget {
+  const _PaymentNotice();
+  @override Widget build(BuildContext context)=>Container(
+    padding:const EdgeInsets.all(13),
+    decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.5),borderRadius:BorderRadius.circular(13)),
+    child:const Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Icon(Icons.info_outline_rounded,size:20),SizedBox(width:10),
+      Expanded(child:Text('این‌ها پیش‌نویس‌های محلی هستند. دریافت رسید، پرداخت واقعی و تأیید ادمین تا اتصال سرویس پرداخت فعال نیست.')),
+    ]),
+  );
 }
