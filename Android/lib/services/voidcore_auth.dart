@@ -8,8 +8,8 @@ import 'package:http/http.dart' as http;
 import 'auth_validators.dart';
 
 class VoidcoreAuthService {
-  static const _url = String.fromEnvironment('SUPABASE_URL');
-  static const _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  static const _url = String.fromEnvironment('SUPABASE_URL', defaultValue: 'https://fbbnyljizuddnyfslerv.supabase.co');
+  static const _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY', defaultValue: 'sb_publishable_WJPxfHiiOS6FjxVuKVE63A_cFeej76u');
   static const _access = 'voidcore.auth.access';
   static const _refresh = 'voidcore.auth.refresh';
   static const _cachedUser = 'voidcore.auth.cached_user';
