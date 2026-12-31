@@ -31,6 +31,10 @@ Deno.serve(async (req: Request) => {
   if (authError || !user) return reply({ error: "Invalid session" }, 401);
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply({ error: "Invalid request body" }, 400); }
+  const actionError = (message: string, status = 400) => {
+    console.error("[commerce]", String(body.action ?? "unknown"), message);
+    return reply({ error: message }, status);
+  };
 
   let cachedPermissions: Record<string, unknown> | null = null;
   let cachedIsProfileAdmin = false;
@@ -59,38 +63,38 @@ Deno.serve(async (req: Request) => {
   switch (body.action) {
     case "products": {
       const { data, error } = await admin.from("store_products").select("*").eq("enabled", true).order("sort_order");
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ products: data ?? [] });
     }
     case "my-orders": {
       const { data, error } = await admin.from("store_orders").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ orders: data ?? [] });
     }
     case "my-payments": {
       const { data, error } = await admin.from("store_payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ payments: data ?? [] });
     }
     case "wallet": {
       const { data, error } = await admin.from("vcoin_wallets").select("balance").eq("user_id", user.id).maybeSingle();
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ balance: data?.balance ?? 0 });
     }
     case "entitlement": {
       const { data, error } = await userClient.rpc("voidcore_get_entitlement", { p_user_id: user.id });
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ entitlement: data });
     }
     case "record-usage": {
       const delta = Number(body.deltaBytes ?? 0);
       if (!Number.isSafeInteger(delta) || delta < 0 || delta > 1073741824) {
-        return reply({ error: "Invalid usage delta" }, 400);
+        return actionError("Invalid usage delta");
       }
       const { data, error } = await userClient.rpc("voidcore_record_usage", {
         p_user_id: user.id, p_delta_bytes: delta,
       });
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ entitlement: data });
     }
     case "create-order": {
@@ -156,7 +160,7 @@ Deno.serve(async (req: Request) => {
         final_price_toman: price - discount, status: "Pending payment", payment_status: "Awaiting payment",
       };
       const { data: order, error } = await admin.from("store_orders").insert(orderPayload).select("*").single();
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       const { error: paymentError } = await admin.from("store_payments").insert({
         order_id: order.id, user_id: user.id, amount_toman: price - discount, method,
         payment_reference: paymentReference, status: "Awaiting payment",
@@ -170,7 +174,7 @@ Deno.serve(async (req: Request) => {
     case "admin-products": {
       const denied = await requirePermission("manage_store"); if (denied) return denied;
       const { data, error } = await admin.from("store_products").select("*").order("sort_order");
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ products: data ?? [] });
     }
     case "admin-save-product": {
@@ -187,14 +191,14 @@ Deno.serve(async (req: Request) => {
         enabled: p.enabled !== false, sort_order: Number(p.sort_order ?? 0),
       };
       const { data, error } = await admin.from("store_products").upsert(row).select("*").single();
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ product: data });
     }
     case "admin-plans": {
       const denied = await requirePermission("manage_subscriptions"); if (denied) return denied;
       const { data, error } = await admin.from("store_products")
         .select("*").eq("type", "subscription").order("sort_order");
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ plans: data ?? [] });
     }
     case "admin-gift-cards": {
@@ -202,7 +206,7 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await admin.from("store_gift_cards")
         .select("code,reward_type,amount,plan_name,volume_bytes,duration_days,max_uses,used_count,enabled,expires_at")
         .order("code");
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ giftCards: data ?? [] });
     }
     case "admin-save-gift-card": {
@@ -232,7 +236,7 @@ Deno.serve(async (req: Request) => {
       };
       const { data, error } = await admin.from("store_gift_cards")
         .upsert(row).select("*").single();
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ giftCard: data });
     }
     case "admin-toggle-gift-card": {
@@ -241,7 +245,7 @@ Deno.serve(async (req: Request) => {
       const enabled = body.enabled === true;
       const { data, error } = await admin.from("store_gift_cards")
         .update({ enabled }).eq("code", code).select("*").maybeSingle();
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       if (!data) return reply({ error: "Gift card not found" }, 404);
       return reply({ giftCard: data });
     }
@@ -250,7 +254,7 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await admin.from("store_promo_codes")
         .select("code,discount_kind,discount_value,max_uses,used_count,enabled,expires_at,created_at")
         .order("created_at", { ascending: false });
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ promoCodes: data ?? [] });
     }
     case "admin-save-promo-code": {
@@ -271,7 +275,7 @@ Deno.serve(async (req: Request) => {
         code, discount_kind: kind, discount_value: value, max_uses: maxUses,
         enabled: body.enabled !== false, expires_at: expiresAt?.toISOString() ?? null,
       }).select("*").single();
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ promoCode: data });
     }
     case "admin-toggle-promo-code": {
@@ -280,7 +284,7 @@ Deno.serve(async (req: Request) => {
       const enabled = body.enabled === true;
       const { data, error } = await admin.from("store_promo_codes")
         .update({ enabled }).eq("code", code).select("*").maybeSingle();
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       if (!data) return reply({ error: "Promo code not found" }, 404);
       return reply({ promoCode: data });
     }
@@ -290,7 +294,7 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await admin.from("store_promo_codes")
         .select("code,discount_kind,discount_value,max_uses,used_count,enabled,expires_at")
         .eq("code", code).eq("enabled", true).maybeSingle();
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       if (!data || (data.expires_at && Date.parse(data.expires_at) <= Date.now()) ||
           (data.max_uses > 0 && data.used_count >= data.max_uses)) return reply({ promo: null });
       return reply({ promo: { code: data.code, kind: data.discount_kind, value: data.discount_value } });
@@ -300,7 +304,7 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await userClient.rpc("voidcore_redeem_gift_card", {
         p_user_id: user.id, p_code: code,
       });
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ redemption: data });
     }
     case "admin-vcoin-wallets": {
@@ -342,19 +346,19 @@ Deno.serve(async (req: Request) => {
         p_reason: reason,
         p_admin_id: user.id,
       });
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ adjustment: data });
     }
     case "admin-orders": {
       const denied = await requirePermission("manage_orders"); if (denied) return denied;
       const { data, error } = await admin.from("store_orders").select("*").order("created_at", { ascending: false }).limit(300);
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ orders: data ?? [] });
     }
     case "admin-payments": {
       const denied = await requirePermission("manage_payments"); if (denied) return denied;
       const { data, error } = await admin.from("store_payments").select("*").order("created_at", { ascending: false }).limit(300);
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ payments: data ?? [] });
     }
     case "admin-review-card-payment": {
@@ -367,7 +371,7 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await admin.rpc("voidcore_review_card_payment", {
         p_order_id: orderId, p_decision: decision, p_admin_id: user.id,
       });
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ review: data });
     }
     case "connection-start": {
@@ -378,7 +382,7 @@ Deno.serve(async (req: Request) => {
         user_id: user.id, device_id: deviceId || null, platform,
         app_version: typeof body.appVersion === "string" ? body.appVersion.slice(0, 40) : null,
       }).select("id").single();
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ sessionId: data.id });
     }
     case "connection-end": {
@@ -393,16 +397,16 @@ Deno.serve(async (req: Request) => {
         uploaded_bytes: Math.max(0, Number(body.uploadedBytes ?? 0)),
         downloaded_bytes: Math.max(0, Number(body.downloadedBytes ?? 0)),
       }).eq("id", sessionId).eq("user_id", user.id);
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ success: true });
     }
     case "connection-history": {
       const { data, error } = await admin.from("vpn_connection_history").select("*")
         .eq("user_id", user.id).order("connected_at", { ascending: false }).limit(100);
-      if (error) return reply({ error: error.message }, 400);
+      if (error) return actionError(error.message);
       return reply({ connections: data ?? [] });
     }
     default:
-      return reply({ error: "Unknown commerce action" }, 400);
+      return actionError("Unknown commerce action");
   }
 });
