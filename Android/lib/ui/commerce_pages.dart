@@ -189,7 +189,7 @@ class _StorePageState extends State<StorePage> {
     final prices=item['prices'] as Map? ?? {};
     final cost=(prices[period] as num? ?? 0).toInt();
     if(cost<=0){
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('The price for this subscription has not been configured yet.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('The price for this plan has not been configured yet.')));
       return;
     }
     setState(()=>basket.add({'item':Map<String,dynamic>.from(item),'period':period,'cost':cost}));
@@ -235,11 +235,11 @@ class _StorePageState extends State<StorePage> {
     final shown=items.where((e)=>e['enabled']!=false&&(category=='All'||(category=='Coins'?e['type']=='coin':(e['type']=='sub'||e['type']=='subscription')))).toList();
     return Scaffold(appBar:AppBar(title:const Text('VOIDCORE Store'),actions:[IconButton(onPressed:openBasket,icon:Stack(clipBehavior:Clip.none,children:[const Icon(Icons.shopping_basket_outlined),if(basket.isNotEmpty)Positioned(right:-7,top:-7,child:Container(padding:const EdgeInsets.all(3),decoration:const BoxDecoration(color:Color(0xFF9B6BFF),shape:BoxShape.circle),child:Text('${basket.length}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900))))])),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]),
       body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
-        Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF211637),Color(0xFF39205F)])),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('VOIDCORE STORE',style:TextStyle(color:Colors.white70,fontWeight:FontWeight.w800,letterSpacing:1.4)),SizedBox(height:8),Text('Upgrade your experience',style:TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900)),Text('VCoin packages and subscriptions',style:TextStyle(color:Colors.white70))])),
+        Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF211637),Color(0xFF39205F)])),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('VOIDCORE STORE',style:TextStyle(color:Colors.white70,fontWeight:FontWeight.w800,letterSpacing:1.4)),SizedBox(height:8),Text('Upgrade your experience',style:TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900)),Text('VCoin packages and plans',style:TextStyle(color:Colors.white70))])),
         const SizedBox(height:18),
-        SegmentedButton<String>(segments:const [ButtonSegment(value:'All',label:Text('All'),icon:Icon(Icons.apps_rounded)),ButtonSegment(value:'Coins',label:Text('Coins'),icon:Icon(Icons.toll_rounded)),ButtonSegment(value:'Subscription',label:Text('Subscription'),icon:Icon(Icons.workspace_premium_rounded))],selected:{category},onSelectionChanged:(v)=>setState(()=>category=v.first)),
-        if(category=='Subscription')... [const SizedBox(height:14),Text('Billing period',style:theme.textTheme.titleSmall),const SizedBox(height:8),Wrap(spacing:7,children:[for(final p in const [('1','Monthly'),('3','3 Months'),('6','6 Months'),('12','Yearly')])ChoiceChip(label:Text(p.$2),selected:period==p.$1,onSelected:(_)=>setState(()=>period=p.$1))])],
-        if(category=='Subscriptions')... [const SizedBox(height:12),Card(child:ListTile(leading:const Icon(Icons.shield_rounded),title:const Text('Free'),subtitle:const Text('500 MB · Free plan is not sold in Store'),trailing:const Text('FREE',style:TextStyle(color:Colors.green,fontWeight:FontWeight.w900))))],
+        SegmentedButton<String>(segments:const [ButtonSegment(value:'All',label:Text('All'),icon:Icon(Icons.apps_rounded)),ButtonSegment(value:'Coins',label:Text('Coins'),icon:Icon(Icons.toll_rounded)),ButtonSegment(value:'Plan',label:Text('Plan'),icon:Icon(Icons.workspace_premium_rounded))],selected:{category},onSelectionChanged:(v)=>setState(()=>category=v.first)),
+        if(category=='Plan')... [const SizedBox(height:14),Text('Billing period',style:theme.textTheme.titleSmall),const SizedBox(height:8),Wrap(spacing:7,children:[for(final p in const [('1','Monthly'),('3','3 Months'),('6','6 Months'),('12','Yearly')])ChoiceChip(label:Text(p.$2),selected:period==p.$1,onSelected:(_)=>setState(()=>period=p.$1))])],
+        if(category=='Plan')... [const SizedBox(height:12),Card(child:ListTile(leading:const Icon(Icons.shield_rounded),title:const Text('Free'),subtitle:const Text('500 MB · Free plan is not sold in Store'),trailing:const Text('FREE',style:TextStyle(color:Colors.green,fontWeight:FontWeight.w900))))],
         for(final item in shown)...[
           const SizedBox(height:10),
           TweenAnimationBuilder<double>(
@@ -296,7 +296,7 @@ class _StorePageState extends State<StorePage> {
                     Text('Features',style:theme.textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w900)),
                     const SizedBox(height:7),
                     if((item['features'] as List? ?? const []).isEmpty)
-                      Text('Subscription features will be announced soon.',style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant))
+                      Text('Plan features will be announced soon.',style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant))
                     else
                       for(final feature in (item['features'] as List))
                         Padding(padding:const EdgeInsets.only(bottom:6),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -444,7 +444,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           icon:const Icon(Icons.receipt_long_rounded,size:34),
           title:Text(_paymentMethod=='buy_with_vcoin'?'Payment successful':'Order created'),
           content:Text(_paymentMethod=='buy_with_vcoin'
-            ? 'Payment completed successfully. ${((total+999)~/1000)} VCoins were deducted from your wallet and your subscription is active.'
+            ? 'Payment completed successfully. ${((total+999)~/1000)} VCoins were deducted from your wallet and your plan is active.'
             : 'Your order has been saved with Pending payment status. Card-to-card transfer instructions are not configured yet, so no bank details or payment confirmation are shown in the app.'),
           actions:[
             FilledButton(
@@ -631,7 +631,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ),
           const SizedBox(height:12),
           Text(
-            'Rate: 1,000 Toman = 1 VCoin. VCoin payments are available for subscriptions. Zibal and Crypto are coming soon; card-to-card orders remain pending until verified.',
+            'Rate: 1,000 Toman = 1 VCoin. VCoin payments are available for plans. Zibal and Crypto are coming soon; card-to-card orders remain pending until verified.',
             textAlign:TextAlign.center,
             style:Theme.of(context).textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant),
           ),
@@ -797,7 +797,7 @@ class _AdminCommercePageState extends State<AdminCommercePage>{
   @override void initState(){super.initState();load();}
   Future<void> load()async{final a=await CommerceLocalStore.products();final b=await CommerceLocalStore.records(CommerceLocalStore.ordersKey);final d=await CommerceLocalStore.records(CommerceLocalStore.paymentsKey);if(mounted)setState(() { items=a; orders=b; payments=d; loading=false; });}
   String money(dynamic v){final n=(v as num?)?.toInt()??0;return n<=0?'Not set':n.toString()+' T';}
-  @override Widget build(BuildContext context){return Column(children:[Padding(padding:const EdgeInsets.fromLTRB(16,12,16,8),child:Row(children:[Expanded(child:Text(widget.section,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))])),Expanded(child:loading?const Center(child:CircularProgressIndicator()):switch(widget.section){'Store'=>storeBody(),'Orders'=>recordsBody(orders),'Payments'=>recordsBody(payments),'VCoin Management'=>walletBody(),'Subscriptions'=>subscriptionsBody(),_=>storeBody()})]);}
+  @override Widget build(BuildContext context){return Column(children:[Padding(padding:const EdgeInsets.fromLTRB(16,12,16,8),child:Row(children:[Expanded(child:Text(widget.section,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))])),Expanded(child:loading?const Center(child:CircularProgressIndicator()):switch(widget.section){'Store'=>storeBody(),'Orders'=>recordsBody(orders),'Payments'=>recordsBody(payments),'VCoin Management'=>walletBody(),'Plans'=>plansBody(),_=>storeBody()})]);}
   Widget storeBody()=>ListView(padding:const EdgeInsets.all(16),children:[Text('Product management',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),const Text('ویرایش قیمت، نام، حجم و وضعیت محصولات. تغییرات فقط روی همین دستگاه ذخیره می‌شوند.'),const SizedBox(height:12),for(final item in items)Card(child:ListTile(leading:Icon(item['type']=='coin'?Icons.toll_rounded:Icons.workspace_premium_rounded),title:Text(item['name'].toString()),subtitle:Text(item['type']=='coin'?(CommerceLocalStore.formatCount(item['amount'])+' VCoins · '+money(item['price'])):(item['volume'].toString()+' · '+(item['prices'] as Map).entries.map((e)=>e.key+'M '+money(e.value)).join(' / '))),trailing:PopupMenuButton<String>(onSelected:(v)=>v=='edit'?edit(item):toggle(item),itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'toggle',child:Text('Enable / disable'))]))),const _CommerceNotice()]);
   Future<void> toggle(Map<String,dynamic> item)async{final next=items.map((e)=>e['id']==item['id']?({...e,'enabled':e['enabled']!=true}):e).toList();await CommerceLocalStore.save(next);if(mounted)setState(()=>items=next);}
   Future<void> edit(Map<String,dynamic> item)async{
@@ -807,10 +807,10 @@ class _AdminCommercePageState extends State<AdminCommercePage>{
   }
   Widget recordsBody(List<Map<String,dynamic>> records)=>records.isEmpty?const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('No local records yet.'))):ListView(padding:const EdgeInsets.all(16),children:[for(final r in records)Card(child:ListTile(leading:const Icon(Icons.receipt_long_rounded),title:Text((r['product']??r['id']).toString()),subtitle:Text(r['id'].toString()+' · '+money(r['price'])+' · '+r['status'].toString()))) ,const _CommerceNotice()]);
   Widget walletBody()=>ListView(padding:const EdgeInsets.all(18),children:const [ListTile(leading:Icon(Icons.toll_rounded),title:Text('VCoin wallet'),subtitle:Text('موجودی واقعی به کیف پول سرور متصل نیست. شارژ یا کسر سکه از این صفحه انجام نمی‌شود.')), _CommerceNotice()]);
-  Widget subscriptionsBody()=>ListView(padding:const EdgeInsets.all(18),children:const [ListTile(leading:Icon(Icons.shield_rounded),title:Text('Free'),subtitle:Text('500 MB · not sold')),ListTile(leading:Icon(Icons.workspace_premium_rounded),title:Text('Plus'),subtitle:Text('50 GB · Monthly / 3 / 6 / 12 months')),ListTile(leading:Icon(Icons.workspace_premium_rounded),title:Text('Pro'),subtitle:Text('150 GB · Monthly / 3 / 6 / 12 months')),_CommerceNotice()]);
+  Widget plansBody()=>ListView(padding:const EdgeInsets.all(18),children:const [ListTile(leading:Icon(Icons.shield_rounded),title:Text('Free'),subtitle:Text('500 MB · not sold')),ListTile(leading:Icon(Icons.workspace_premium_rounded),title:Text('Plus'),subtitle:Text('50 GB · Monthly / 3 / 6 / 12 months')),ListTile(leading:Icon(Icons.workspace_premium_rounded),title:Text('Pro'),subtitle:Text('150 GB · Monthly / 3 / 6 / 12 months')),_CommerceNotice()]);
 }
 
-class _CommerceNotice extends StatelessWidget{const _CommerceNotice();@override Widget build(BuildContext context)=>Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.5),borderRadius:BorderRadius.circular(13)),child:const Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(Icons.info_outline_rounded,size:19),SizedBox(width:9),Expanded(child:Text('Android-only local preview. Data is saved on this device only. Real payments, admin approval, shared wallet balances and VPN subscription enforcement require a secure server connection.'))]));}
+class _CommerceNotice extends StatelessWidget{const _CommerceNotice();@override Widget build(BuildContext context)=>Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.5),borderRadius:BorderRadius.circular(13)),child:const Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(Icons.info_outline_rounded,size:19),SizedBox(width:9),Expanded(child:Text('Android-only local preview. Data is saved on this device only. Real payments, admin approval, shared wallet balances and VPN plan enforcement require a secure server connection.'))]));}
 
 class MyOrdersPage extends StatefulWidget {
   const MyOrdersPage({super.key});
@@ -834,7 +834,7 @@ class _RedeemPageState extends State<RedeemPage>{
     final code=controller.text.trim();if(code.isEmpty)return;
     setState(()=>busy=true);final user=await VoidcoreAuthService().currentUser();final id=(user?['id']??'guest').toString();
     final result=await CommerceLocalStore.redeemGiftCard(code,id);
-    if(!mounted)return;setState(() { busy=false; message=result?['error']?.toString()??(result?['rewardType']=='coins'?'${CommerceLocalStore.formatCount(result?['amount'])} VCoins به کیف پول محلی اضافه شد':'اشتراک ${result?['name']} · ${result?['volume']} · ${result?['days']} روز فعال شد'); }); 
+    if(!mounted)return;setState(() { busy=false; message=result?['error']?.toString()??(result?['rewardType']=='coins'?'${CommerceLocalStore.formatCount(result?['amount'])} VCoins به کیف پول محلی اضافه شد':'پلن ${result?['name']} · ${result?['volume']} · ${result?['days']} روز فعال شد'); }); 
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Redeem Gift Card')),body:ListView(padding:const EdgeInsets.all(20),children:[
     const Icon(Icons.card_giftcard_rounded,size:54),const SizedBox(height:18),
@@ -869,10 +869,10 @@ class _AdminCodeManagementPageState extends State<AdminCodeManagementPage>{
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:code,decoration:const InputDecoration(labelText:'Code')),
         if(isGift)...[
-          DropdownButtonFormField<String>(value:reward,decoration:const InputDecoration(labelText:'Reward type'),items:const [DropdownMenuItem(value:'coins',child:Text('VCoins')),DropdownMenuItem(value:'subscription',child:Text('Subscription'))],onChanged:(v)=>setDialog(()=>reward=v??'coins')),
+          DropdownButtonFormField<String>(value:reward,decoration:const InputDecoration(labelText:'Reward type'),items:const [DropdownMenuItem(value:'coins',child:Text('VCoins')),DropdownMenuItem(value:'subscription',child:Text('Plan'))],onChanged:(v)=>setDialog(()=>reward=v??'coins')),
           if(reward=='coins')TextField(controller:value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'VCoin amount')),
           if(reward=='subscription')...[
-            TextField(controller:name,decoration:const InputDecoration(labelText:'Subscription name')),
+            TextField(controller:name,decoration:const InputDecoration(labelText:'Plan name')),
             TextField(controller:volume,decoration:const InputDecoration(labelText:'Volume (e.g. 50 GB)')),
             TextField(controller:days,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Duration (days)')),
           ],
