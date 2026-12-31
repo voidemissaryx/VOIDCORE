@@ -25,6 +25,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _unreadMessageCount = 0;
   bool _refreshingUnread = false;
   Timer? _unreadRefreshTimer;
+  String _searchQuery = '';
+  final Set<String> _expandedGroups = {'General', 'Management', 'Store & Finance', 'System'};
 
   @override
   void initState() {
@@ -57,31 +59,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
   }
 
-  Widget _ticketDestinationIcon(IconData icon, {bool selected = false}) {
-    final base = Icon(icon, fill: selected ? 1 : 0);
-    if (_unreadMessageCount <= 0) return base;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        base,
-        Positioned(
-          right: -9,
-          top: -7,
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-            alignment: Alignment.center,
-            child: Text(
-              _unreadMessageCount > 99 ? '99+' : '$_unreadMessageCount',
-              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Future<void> _loadAccess() async {
     try {
       final result = await VoidcoreAuthService().adminRequest({'action': 'my-access'});
@@ -90,26 +67,285 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       setState(() {
         _permissions = value is Map ? Map<String, dynamic>.from(value) : {};
         _loading = false;
-        _selectedIndex = 0;
+        final available = _buildSections();
+        _selectedIndex = available.isEmpty ? 0 : available.indexWhere((s) => s.title == 'Accounts');
+        if (_selectedIndex < 0) _selectedIndex = 0;
       });
       if (_can('manage_tickets')) {
         _refreshUnreadMessageCount();
         _unreadRefreshTimer?.cancel();
         _unreadRefreshTimer = Timer.periodic(
-          const Duration(seconds: 3),
+          const Duration(seconds: 5),
           (_) => _refreshUnreadMessageCount(),
         );
       }
     } catch (error) {
-      if (mounted) setState(() {
-        _error = error.toString().replaceFirst('Exception: ', '');
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _error = error.toString().replaceFirst('Exception: ', '');
+          _loading = false;
+        });
+      }
     }
   }
 
   bool _can(String key) =>
       _permissions['full_access'] == true || _permissions[key] == true;
+
+  List<_AdminSection> _buildSections() {
+    final sections = <_AdminSection>[];
+    if (_can('manage_accounts')) {
+      sections.add(_AdminSection(
+        'Accounts', 'General', Symbols.group_rounded,
+        const AdminUsersPage(showAppBar: false),
+      ));
+    }
+    if (_can('manage_services')) {
+      sections.add(_AdminSection(
+        'Services', 'Management', Symbols.settings_suggest_rounded,
+        const AdminServicesPage(),
+      ));
+    }
+    if (_can('manage_dns')) {
+      sections.add(_AdminSection(
+        'DNS', 'Management', Symbols.dns_rounded,
+        const AdminDnsPage(),
+      ));
+    }
+    if (_can('manage_tickets')) {
+      sections.add(_AdminSection(
+        'Tickets', 'Management', Symbols.confirmation_number_rounded,
+        const AdminTicketsPage(),
+        badgeCount: _unreadMessageCount,
+      ));
+    }
+    return sections;
+  }
+
+  void _selectSection(int index, {bool closeDrawer = false}) {
+    setState(() => _selectedIndex = index);
+    if (closeDrawer && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Widget _buildNavigationPanel(List<_AdminSection> sections, {required bool compact}) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final query = _searchQuery.trim().toLowerCase();
+    final groups = <String, List<int>>{};
+    for (var i = 0; i < sections.length; i++) {
+      final section = sections[i];
+      if (query.isNotEmpty &&
+          !section.title.toLowerCase().contains(query) &&
+          !section.group.toLowerCase().contains(query)) {
+        continue;
+      }
+      groups.putIfAbsent(section.group, () => []).add(i);
+    }
+
+    return Container(
+      width: compact ? null : 286,
+      decoration: BoxDecoration(
+        color: theme.brightness == Brightness.dark
+            ? const Color(0xFF111019)
+            : scheme.surface,
+        border: compact
+            ? null
+            : Border(right: BorderSide(color: scheme.outlineVariant.withValues(alpha: .45))),
+      ),
+      child: SafeArea(
+        top: compact,
+        bottom: compact,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 18, 18),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF8B5CF6), Color(0xFF5B21B6)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
+                    child: const Icon(Symbols.admin_panel_settings_rounded, color: Colors.white),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('VOIDCORE', style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                        Text('ADMIN CONSOLE', style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant, letterSpacing: 1.5)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: TextField(
+                onChanged: (value) => setState(() => _searchQuery = value),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Search menu...',
+                  prefixIcon: const Icon(Symbols.search_rounded, size: 20),
+                  isDense: true,
+                  filled: true,
+                  fillColor: scheme.surfaceContainerHighest.withValues(alpha: .55),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 13),
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: groups.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          query.isEmpty
+                              ? 'No sections are available for your permissions.'
+                              : 'No matching sections found.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(10, 12, 10, 18),
+                      children: [
+                        for (final entry in groups.entries) ...[
+                          InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => setState(() {
+                              if (_expandedGroups.contains(entry.key)) {
+                                _expandedGroups.remove(entry.key);
+                              } else {
+                                _expandedGroups.add(entry.key);
+                              }
+                            }),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 12, 8, 8),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(entry.key.toUpperCase(),
+                                      style: theme.textTheme.labelSmall?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.15)),
+                                  ),
+                                  Icon(
+                                    _expandedGroups.contains(entry.key)
+                                        ? Symbols.keyboard_arrow_up_rounded
+                                        : Symbols.keyboard_arrow_down_rounded,
+                                    size: 19, color: scheme.onSurfaceVariant,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (query.isNotEmpty || _expandedGroups.contains(entry.key))
+                            ...entry.value.map((index) {
+                              final section = sections[index];
+                              final selected = index == _selectedIndex;
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Material(
+                                  color: selected
+                                      ? scheme.primary.withValues(alpha: .15)
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(13),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(13),
+                                    onTap: () => _selectSection(index, closeDrawer: compact),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                                      child: Row(
+                                        children: [
+                                          Icon(section.icon, size: 21,
+                                            color: selected ? scheme.primary : scheme.onSurfaceVariant),
+                                          const SizedBox(width: 13),
+                                          Expanded(
+                                            child: Text(section.title,
+                                              style: theme.textTheme.bodyMedium?.copyWith(
+                                                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                                color: selected ? scheme.primary : scheme.onSurface)),
+                                          ),
+                                          if (section.badgeCount > 0)
+                                            Container(
+                                              constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: Colors.red.shade600,
+                                                borderRadius: BorderRadius.circular(20),
+                                              ),
+                                              alignment: Alignment.center,
+                                              child: Text(
+                                                section.badgeCount > 99 ? '99+' : section.badgeCount.toString(),
+                                                style: const TextStyle(
+                                                  color: Colors.white, fontSize: 10,
+                                                  fontWeight: FontWeight.w900),
+                                              ),
+                                            ),
+                                          if (selected) ...[
+                                            const SizedBox(width: 7),
+                                            Container(
+                                              width: 5, height: 22,
+                                              decoration: BoxDecoration(
+                                                color: scheme.primary,
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          const SizedBox(height: 8),
+                        ],
+                      ],
+                    ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 13, 18, 15),
+              child: Row(
+                children: [
+                  Icon(Symbols.shield_lock_rounded, size: 16, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('Secure administration',
+                      style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  ),
+                  Text('VOIDCORE', style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.primary, fontWeight: FontWeight.w900)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +361,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Symbols.lock_rounded, size: 44),
               const SizedBox(height: 12),
-              Text(_error ?? 'You do not have permission to access the admin panel.', textAlign: TextAlign.center),
+              Text(_error ?? 'You do not have permission to access the admin panel.',
+                textAlign: TextAlign.center),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () {
@@ -141,38 +378,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       );
     }
 
-    // Keep a predictable order and use a fixed bottom navigation bar so
-    // the three destinations never squeeze into or overlap each other.
-    final sections = <_AdminSection>[];
-    if (_can('manage_services')) {
-      sections.add(_AdminSection(
-        'Services',
-        Symbols.settings_suggest_rounded,
-        const AdminServicesPage(),
-      ));
-    }
-    if (_can('manage_dns')) {
-      sections.add(_AdminSection(
-        'DNS',
-        Symbols.dns_rounded,
-        const AdminDnsPage(),
-      ));
-    }
-    if (_can('manage_tickets')) {
-      sections.add(_AdminSection(
-        'Tickets',
-        Symbols.confirmation_number_rounded,
-        const AdminTicketsPage(),
-      ));
-    }
-    if (_can('manage_accounts')) {
-      sections.add(_AdminSection(
-        'Accounts',
-        Symbols.group_rounded,
-        const AdminUsersPage(showAppBar: false),
-      ));
-    }
-
+    final sections = _buildSections();
     if (sections.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: const Text('VOIDCORE Admin')),
@@ -181,41 +387,60 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
 
     final safeIndex = _selectedIndex.clamp(0, sections.length - 1).toInt();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('VOIDCORE Admin'),
-        centerTitle: false,
-      ),
-      body: IndexedStack(
-        index: safeIndex,
-        children: [for (final section in sections) section.page],
-      ),
-      bottomNavigationBar: sections.length > 1
-          ? NavigationBar(
-              selectedIndex: safeIndex,
-              onDestinationSelected: (index) => setState(() => _selectedIndex = index),
-              destinations: [
-                for (final section in sections)
-                  NavigationDestination(
-                    icon: section.title == 'Tickets'
-                        ? _ticketDestinationIcon(section.icon)
-                        : Icon(section.icon),
-                    selectedIcon: section.title == 'Tickets'
-                        ? _ticketDestinationIcon(section.icon, selected: true)
-                        : Icon(section.icon, fill: 1),
-                    label: section.title,
+    final selected = sections[safeIndex];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final desktop = constraints.maxWidth >= 900;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(selected.title == 'Accounts' ? 'Admin Dashboard' : selected.title),
+            centerTitle: false,
+            leading: desktop
+                ? null
+                : Builder(
+                    builder: (context) => IconButton(
+                      tooltip: 'Open admin navigation',
+                      icon: const Icon(Symbols.menu_rounded),
+                      onPressed: () => Scaffold.of(context).openDrawer(),
+                    ),
                   ),
-              ],
-            )
-          : null,
+          ),
+          drawer: desktop
+              ? null
+              : Drawer(
+                  width: 310,
+                  backgroundColor: Theme.of(context).colorScheme.surface,
+                  child: _buildNavigationPanel(sections, compact: true),
+                ),
+          body: Row(
+            children: [
+              if (desktop) _buildNavigationPanel(sections, compact: false),
+              Expanded(
+                child: IndexedStack(
+                  index: safeIndex,
+                  children: [for (final section in sections) section.page],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
 
 class _AdminSection {
   final String title;
+  final String group;
   final IconData icon;
   final Widget page;
+  final int badgeCount;
 
-  const _AdminSection(this.title, this.icon, this.page);
+  const _AdminSection(
+    this.title,
+    this.group,
+    this.icon,
+    this.page, {
+    this.badgeCount = 0,
+  });
 }
