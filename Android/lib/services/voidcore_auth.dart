@@ -350,6 +350,34 @@ class VoidcoreAuthService {
 
   Future<String?> accessTokenForApi() => _getAccessToken();
 
+  /// Uploads a private card-to-card receipt under the signed-in user's storage folder.
+  Future<void> uploadPaymentReceipt(String objectPath, Uint8List bytes, String contentType) async {
+    if (!isConfigured) throw Exception('Supabase is not configured in this build.');
+    if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
+      throw Exception('Receipt image must be between 1 byte and 5 MB.');
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].contains(contentType)) {
+      throw Exception('Unsupported receipt image type.');
+    }
+    final token = await _getAccessToken();
+    if (token == null) throw Exception('Sign in to continue.');
+    final encodedPath = objectPath.split('/').map(Uri.encodeComponent).join('/');
+    final response = await http.post(
+      Uri.parse('$_base/storage/v1/object/payment-receipts/$encodedPath'),
+      headers: {
+        'apikey': _key,
+        'Authorization': 'Bearer $token',
+        'Content-Type': contentType,
+        'x-upsert': 'false',
+      },
+      body: bytes,
+    ).timeout(const Duration(seconds: 30));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final data = _map(response.body);
+      throw Exception((data['message'] ?? data['error'] ?? 'Receipt upload failed').toString());
+    }
+  }
+
   /// Calls the authenticated commerce Edge Function. All commerce writes are
   /// validated server-side; the client never writes wallet balances directly.
   Future<Map<String, dynamic>> commerceRequest(Map<String, dynamic> body) async {
