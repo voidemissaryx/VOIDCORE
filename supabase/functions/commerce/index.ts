@@ -82,12 +82,11 @@ Deno.serve(async (req: Request) => {
       const method = String(body.paymentMethod ?? "");
       const months = Number(body.months ?? 0);
       if (!productId || fullName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-          !["card_to_card", "zibal", "crypto"].includes(method) || ![0, 1, 3, 6, 12].includes(months)) {
+          !["card_to_card", "zibal", "crypto", "buy_with_vcoin"].includes(method) || ![0, 1, 3, 6, 12].includes(months)) {
         return reply({ error: "Invalid order details" }, 400);
       }
       const { data: product, error: productError } = await admin.from("store_products").select("*").eq("id", productId).eq("enabled", true).maybeSingle();
       if (productError || !product) return reply({ error: "Product is unavailable" }, 404);
-      if (method !== "card_to_card") return reply({ error: "This payment method is not available yet" }, 400);
       const price = product.type === "coin" ? Number(product.price_toman ?? 0) : Number(product.prices?.[String(months)] ?? 0);
       if (!Number.isSafeInteger(price) || price <= 0) return reply({ error: "Product price is not configured" }, 400);
       let discount = 0;
@@ -108,6 +107,27 @@ Deno.serve(async (req: Request) => {
           .eq("used_count", promo.used_count);
         if (promoUpdateError) return reply({ error: "Promo code could not be reserved; please retry" }, 409);
       }
+      if (method === "buy_with_vcoin") {
+        if (product.type !== "subscription" || ![1, 3, 6, 12].includes(months)) {
+          return reply({ error: "VCoin can only be used to purchase subscriptions" }, 400);
+        }
+        const { data: result, error: vcoinError } = await admin.rpc("voidcore_purchase_subscription_vcoin", {
+          p_user_id: user.id,
+          p_product_id: product.id,
+          p_months: months,
+          p_full_name: fullName,
+          p_email: email,
+          p_discount_toman: discount,
+        });
+        if (vcoinError) {
+          const message = vcoinError.message.includes("INSUFFICIENT_VCOINS")
+            ? "Not enough VCoins in your wallet"
+            : vcoinError.message;
+          return reply({ error: message }, 400);
+        }
+        return reply({ order: result?.order, walletBalance: result?.wallet_balance, vcoinsCharged: result?.vcoins_charged, paid: true });
+      }
+      if (method !== "card_to_card") return reply({ error: "This payment method is not available yet" }, 400);
       const orderPayload = {
         user_id: user.id, product_id: product.id, product_name: product.name,
         product_type: product.type, quantity: 1, months, full_name: fullName, email,
