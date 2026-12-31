@@ -54,6 +54,7 @@ Deno.serve(async (req: Request) => {
   const requireAnyPermission = async (required: string[]) => {
     for (const permission of required) if (await hasPermission(permission)) return null;
     return reply({ error: "Administrator permission required" }, 403);
+  };
 
   switch (body.action) {
     case "products": {
@@ -173,7 +174,7 @@ Deno.serve(async (req: Request) => {
       return reply({ products: data ?? [] });
     }
     case "admin-save-product": {
-      const denied = await requirePermission("manage_wallet"); if (denied) return denied;
+      const denied = await requirePermission("manage_store"); if (denied) return denied;
       const p = body.product as Record<string, unknown> | undefined;
       if (!p || typeof p.id !== "string" || typeof p.name !== "string" ||
           !["coin", "subscription"].includes(String(p.type))) return reply({ error: "Invalid product" }, 400);
@@ -303,7 +304,7 @@ Deno.serve(async (req: Request) => {
       return reply({ redemption: data });
     }
     case "admin-vcoin-wallets": {
-      const denied = await requirePermission("manage_orders"); if (denied) return denied;
+      const denied = await requirePermission("manage_wallet"); if (denied) return denied;
       const { data: profiles, error: profileError } = await admin.from("profiles")
         .select("id,username,created_at").order("created_at", { ascending: false }).limit(500);
       if (profileError) return reply({ error: profileError.message }, 400);
@@ -326,7 +327,7 @@ Deno.serve(async (req: Request) => {
       return reply({ wallets });
     }
     case "admin-adjust-vcoins": {
-      const denied = await requirePermission("manage_payments"); if (denied) return denied;
+      const denied = await requirePermission("manage_wallet"); if (denied) return denied;
       const userId = String(body.userId ?? "");
       const amount = Number(body.amount ?? 0);
       const reason = String(body.reason ?? "").trim();
@@ -345,19 +346,19 @@ Deno.serve(async (req: Request) => {
       return reply({ adjustment: data });
     }
     case "admin-orders": {
-      const denied = await requireAnyPermission(["manage_payments", "manage_orders"]); if (denied) return denied;
+      const denied = await requirePermission("manage_orders"); if (denied) return denied;
       const { data, error } = await admin.from("store_orders").select("*").order("created_at", { ascending: false }).limit(300);
       if (error) return reply({ error: error.message }, 400);
       return reply({ orders: data ?? [] });
     }
     case "admin-payments": {
-      const denied = await requireAdmin(); if (denied) return denied;
+      const denied = await requirePermission("manage_payments"); if (denied) return denied;
       const { data, error } = await admin.from("store_payments").select("*").order("created_at", { ascending: false }).limit(300);
       if (error) return reply({ error: error.message }, 400);
       return reply({ payments: data ?? [] });
     }
     case "admin-review-card-payment": {
-      const denied = await requireAdmin(); if (denied) return denied;
+      const denied = await requireAnyPermission(["manage_payments", "manage_orders"]); if (denied) return denied;
       const orderId = String(body.orderId ?? "");
       const decision = String(body.decision ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(orderId) || !["approve", "reject"].includes(decision)) {
