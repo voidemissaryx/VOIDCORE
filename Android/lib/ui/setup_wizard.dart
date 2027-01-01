@@ -14,6 +14,7 @@ import '../services/vpn_channel.dart';
 import '../state/app_state.dart';
 import 'cf_accounts_page.dart';
 import 'voidcore_account_page.dart';
+import 'voidcore_auth_flow.dart';
 
 /// A checked API token: the token, its user's email and the accounts it can access.
 typedef CheckedToken = ({String token, String email, List<CfAccount> accounts});
@@ -475,6 +476,8 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> with WidgetsBind
 
   @override
   Widget build(BuildContext context) {
+    return VoidcoreAuthFlow(onAuthenticated: widget.onContinue, setupMode: true);
+
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final heading = _verified
