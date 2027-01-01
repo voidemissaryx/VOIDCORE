@@ -305,6 +305,7 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> with WidgetsBind
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    VoidcoreAuthService.authRevision.addListener(_restoreExistingSession);
     _restoreExistingSession();
   }
 
@@ -339,6 +340,7 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> with WidgetsBind
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    VoidcoreAuthService.authRevision.removeListener(_restoreExistingSession);
     _username.dispose();
     _email.dispose();
     _password.dispose();
