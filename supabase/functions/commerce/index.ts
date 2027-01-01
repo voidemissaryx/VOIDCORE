@@ -286,7 +286,7 @@ Deno.serve(async (req: Request) => {
       const { data: product, error: productError } = await admin.from("store_products").select("*").eq("id", productId).eq("enabled", true).maybeSingle();
       if (productError || !product) return reply({ error: "Product is unavailable" }, 404);
       if (product.type === "subscription") {
-        const downgradeError = await checkActivePlanDowngrade(String(product.name));
+        const downgradeError = await checkActivePlanDowngrade(String(product.name), Number(product.volume_bytes ?? 0));
         if (downgradeError) return reply({ error: downgradeError }, 409);
       }
       const price = product.type === "coin" ? Number(product.price_toman ?? 0) : Number(product.prices?.[String(months)] ?? 0);
