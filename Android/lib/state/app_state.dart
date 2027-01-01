@@ -214,9 +214,14 @@ class AppState extends ChangeNotifier {
   Timer? _trafficTimer;
   Timer? _lanTimer;
   Timer? _servicePolicyTimer;
+  Timer? _quotaTimer;
   Timer? _presenceTimer;
   final _auth = VoidcoreAuthService();
   bool _checkingServicePolicy = false;
+  bool _checkingQuota = false;
+  Map<String, dynamic>? _quotaEntitlement;
+  DateTime? _lastQuotaSync;
+  bool quotaLimitReached = false;
 
   bool get isConnected => status == VpnStatus.connected;
   bool get isBusy =>
@@ -602,6 +607,7 @@ class AppState extends ChangeNotifier {
     _trafficTimer?.cancel();
     _lanTimer?.cancel();
     _servicePolicyTimer?.cancel();
+    _quotaTimer?.cancel();
     _presenceTimer?.cancel();
     super.dispose();
   }
@@ -967,6 +973,7 @@ class AppState extends ChangeNotifier {
     if (status == VpnStatus.connected) {
       _startTrafficTimer();
       _startServicePolicyMonitor();
+      _startQuotaMonitor();
       if (!wasConnected && !sameSession) {
         needsReconnect = false;
         totalUp = totalDown = 0;
@@ -979,6 +986,8 @@ class AppState extends ChangeNotifier {
       if (status == VpnStatus.disconnected) {
         _servicePolicyTimer?.cancel();
         _servicePolicyTimer = null;
+        _quotaTimer?.cancel();
+        _quotaTimer = null;
       }
       upSpeed = downSpeed = 0;
       if (status == VpnStatus.disconnected) {
@@ -1047,6 +1056,7 @@ class AppState extends ChangeNotifier {
     status = VpnStatus.connecting;
     notifyListeners();
     try {
+      await _ensureSubscriptionQuotaAvailable();
       await _ensureRemoteVpnServiceAvailable();
       if (!await VpnChannel.prepare(vpn: !proxyMode)) {
         throw StateError('VPN permission denied');
@@ -1094,6 +1104,7 @@ class AppState extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
+      await _ensureSubscriptionQuotaAvailable();
       await _ensureRemoteVpnServiceAvailable();
       if (status != VpnStatus.disconnected) {
         await VpnChannel.stop();
@@ -1323,6 +1334,131 @@ class AppState extends ChangeNotifier {
           : maintenance
               ? 'VOIDCORE is temporarily unavailable for maintenance.'
               : 'VOIDCORE VPN service is currently disabled.');
+    }
+  }
+
+  bool _isSubscriptionQuotaExhausted(Map<String, dynamic> entitlement) {
+    final volume = (entitlement['volume_bytes'] as num?)?.toInt() ?? 0;
+    final used = (entitlement['used_bytes'] as num?)?.toInt() ?? 0;
+    return entitlement['free_quota_blocked'] == true || volume <= 0 || used >= volume;
+  }
+
+  Future<void> _ensureSubscriptionQuotaAvailable() async {
+    final result = await _auth.commerceRequest({'action': 'entitlement'});
+    final raw = result['entitlement'];
+    if (raw is! Map) {
+      throw StateError('Could not verify your subscription volume. Please try again.');
+    }
+    final entitlement = Map<String, dynamic>.from(raw);
+    _quotaEntitlement = entitlement;
+    _lastQuotaSync = DateTime.now();
+    if (_isSubscriptionQuotaExhausted(entitlement)) {
+      quotaLimitReached = true;
+      throw StateError('Limit Reached');
+    }
+    quotaLimitReached = false;
+  }
+
+  void _startQuotaMonitor() {
+    if (_quotaTimer?.isActive == true) return;
+    _quotaTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => unawaited(_checkSubscriptionQuota()),
+    );
+  }
+
+  Future<void> _disconnectForQuotaLimit(int pendingBytes) async {
+    if (quotaLimitReached) return;
+    quotaLimitReached = true;
+
+    // Flush the final locally measured bytes before stopping the tunnel.
+    if (pendingBytes > 0) {
+      try {
+        final batch = pendingBytes.clamp(1, 1073741824).toInt();
+        final result = await _auth.commerceRequest({
+          'action': 'record-usage',
+          'deltaBytes': batch,
+        });
+        await VpnChannel.acknowledgeUsage(batch);
+        final raw = result['entitlement'];
+        if (raw is Map) _quotaEntitlement = Map<String, dynamic>.from(raw);
+      } catch (_) {
+        // Keep the native pending-usage queue intact if the server is unreachable.
+      }
+    }
+
+    await disconnect();
+    error = 'Limit Reached';
+    v2rayError = 'Limit Reached';
+    notifyListeners();
+  }
+
+  Future<void> _checkSubscriptionQuota() async {
+    if (_checkingQuota || !isConnected) return;
+    _checkingQuota = true;
+    try {
+      final traffic = await VpnChannel.traffic();
+      var entitlement = _quotaEntitlement;
+      if (entitlement == null) {
+        await _ensureSubscriptionQuotaAvailable();
+        entitlement = _quotaEntitlement;
+      }
+      if (entitlement == null) return;
+
+      final volume = (entitlement['volume_bytes'] as num?)?.toInt() ?? 0;
+      final used = (entitlement['used_bytes'] as num?)?.toInt() ?? 0;
+      final remaining = (volume - used).clamp(0, volume).toInt();
+      final pending = traffic.pendingUsageBytes.clamp(0, 1 << 62).toInt();
+
+      if (_isSubscriptionQuotaExhausted(entitlement) ||
+          remaining <= 0 ||
+          pending >= remaining) {
+        await _disconnectForQuotaLimit(pending);
+        return;
+      }
+
+      final now = DateTime.now();
+      final shouldSyncUsage = pending > 0 &&
+          (_lastQuotaSync == null ||
+              now.difference(_lastQuotaSync!).inSeconds >= 10);
+      final shouldRefreshEntitlement = _lastQuotaSync == null ||
+          now.difference(_lastQuotaSync!).inSeconds >= 30;
+
+      if (shouldSyncUsage) {
+        final batch = pending.clamp(1, 1073741824).toInt();
+        final result = await _auth.commerceRequest({
+          'action': 'record-usage',
+          'deltaBytes': batch,
+        });
+        await VpnChannel.acknowledgeUsage(batch);
+        final raw = result['entitlement'];
+        if (raw is Map) {
+          entitlement = Map<String, dynamic>.from(raw);
+          _quotaEntitlement = entitlement;
+        }
+        _lastQuotaSync = now;
+        if (_isSubscriptionQuotaExhausted(entitlement)) {
+          await _disconnectForQuotaLimit(0);
+          return;
+        }
+      } else if (shouldRefreshEntitlement) {
+        final result = await _auth.commerceRequest({'action': 'entitlement'});
+        final raw = result['entitlement'];
+        if (raw is Map) {
+          entitlement = Map<String, dynamic>.from(raw);
+          _quotaEntitlement = entitlement;
+        }
+        _lastQuotaSync = now;
+        if (_isSubscriptionQuotaExhausted(entitlement)) {
+          await _disconnectForQuotaLimit(0);
+          return;
+        }
+      }
+    } catch (_) {
+      // A temporary API outage does not stop a tunnel while quota remains unknown.
+      // The local pending-byte check continues against the last server-confirmed entitlement.
+    } finally {
+      _checkingQuota = false;
     }
   }
 
