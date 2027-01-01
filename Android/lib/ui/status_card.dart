@@ -530,6 +530,11 @@ class _PowerButtonState extends State<_PowerButton> with SingleTickerProviderSta
               state.openStoreWorkspace?.call();
             }
             return;
+          } else if (state.quotaLimitReached || state.error == 'Limit Reached') {
+            state.quotaLimitReached = false;
+            if (state.error == 'Limit Reached') state.error = null;
+            if (state.v2rayError == 'Limit Reached') state.v2rayError = null;
+            state.notifyListeners();
           }
         }
       } catch (_) {
