@@ -36,6 +36,8 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
   bool _resetCodeSent = false;
   String? _message;
   Map<String, dynamic>? _user;
+  Map<String, dynamic>? _entitlement;
+  bool _planLoading = true;
 
   @override
   void initState() {
@@ -48,9 +50,16 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     try {
       final user = await _auth.currentUser();
       final isAdmin = user != null && await _auth.isAdmin();
-      if (mounted) setState(() { _user = user; _isAdmin = isAdmin; _loading = false; });
+      Map<String,dynamic>? entitlement;
+      if(user!=null){
+        try{
+          final result=await _auth.commerceRequest({'action':'entitlement'});
+          if(result['entitlement'] is Map) entitlement=Map<String,dynamic>.from(result['entitlement'] as Map);
+        }catch(_){}
+      }
+      if (mounted) setState(() { _user = user; _isAdmin = isAdmin; _entitlement=entitlement; _loading = false; _planLoading=false; });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() { _loading = false; _planLoading=false; });
     }
   }
 
@@ -67,6 +76,94 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
   }
 
   String _error(Object error) => error.toString().replaceFirst('Exception: ', '');
+
+  String _formatPlanBytes(int bytes){
+    if(bytes>=1024*1024*1024) return '${(bytes/(1024*1024*1024)).toStringAsFixed(2)} GB';
+    return '${(bytes/(1024*1024)).toStringAsFixed(1)} MB';
+  }
+
+  Future<void> _cancelGiftCardPlan() async {
+    final confirmed=await showDialog<bool>(
+      context:context,
+      builder:(dialogContext)=>AlertDialog(
+        title:const Text('Cancel gift-card plan?'),
+        content:const Text('Your account will return to the Free plan immediately. Your Free daily quota will be reset to 500 MB. This cannot be undone.'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Keep plan')),
+          FilledButton(
+            style:FilledButton.styleFrom(backgroundColor:Colors.red),
+            onPressed:()=>Navigator.pop(dialogContext,true),
+            child:const Text('Cancel plan'),
+          ),
+        ],
+      ),
+    );
+    if(confirmed!=true)return;
+    await _run(() async {
+      await _auth.commerceRequest({'action':'cancel-gift-card-plan'});
+      await _load();
+      return 'Your plan has been cancelled. You are now on Free.';
+    });
+  }
+
+  Widget _yourPlanCard(ThemeData theme,ColorScheme scheme){
+    final plan=(_entitlement?['plan_name']??'Free').toString();
+    final volume=(_entitlement?['volume_bytes'] as num?)?.toInt()??524288000;
+    final used=(_entitlement?['used_bytes'] as num?)?.toInt()??0;
+    final remaining=(volume-used).clamp(0,volume);
+    final expiry=DateTime.tryParse((_entitlement?['expires_at']??'').toString());
+    final days=plan.toLowerCase()=='free'||expiry==null?null:
+      (expiry.isAfter(DateTime.now())?(expiry.difference(DateTime.now()).inSeconds/Duration.secondsPerDay).ceil():0);
+    final giftActive=(_entitlement?['activation_source']??'').toString()=='gift_card' &&
+      plan.toLowerCase()!='free' && (expiry==null||expiry.isAfter(DateTime.now()));
+    return Card(
+      child:Padding(
+        padding:const EdgeInsets.all(16),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[
+            Icon(Symbols.workspace_premium_rounded,color:scheme.primary),
+            const SizedBox(width:9),
+            Text('Your Plan',style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),
+            const Spacer(),
+            if(_planLoading)const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)),
+          ]),
+          const SizedBox(height:14),
+          if(!_planLoading)...[
+            Text(plan,style:theme.textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900,color:scheme.primary)),
+            const SizedBox(height:12),
+            Row(children:[
+              Expanded(child:_planMetric('Remaining volume',_formatPlanBytes(remaining))),
+              Expanded(child:_planMetric('Used volume',_formatPlanBytes(used))),
+            ]),
+            const SizedBox(height:10),
+            Row(children:[
+              Expanded(child:_planMetric('Plan volume',_formatPlanBytes(volume))),
+              Expanded(child:_planMetric('Days remaining',days==null?'Daily reset':'$days days')),
+            ]),
+            if(giftActive)...[
+              const SizedBox(height:14),
+              SizedBox(width:double.infinity,child:OutlinedButton.icon(
+                onPressed:_busy?null:_cancelGiftCardPlan,
+                icon:const Icon(Symbols.cancel_schedule_send_rounded,color:Colors.red),
+                label:const Text('Cancel Plan',style:TextStyle(color:Colors.red,fontWeight:FontWeight.w800)),
+                style:OutlinedButton.styleFrom(side:BorderSide(color:Colors.red.withValues(alpha:.45))),
+              )),
+            ],
+          ]else
+            const Padding(padding:EdgeInsets.symmetric(vertical:10),child:Text('Loading plan details...')),
+        ]),
+      ),
+    );
+  }
+
+  Widget _planMetric(String label,String value)=>Column(
+    crossAxisAlignment:CrossAxisAlignment.start,
+    children:[
+      Text(label,style:const TextStyle(fontSize:11,color:Colors.grey)),
+      const SizedBox(height:3),
+      Text(value,style:const TextStyle(fontWeight:FontWeight.w800)),
+    ],
+  );
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
@@ -404,6 +501,8 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                   ])),
                   const SizedBox(height: 0),
                 ])),
+                const SizedBox(height: 16),
+                _yourPlanCard(theme,scheme),
                 const SizedBox(height: 16),
                 Card(child: Column(children: [
                   ListTile(leading: const Icon(Symbols.alternate_email_rounded, color: _buttonIconColor), title: Text(appState.appearanceText('account', 'usernameLabel', 'Username')),
