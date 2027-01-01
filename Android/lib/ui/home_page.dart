@@ -486,6 +486,12 @@ class _PlanBannerState extends State<_PlanBanner> {
     final used = (_entitlement?['used_bytes'] as num?)?.toInt() ?? 0;
     final remainingBytes = (volume - used - _pendingUsageBytes).clamp(0, volume).toInt();
     final remainingVolume = _formatVolume(remainingBytes);
+    final expiresAt = DateTime.tryParse((_entitlement?['expires_at'] ?? '').toString());
+    final daysLeft = plan.toLowerCase() == 'free' || expiresAt == null
+        ? null
+        : (expiresAt.difference(DateTime.now()).inSeconds <= 0
+            ? 0
+            : (expiresAt.difference(DateTime.now()).inSeconds / Duration.secondsPerDay).ceil());
     final subtitle = plan.toLowerCase() == 'free' ? 'Daily remaining volume' : 'Plan remaining volume';
 
     return Padding(
@@ -521,13 +527,27 @@ class _PlanBannerState extends State<_PlanBanner> {
                 ],
               ),
             ),
-            Text(
-              remainingVolume,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w900,
-                fontFeatures: const [ui.FontFeature.tabularFigures()],
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (daysLeft != null)
+                  Text(
+                    '$daysLeft days left',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                Text(
+                  remainingVolume,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w900,
+                    fontFeatures: const [ui.FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
             ),
           ],
         ),
