@@ -322,7 +322,7 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       Text(CommerceLocalStore.formatCount(_coinBalance), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                       const SizedBox(width: 7),
-                      const Text('🪙', style: TextStyle(fontSize: 17)),
+                      const _VcoinCoinIcon(size: 22),
                       const SizedBox(width: 5),
                       Container(width: 1, height: 20, color: scheme.outlineVariant),
                       const SizedBox(width: 7),
@@ -389,6 +389,67 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+}
+
+/// Bundled vector coin mark: independent from the device emoji font set.
+class _VcoinCoinIcon extends StatelessWidget {
+  final double size;
+  const _VcoinCoinIcon({this.size = 22, super.key});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size),
+    painter: _VcoinCoinPainter(),
+  );
+}
+
+class _VcoinCoinPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide * .43;
+    final outer = Paint()..shader = const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFFFFE58A), Color(0xFFFFC43D), Color(0xFFB96A12)],
+    ).createShader(Offset.zero & size);
+    final rim = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.shortestSide * .075
+      ..color = const Color(0xFF8A4B0B);
+    final inner = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.shortestSide * .055
+      ..color = const Color(0xFFFFF0B5);
+    canvas.drawCircle(center, radius, outer);
+    canvas.drawCircle(center, radius * .83, rim);
+    canvas.drawCircle(center, radius * .69, inner);
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: 'V',
+        style: TextStyle(
+          color: const Color(0xFF75400B),
+          fontSize: size.shortestSide * .62,
+          fontWeight: FontWeight.w900,
+          height: 1,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    textPainter.paint(canvas, center - Offset(textPainter.width / 2, textPainter.height / 2));
+    final shine = Paint()
+      ..color = Colors.white.withValues(alpha: .55)
+      ..strokeWidth = size.shortestSide * .07
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(center.dx - radius * .43, center.dy - radius * .47),
+      Offset(center.dx - radius * .12, center.dy - radius * .57),
+      shine,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _VcoinCoinPainter oldDelegate) => false;
 }
 
 class _PlanBanner extends StatefulWidget {
