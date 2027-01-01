@@ -40,15 +40,16 @@ Deno.serve(async (req: Request) => {
     const value = String(name ?? "").trim().toLowerCase();
     return value === "pro" ? 2 : value === "plus" ? 1 : 0;
   };
-  const checkActivePlanDowngrade = async (targetPlan: string) => {
+  const checkActivePlanDowngrade = async (targetPlan: string, targetVolumeBytes: number) => {
     const { data, error } = await userClient.rpc("voidcore_get_entitlement", { p_user_id: user.id });
     if (error) return error.message;
     const entitlement = data as Record<string, unknown> | null;
     const active = entitlement && String(entitlement.plan_name ?? "Free").toLowerCase() !== "free" &&
       entitlement.expires_at && Date.parse(String(entitlement.expires_at)) > Date.now();
-    if (active && planRank(entitlement?.plan_name) > planRank(targetPlan) && planRank(targetPlan) > 0) {
+    const currentVolume = Number(entitlement?.volume_bytes ?? 0);
+    if (active && currentVolume > targetVolumeBytes) {
       return "Your current " + String(entitlement?.plan_name) +
-        " subscription is still active. You can buy a lower plan after it expires.";
+        " subscription has more data and is still active. You can buy this lower-volume plan after it expires.";
     }
     return null;
   };
@@ -167,6 +168,11 @@ Deno.serve(async (req: Request) => {
       if (error) return actionError(error.message);
       return reply({ entitlement: data });
     }
+    case "cancel-gift-card-plan": {
+      const { data, error } = await userClient.rpc("voidcore_cancel_gift_card_plan", { p_user_id: user.id });
+      if (error) return actionError(error.message);
+      return reply({ success: true, entitlement: data });
+    }
     case "record-usage": {
       const delta = Number(body.deltaBytes ?? 0);
       if (!Number.isSafeInteger(delta) || delta < 0 || delta > 1073741824) {
@@ -202,7 +208,7 @@ Deno.serve(async (req: Request) => {
           return reply({ error: "Invalid cart item" }, 400);
         }
         const { data: product, error: productError } = await admin.from("store_products")
-          .select("id,type,name,price_toman,prices,enabled").eq("id", productId).eq("enabled", true).maybeSingle();
+          .select("id,type,name,price_toman,volume_bytes,prices,enabled").eq("id", productId).eq("enabled", true).maybeSingle();
         if (productError || !product) return reply({ error: "A cart product is unavailable" }, 404);
         if ((product.type === "coin" && months !== 0) ||
             (product.type === "subscription" && ![1,3,6,12].includes(months))) {
@@ -211,7 +217,7 @@ Deno.serve(async (req: Request) => {
         const price = product.type === "coin" ? Number(product.price_toman ?? 0) : Number(product.prices?.[String(months)] ?? 0);
         if (!Number.isSafeInteger(price) || price <= 0) return reply({ error: "A cart product has no configured price" }, 400);
         if (product.type === "subscription") {
-          const downgradeError = await checkActivePlanDowngrade(String(product.name));
+          const downgradeError = await checkActivePlanDowngrade(String(product.name), Number(product.volume_bytes ?? 0));
           if (downgradeError) return reply({ error: downgradeError }, 409);
         }
         subtotal += price;
