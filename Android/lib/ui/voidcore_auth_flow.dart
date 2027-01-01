@@ -53,7 +53,7 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
   Future<void> _checkOAuthSession() async {
     try {
       final user = await _auth.currentUser();
-      if (mounted && !_completed && user != null && user['email_confirmed_at'] != null) {
+      if (mounted && !_completed && (_step == _AuthStep.signInIdentity || _step == _AuthStep.signInPassword) && user != null && user['email_confirmed_at'] != null) {
         _completed = true;
         widget.onAuthenticated();
       }
@@ -399,8 +399,8 @@ class _DiscordMarkPainter extends CustomPainter {
       ..close();
     canvas.drawPath(path, paint);
     final eye = Paint()..color = const Color(0xFF5865F2);
-    canvas.drawCircle(8.5*s == 0 ? Offset.zero : Offset(8.5*s, 11.5*s), 1.35*s, eye);
-    canvas.drawCircle(15.5*s == 0 ? Offset.zero : Offset(15.5*s, 11.5*s), 1.35*s, eye);
+    canvas.drawCircle(Offset(8.5*s, 11.5*s), 1.35*s, eye);
+    canvas.drawCircle(Offset(15.5*s, 11.5*s), 1.35*s, eye);
   }
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
