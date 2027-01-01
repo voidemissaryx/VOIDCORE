@@ -210,6 +210,15 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
     );
   }
 
+  Widget _socialOptions() => Column(children: [
+    _providerButton(label: 'Continue with Google', discord: false, onTap: () => _oauth('google')),
+    const SizedBox(height: 12),
+    _providerButton(label: 'Continue with Discord', discord: true, onTap: () => _oauth('discord')),
+    const SizedBox(height: 18),
+    const Divider(color: _border, height: 1, thickness: 0.7),
+    const SizedBox(height: 20),
+  ]);
+
   @override
   Widget build(BuildContext context) {
     final isSignIn = _step == _AuthStep.signInIdentity || _step == _AuthStep.signInPassword;
@@ -249,6 +258,9 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
               style: const TextStyle(color: Colors.white70, height: 1.45),
             ),
             const SizedBox(height: 22),
+            if (_step == _AuthStep.signInIdentity || _step == _AuthStep.signUpIdentity) ...[
+              _socialOptions(),
+            ],
             if (_step == _AuthStep.signInIdentity) ...[
               _textField(_identifier, 'Email or username', Icons.person_outline_rounded,
                 validator: (v) {
@@ -264,13 +276,6 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
                 style: FilledButton.styleFrom(backgroundColor: _accent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
                 child: const Text('Continue', style: TextStyle(fontWeight: FontWeight.w700)),
               )),
-              const SizedBox(height: 18),
-              Row(children: [const Expanded(child: Divider(color: _border)), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('OR', style: TextStyle(color: Colors.white54, fontSize: 11, letterSpacing: 1.2))), const Expanded(child: Divider(color: _border))]),
-              const SizedBox(height: 18),
-              _providerButton(label: 'Continue with Google', discord: false, onTap: () => _oauth('google')),
-              const SizedBox(height: 12),
-              _providerButton(label: 'Continue with Discord', discord: true, onTap: () => _oauth('discord')),
-              const SizedBox(height: 18),
               Center(child: Wrap(alignment: WrapAlignment.center, children: [
                 const Text("Don't have account? ", style: TextStyle(color: Colors.white70)),
                 GestureDetector(onTap: _busy ? null : () => _switch(_AuthStep.signUpIdentity),
