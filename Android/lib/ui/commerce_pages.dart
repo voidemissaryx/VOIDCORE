@@ -841,7 +841,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final scheme=Theme.of(context).colorScheme;
     final total=(widget.originalPrice-_discount).clamp(0,widget.originalPrice).toInt();
     return Scaffold(
-      appBar:AppBar(title:const Text('Checkout')),
+      appBar:AppBar(title:Text(widget.items.length>1?'Checkout · ${widget.items.length} items':'Checkout')),
       body:ListView(
         padding:const EdgeInsets.all(16),
         children:[
