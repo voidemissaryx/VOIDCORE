@@ -486,6 +486,9 @@ class _PowerButtonState extends State<_PowerButton> with SingleTickerProviderSta
           final used = (entitlement['used_bytes'] as num?)?.toInt() ?? 0;
           final freeQuotaBlocked = entitlement['free_quota_blocked'] == true;
           if (freeQuotaBlocked || volume <= 0 || used >= volume) {
+            state.quotaLimitReached = true;
+            state.error = 'Limit Reached';
+            state.notifyListeners();
             final purchase = await showDialog<bool>(
               context: context,
               barrierDismissible: true,
