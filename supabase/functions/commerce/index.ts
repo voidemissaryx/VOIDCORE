@@ -6,6 +6,112 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const OWNER_USER_ID = "94b075d7-2d97-40d0-86d8-22a1b075d473";
+type TransactionalEmailLine = {
+  name: string;
+  detail?: string;
+  quantity?: number;
+  priceToman?: number;
+};
+
+const escapeEmailHtml = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[char] ?? char));
+
+const sendTransactionalEmail = async (input: {
+  to: string;
+  name: string;
+  kind: "order_placed" | "purchase_successful";
+  orderId?: string;
+  items: TransactionalEmailLine[];
+  totalToman: number;
+  paymentMethod?: string;
+}): Promise<boolean> => {
+  const apiKey = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("EMAIL_FROM");
+  if (!apiKey || !from) {
+    console.warn("[commerce] transactional email skipped: RESEND_API_KEY or EMAIL_FROM is not configured");
+    return false;
+  }
+
+  const placed = input.kind === "order_placed";
+  const label = placed ? "ORDER PLACED" : "PURCHASE SUCCESSFUL";
+  const heading = placed ? "Your order has been placed" : "Your purchase is successful";
+  const intro = placed
+    ? "We received your order and payment receipt. Our team will review the transfer and send another confirmation when your purchase is approved."
+    : "Your payment is confirmed and your purchase has been completed. Your subscription or VCoins are being delivered to your VOIDCORE account.";
+  const money = (value: number) => Math.max(0, Math.round(value)).toLocaleString("en-US") + " Toman";
+  const reference = input.orderId ? input.orderId.slice(0, 8).toUpperCase() : "VOIDCORE";
+  const itemRows = input.items.map((item) => {
+    const quantity = Math.max(1, Math.floor(item.quantity ?? 1));
+    return `<tr>
+      <td style="padding:14px 0;border-bottom:1px solid #30283e;color:#f4efff;font-size:14px;">
+        <strong>${escapeEmailHtml(item.name)}</strong>
+        ${item.detail ? `<div style="margin-top:4px;color:#a99dbb;font-size:12px;">${escapeEmailHtml(item.detail)}</div>` : ""}
+        ${quantity > 1 ? `<div style="margin-top:4px;color:#a99dbb;font-size:12px;">Quantity: ${quantity}</div>` : ""}
+      </td>
+      <td align="right" style="padding:14px 0;border-bottom:1px solid #30283e;color:#f4efff;font-size:13px;white-space:nowrap;">
+        ${item.priceToman == null ? "" : money(item.priceToman * quantity)}
+      </td>
+    </tr>`;
+  }).join("");
+  const subject = placed ? "VOIDCORE | Order Placed" : "VOIDCORE | Purchase Successful";
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:32px 12px;background:#090711;font-family:Arial,Helvetica,sans-serif;color:#f4efff;">
+  <div style="max-width:560px;margin:0 auto;">
+    <div style="padding:8px 4px 22px;text-align:center;">
+      <div style="display:inline-block;padding:10px 15px;border-radius:14px;background:#241638;border:1px solid #49316b;color:#c7a6ff;font-size:18px;font-weight:800;letter-spacing:2px;">VOIDCORE</div>
+      <div style="margin-top:8px;color:#8f829f;font-size:11px;letter-spacing:2px;">VPN · STORE NOTIFICATION</div>
+    </div>
+    <div style="padding:30px 26px;background:#15111f;border:1px solid #302442;border-radius:20px;">
+      <div style="display:inline-block;padding:7px 11px;border-radius:999px;background:${placed ? "#34250f" : "#1d3328"};color:${placed ? "#ffc96b" : "#8ce0ae"};font-size:10px;font-weight:800;letter-spacing:1.2px;">${label}</div>
+      <h1 style="margin:18px 0 10px;color:#fff;font-size:25px;line-height:1.25;">${heading}</h1>
+      <p style="margin:0;color:#b9aec8;font-size:14px;line-height:1.75;">Hello ${escapeEmailHtml(input.name)},<br>${intro}</p>
+      <div style="margin:22px 0;padding:13px 15px;background:#0e0b15;border:1px solid #302442;border-radius:12px;">
+        <div style="color:#8f829f;font-size:10px;letter-spacing:1px;">ORDER REFERENCE</div>
+        <div style="margin-top:5px;color:#e9ddff;font-size:15px;font-weight:800;letter-spacing:1px;">${reference}</div>
+      </div>
+      <div style="color:#cdb9ed;font-size:11px;font-weight:800;letter-spacing:1px;">ORDER SUMMARY</div>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:8px;border-collapse:collapse;">${itemRows}</table>
+      <div style="display:flex;justify-content:space-between;gap:12px;margin-top:18px;padding-top:14px;border-top:1px solid #49385c;">
+        <span style="color:#b9aec8;font-size:13px;">Total</span>
+        <strong style="color:#fff;font-size:16px;">${money(input.totalToman)}</strong>
+      </div>
+      ${input.paymentMethod ? `<div style="margin-top:12px;color:#8f829f;font-size:11px;">Payment method: ${escapeEmailHtml(input.paymentMethod)}</div>` : ""}
+    </div>
+    <div style="padding:20px 8px;text-align:center;color:#756b82;font-size:11px;line-height:1.7;">
+      This is an automated message from VOIDCORE. Please do not reply to this email.<br>
+      © VOIDCORE VPN
+    </div>
+  </div>
+</body></html>`;
+  const textBody = [
+    "VOIDCORE - " + label,
+    heading,
+    "Hello " + input.name + ",",
+    intro,
+    "Order reference: " + reference,
+    ...input.items.map((item) => item.name + (item.detail ? " (" + item.detail + ")" : "")),
+    "Total: " + money(input.totalToman),
+  ].join("\n");
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [input.to], subject, html, text: textBody }),
+    });
+    if (!response.ok) {
+      console.error("[commerce] transactional email provider returned status", response.status);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("[commerce] transactional email request failed", error instanceof Error ? error.message : "unknown error");
+    return false;
+  }
+};
+
 const reply = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
@@ -179,6 +285,7 @@ Deno.serve(async (req: Request) => {
         return reply({ error: "Invalid subscription cart details" }, 400);
       }
       const normalizedItems: Array<{ productId: string; months: number; quantity: number }> = [];
+      const emailItems: TransactionalEmailLine[] = [];
       let subtotal = 0;
       for (const entry of items) {
         const productId = String(entry.productId ?? "");
@@ -200,6 +307,7 @@ Deno.serve(async (req: Request) => {
         subtotal += unitPrice;
         if (!Number.isSafeInteger(subtotal)) return reply({ error: "Cart total is too large" }, 400);
         normalizedItems.push({ productId, months, quantity });
+        emailItems.push({ name: String(product.name), detail: months + (months === 1 ? " month" : " months"), quantity: 1, priceToman: unitPrice });
       }
 
       let discount = 0;
@@ -240,13 +348,20 @@ Deno.serve(async (req: Request) => {
           : purchaseError.message;
         return reply({ error: message }, 400);
       }
+      const totalToman = Number(result?.total_toman ?? subtotal - discount);
+      const emailSent = await sendTransactionalEmail({
+        to: email, name: fullName, kind: "purchase_successful",
+        orderId: String(result?.orders?.[0]?.id ?? ""),
+        items: emailItems, totalToman, paymentMethod: "VCoin",
+      });
       return reply({
         orders: result?.orders ?? [],
         walletBalance: result?.wallet_balance,
         vcoinsCharged: result?.vcoins_charged,
-        total: result?.total_toman ?? subtotal - discount,
+        total: totalToman,
         discount: result?.discount_toman ?? discount,
         paid: true,
+        emailSent,
       });
     }
     case "create-cart-order": {
@@ -265,6 +380,7 @@ Deno.serve(async (req: Request) => {
         return reply({ error: "Payment receipt upload was not found. Please upload it again." }, 400);
       }
       const normalizedItems: Array<{ productId: string; months: number; quantity: number }> = [];
+      const emailItems: TransactionalEmailLine[] = [];
       let subtotal = 0;
       for (const entry of items) {
         const productId = String(entry.productId ?? "");
@@ -288,6 +404,12 @@ Deno.serve(async (req: Request) => {
         subtotal += price;
         if (!Number.isSafeInteger(subtotal)) return reply({ error: "Cart total is too large" }, 400);
         normalizedItems.push({ productId, months, quantity });
+        emailItems.push({
+          name: String(product.name),
+          detail: product.type === "coin" ? "VCoin package" : months + (months === 1 ? " month" : " months"),
+          quantity,
+          priceToman: unitPrice,
+        });
       }
       let discount = 0;
       const promoCode = String(body.promoCode ?? "").trim().toUpperCase().replaceAll(" ", "");
@@ -327,7 +449,13 @@ Deno.serve(async (req: Request) => {
           : cartError.message;
         return reply({ error: message }, 400);
       }
-      return reply({ orders: result?.orders ?? [], total: result?.total_toman ?? subtotal - discount, discount: result?.discount_toman ?? discount });
+      const totalToman = Number(result?.total_toman ?? subtotal - discount);
+      const emailSent = await sendTransactionalEmail({
+        to: email, name: fullName, kind: "order_placed",
+        orderId: String(result?.orders?.[0]?.id ?? ""),
+        items: emailItems, totalToman, paymentMethod: "Card to Card",
+      });
+      return reply({ orders: result?.orders ?? [], total: totalToman, discount: result?.discount_toman ?? discount, emailSent });
     }
     case "create-order": {
       const productId = String(body.productId ?? "");
@@ -388,7 +516,13 @@ Deno.serve(async (req: Request) => {
             : vcoinError.message;
           return reply({ error: message }, 400);
         }
-        return reply({ order: result?.order, walletBalance: result?.wallet_balance, vcoinsCharged: result?.vcoins_charged, paid: true });
+        const emailSent = await sendTransactionalEmail({
+          to: email, name: fullName, kind: "purchase_successful",
+          orderId: String(result?.order?.id ?? ""),
+          items: [{ name: String(product.name), detail: months + (months === 1 ? " month" : " months"), quantity: 1, priceToman: price - discount }],
+          totalToman: price - discount, paymentMethod: "VCoin",
+        });
+        return reply({ order: result?.order, walletBalance: result?.wallet_balance, vcoinsCharged: result?.vcoins_charged, paid: true, emailSent });
       }
       if (method !== "card_to_card") return reply({ error: "This payment method is not available yet" }, 400);
       const orderPayload = {
@@ -409,7 +543,13 @@ Deno.serve(async (req: Request) => {
         await admin.from("store_orders").delete().eq("id", order.id);
         return reply({ error: paymentError.message }, 400);
       }
-      return reply({ order });
+      const emailSent = await sendTransactionalEmail({
+        to: email, name: fullName, kind: "order_placed",
+        orderId: String(order.id),
+        items: [{ name: String(product.name), detail: product.type === "subscription" ? months + (months === 1 ? " month" : " months") : "VCoin package", quantity: 1, priceToman: price - discount }],
+        totalToman: price - discount, paymentMethod: "Card to Card",
+      });
+      return reply({ order, emailSent });
     }
     case "admin-products": {
       const denied = await requirePermission("manage_store"); if (denied) return denied;
@@ -674,11 +814,27 @@ Deno.serve(async (req: Request) => {
       if (!/^[0-9a-f-]{36}$/i.test(orderId) || !["approve", "reject"].includes(decision)) {
         return reply({ error: "Invalid payment review request" }, 400);
       }
+      const { data: order } = await admin.from("store_orders")
+        .select("id,email,full_name,product_name,product_type,months,final_price_toman,payment_method")
+        .eq("id", orderId).maybeSingle();
       const { data, error } = await admin.rpc("voidcore_review_card_payment", {
         p_order_id: orderId, p_decision: decision, p_admin_id: user.id,
       });
       if (error) return actionError(error.message);
-      return reply({ review: data });
+      let emailSent: boolean | null = null;
+      if (decision === "approve" && order?.email) {
+        emailSent = await sendTransactionalEmail({
+          to: String(order.email), name: String(order.full_name ?? "VOIDCORE user"),
+          kind: "purchase_successful", orderId: String(order.id),
+          items: [{
+            name: String(order.product_name),
+            detail: order.product_type === "subscription" ? Number(order.months) + (Number(order.months) === 1 ? " month" : " months") : "VCoin package",
+            quantity: 1, priceToman: Number(order.final_price_toman ?? 0),
+          }],
+          totalToman: Number(order.final_price_toman ?? 0), paymentMethod: "Card to Card",
+        });
+      }
+      return reply({ review: data, emailSent });
     }
     case "connection-start": {
       const deviceId = String(body.deviceId ?? "");
