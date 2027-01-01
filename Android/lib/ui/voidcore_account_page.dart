@@ -44,6 +44,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    VoidcoreAuthService.authRevision.addListener(_load);
     _load();
   }
 
@@ -79,6 +80,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    VoidcoreAuthService.authRevision.removeListener(_load);
     _username.dispose(); _email.dispose(); _password.dispose(); _confirm.dispose(); _verificationCode.dispose();
     super.dispose();
   }
