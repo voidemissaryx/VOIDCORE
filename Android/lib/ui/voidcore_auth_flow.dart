@@ -98,38 +98,45 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
     switch (_step) {
       case _AuthStep.signInIdentity:
         setState(() { _step = _AuthStep.signInPassword; _message = null; });
+        return;
       case _AuthStep.signInPassword:
         await _run(() async {
           await _auth.signInWithIdentifier(identifier: _identifier.text.trim(), password: _password.text);
           _completed = true;
           widget.onAuthenticated();
         });
+        return;
       case _AuthStep.signUpIdentity:
         await _run(() async {
           await _auth.beginSignUp(username: _username.text.trim(), email: _email.text.trim());
           if (mounted) setState(() { _step = _AuthStep.signUpCode; _message = 'A 6-digit verification code was sent to your email.'; });
         });
+        return;
       case _AuthStep.signUpCode:
         await _run(() async {
           await _auth.verifyPendingSignUpCode(email: _email.text.trim(), code: _code.text.trim());
           if (mounted) setState(() { _step = _AuthStep.signUpPassword; _message = 'Email verified. Now choose your password.'; });
         });
+        return;
       case _AuthStep.signUpPassword:
         await _run(() async {
           await _auth.finishPendingSignUp(_password.text);
           _completed = true;
           widget.onAuthenticated();
         });
+        return;
       case _AuthStep.forgotEmail:
         await _run(() async {
           await _auth.sendPasswordReset(_email.text.trim());
           if (mounted) setState(() { _step = _AuthStep.forgotCode; _message = 'If the account exists, a recovery code has been sent.'; });
         });
+        return;
       case _AuthStep.forgotCode:
         await _run(() async {
           await _auth.resetPasswordWithCode(email: _email.text.trim(), code: _code.text.trim(), newPassword: _password.text);
           if (mounted) setState(() { _step = _AuthStep.signInPassword; _password.clear(); _confirm.clear(); _message = 'Password changed. Sign in with your new password.'; });
         });
+        return;
     }
   }
 
@@ -193,9 +200,9 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
         ),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           if (discord)
-            const Icon(Icons.sports_esports_rounded, size: 22)
+            const _DiscordMark(size: 23)
           else
-            const Text('G', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: Color(0xFF4285F4))),
+            ShaderMask(shaderCallback: (bounds) => const LinearGradient(colors: [Color(0xFF4285F4), Color(0xFF34A853), Color(0xFFFBBC05), Color(0xFFEA4335)]).createShader(bounds), child: const Text('G', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: Colors.white))),
           const SizedBox(width: 12),
           Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: foreground)),
         ]),
@@ -363,4 +370,38 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
       ),
     );
   }
+}
+
+class _DiscordMark extends StatelessWidget {
+  final double size;
+  const _DiscordMark({required this.size});
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size(size, size), painter: _DiscordMarkPainter());
+}
+
+class _DiscordMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24;
+    final paint = Paint()..color = Colors.white;
+    final path = Path()
+      ..moveTo(5.2*s, 4.1*s)
+      ..quadraticBezierTo(12*s, 1.2*s, 18.8*s, 4.1*s)
+      ..quadraticBezierTo(22.5*s, 9.1*s, 22*s, 17*s)
+      ..quadraticBezierTo(18.5*s, 20.4*s, 15.4*s, 21*s)
+      ..lineTo(14.1*s, 18.9*s)
+      ..quadraticBezierTo(17*s, 18.1*s, 18.4*s, 16.8*s)
+      ..quadraticBezierTo(12*s, 20.1*s, 5.6*s, 16.8*s)
+      ..quadraticBezierTo(7*s, 18.1*s, 9.9*s, 18.9*s)
+      ..lineTo(8.6*s, 21*s)
+      ..quadraticBezierTo(5.5*s, 20.4*s, 2*s, 17*s)
+      ..quadraticBezierTo(1.5*s, 9.1*s, 5.2*s, 4.1*s)
+      ..close();
+    canvas.drawPath(path, paint);
+    final eye = Paint()..color = const Color(0xFF5865F2);
+    canvas.drawCircle(8.5*s == 0 ? Offset.zero : Offset(8.5*s, 11.5*s), 1.35*s, eye);
+    canvas.drawCircle(15.5*s == 0 ? Offset.zero : Offset(15.5*s, 11.5*s), 1.35*s, eye);
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
