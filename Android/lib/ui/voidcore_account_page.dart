@@ -514,7 +514,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     final scheme = theme.colorScheme;
     final appState = AppScope.of(context);
     final metadata = _user?['user_metadata'];
-    final username = metadata is Map ? (metadata['username'] ?? 'VOIDCORE User').toString() : 'VOIDCORE User';
+    final username = VoidcoreAuthService.displayNameForUser(_user);
     final email = (_user?['email'] ?? '').toString();
     final verified = _user?['email_confirmed_at'] != null;
 
