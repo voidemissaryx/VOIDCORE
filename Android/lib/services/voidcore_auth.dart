@@ -104,13 +104,18 @@ class VoidcoreAuthService {
     await _storage.write(key: _pendingSignupUsername, value: username.trim());
   }
 
-  Future<void> completeSignUp({required String email, required String code, required String password}) async {
-    if (password.length < 8) throw Exception('Password must be at least 8 characters.');
+  Future<void> verifyPendingSignUpCode({required String email, required String code}) async {
     final pendingEmail = await _storage.read(key: _pendingSignupEmail);
     if (pendingEmail == null || pendingEmail.toLowerCase() != email.trim().toLowerCase()) {
       throw Exception('Your sign-up session expired. Start again.');
     }
     await verifyEmailCode(email: email, code: code, type: 'signup');
+  }
+
+  Future<void> finishPendingSignUp(String password) async {
+    if (password.length < 8) throw Exception('Password must be at least 8 characters.');
+    final pendingEmail = await _storage.read(key: _pendingSignupEmail);
+    if (pendingEmail == null || pendingEmail.isEmpty) throw Exception('Your sign-up session expired. Start again.');
     await updatePassword(password);
     await _storage.delete(key: _pendingSignupEmail);
     await _storage.delete(key: _pendingSignupUsername);
