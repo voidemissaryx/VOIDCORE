@@ -195,22 +195,26 @@ Deno.serve(async (req: Request) => {
       if (receiptError || !receiptCheck?.signedUrl) {
         return reply({ error: "Payment receipt upload was not found. Please upload it again." }, 400);
       }
-      const normalizedItems: Array<{ productId: string; months: number }> = [];
+      const normalizedItems: Array<{ productId: string; months: number; quantity: number }> = [];
       let subtotal = 0;
       for (const entry of items) {
         const productId = String(entry.productId ?? "");
         const months = Number(entry.months ?? 0);
-        if (!productId || !Number.isSafeInteger(months) || ![0,1,3,6,12].includes(months)) {
-          return reply({ error: "Invalid cart item" }, 400);
+        const quantity = Number(entry.quantity ?? 1);
+        if (!productId || !Number.isSafeInteger(months) || ![0,1,3,6,12].includes(months) ||
+            !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99) {
+          return reply({ error: "Invalid cart item or quantity" }, 400);
         }
         const { data: product, error: productError } = await admin.from("store_products")
           .select("id,type,name,price_toman,volume_bytes,prices,enabled").eq("id", productId).eq("enabled", true).maybeSingle();
         if (productError || !product) return reply({ error: "A cart product is unavailable" }, 404);
         if ((product.type === "coin" && months !== 0) ||
-            (product.type === "subscription" && ![1,3,6,12].includes(months))) {
-          return reply({ error: "Invalid billing period for " + product.name }, 400);
+            (product.type === "subscription" && (!([1,3,6,12].includes(months) || quantity !== 1))) ||
+            (product.type !== "coin" && quantity !== 1)) {
+          return reply({ error: "Invalid billing period or quantity for " + product.name }, 400);
         }
-        const price = product.type === "coin" ? Number(product.price_toman ?? 0) : Number(product.prices?.[String(months)] ?? 0);
+        const unitPrice = product.type === "coin" ? Number(product.price_toman ?? 0) : Number(product.prices?.[String(months)] ?? 0);
+        const price = unitPrice * quantity;
         if (!Number.isSafeInteger(price) || price <= 0) return reply({ error: "A cart product has no configured price" }, 400);
         if (product.type === "subscription") {
           const downgradeError = await checkActivePlanDowngrade(String(product.name), Number(product.volume_bytes ?? 0));
@@ -218,7 +222,7 @@ Deno.serve(async (req: Request) => {
         }
         subtotal += price;
         if (!Number.isSafeInteger(subtotal)) return reply({ error: "Cart total is too large" }, 400);
-        normalizedItems.push({ productId, months });
+        normalizedItems.push({ productId, months, quantity });
       }
       let discount = 0;
       const promoCode = String(body.promoCode ?? "").trim().toUpperCase().replaceAll(" ", "");
