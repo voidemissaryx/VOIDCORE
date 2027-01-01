@@ -10,7 +10,6 @@ import '../services/vpn_channel.dart';
 import '../services/voidcore_auth.dart';
 import '../state/app_state.dart';
 import 'voidcore_account_page.dart';
-import 'commerce_pages.dart';
 import 'format.dart';
 import 'theme.dart';
 
@@ -528,11 +527,7 @@ class _PowerButtonState extends State<_PowerButton> with SingleTickerProviderSta
             );
             if (!mounted) return;
             if (purchase == true) {
-              await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const StorePage(initialCategory: 'Plan'),
-                ),
-              );
+              state.openStoreWorkspace?.call();
             }
             return;
           }
