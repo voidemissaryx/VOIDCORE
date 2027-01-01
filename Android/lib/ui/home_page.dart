@@ -495,7 +495,6 @@ class _PlanBannerState extends State<_PlanBanner> {
   Map<String, dynamic>? _entitlement;
   int _pendingUsageBytes = 0;
   bool _loadingUsage = false;
-  bool _syncingUsage = false;
   DateTime? _lastUsageSync;
 
   @override
@@ -522,41 +521,21 @@ class _PlanBannerState extends State<_PlanBanner> {
       }
 
       final now = DateTime.now();
-      final shouldSync = traffic.pendingUsageBytes > 0 &&
-          !_syncingUsage &&
-          (_lastUsageSync == null || now.difference(_lastUsageSync!).inSeconds >= 10);
       final shouldRefresh = _entitlement == null ||
           _lastUsageSync == null ||
           now.difference(_lastUsageSync!).inSeconds >= 30;
 
-      if (shouldSync) {
-        _syncingUsage = true;
-        _lastUsageSync = now;
-        final batch = traffic.pendingUsageBytes.clamp(1, _maxUsageBatchBytes).toInt();
-        final result = await _auth.commerceRequest({
-          'action': 'record-usage',
-          'deltaBytes': batch,
-        });
-        await VpnChannel.acknowledgeUsage(batch);
-        final entitlement = result['entitlement'];
-        if (mounted && entitlement is Map) {
-          setState(() {
-            _entitlement = Map<String, dynamic>.from(entitlement);
-            _pendingUsageBytes = (traffic.pendingUsageBytes - batch).clamp(0, 1 << 62).toInt();
-          });
-        }
-      } else if (shouldRefresh) {
-        _lastUsageSync = now;
+      if (shouldRefresh) {
         final result = await _auth.commerceRequest({'action': 'entitlement'});
         final entitlement = result['entitlement'];
         if (mounted && entitlement is Map) {
           setState(() => _entitlement = Map<String, dynamic>.from(entitlement));
+          _lastUsageSync = now;
         }
       }
     } catch (_) {
-      // Retain queued bytes and the last confirmed entitlement for retry.
+      // Retain the last server-confirmed entitlement while the app-state quota monitor retries.
     } finally {
-      _syncingUsage = false;
       _loadingUsage = false;
     }
   }
