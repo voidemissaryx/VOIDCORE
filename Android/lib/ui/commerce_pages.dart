@@ -877,8 +877,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
           icon:const Icon(Icons.receipt_long_rounded,size:34),
           title:Text(_paymentMethod=='buy_with_vcoin'?'Payment successful':'Order created'),
           content:Text(_paymentMethod=='buy_with_vcoin'
-            ? 'Payment completed successfully. ${((total+999)~/1000)} VCoins were deducted. Higher-volume plans activate first; the other purchased plans are reserved and activate automatically in order.'
-            : 'Your order and payment receipt have been submitted. Payment status: Awaiting admin confirmation. Your plan or VCoins will be delivered after an administrator verifies the transfer.'),
+            ? (widget.items.length>1
+              ? 'Payment completed successfully. ${((total+999)~/1000)} VCoins were deducted. The highest-volume plan activates first; the other plans are reserved and activate automatically in descending volume order.'
+              : 'Payment completed successfully. ${((total+999)~/1000)} VCoins were deducted. If a higher-volume plan is active, this plan is reserved and activates automatically after it ends.')
+            : 'Your order and payment receipt have been submitted. Payment status: Awaiting admin confirmation. After approval, the highest-volume plan activates first and the other plans are reserved for automatic activation in descending volume order.'),
           actions:[
             FilledButton(
               onPressed:()=>Navigator.pop(dialogContext),
