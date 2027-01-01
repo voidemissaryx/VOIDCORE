@@ -36,20 +36,6 @@ Deno.serve(async (req: Request) => {
     return reply({ error: message }, status);
   };
 
-  const checkActivePlanDowngrade = async (targetPlan: string, targetVolumeBytes: number) => {
-    const { data, error } = await userClient.rpc("voidcore_get_entitlement", { p_user_id: user.id });
-    if (error) return error.message;
-    const entitlement = data as Record<string, unknown> | null;
-    const active = entitlement && String(entitlement.plan_name ?? "Free").toLowerCase() !== "free" &&
-      entitlement.expires_at && Date.parse(String(entitlement.expires_at)) > Date.now();
-    const currentVolume = Number(entitlement?.volume_bytes ?? 0);
-    if (active && currentVolume > targetVolumeBytes) {
-      return "Your current " + String(entitlement?.plan_name) +
-        " subscription has more data and is still active. You can buy this lower-volume plan after it expires.";
-    }
-    return null;
-  };
-
   let cachedPermissions: Record<string, unknown> | null = null;
   let cachedIsProfileAdmin = false;
   const loadAdminPermissions = async () => {
@@ -162,7 +148,13 @@ Deno.serve(async (req: Request) => {
     case "entitlement": {
       const { data, error } = await userClient.rpc("voidcore_get_entitlement", { p_user_id: user.id });
       if (error) return actionError(error.message);
-      return reply({ entitlement: data });
+      const { data: queuedPlans, error: queueError } = await admin.from("user_subscription_queue")
+        .select("id,plan_name,volume_bytes,priority_volume_bytes,duration,created_at")
+        .eq("user_id", user.id)
+        .order("priority_volume_bytes", { ascending: false })
+        .order("created_at", { ascending: true });
+      if (queueError) return actionError(queueError.message);
+      return reply({ entitlement: data, queuedPlans: queuedPlans ?? [] });
     }
     case "cancel-gift-card-plan": {
       const { data, error } = await userClient.rpc("voidcore_cancel_gift_card_plan", { p_user_id: user.id });
@@ -179,6 +171,85 @@ Deno.serve(async (req: Request) => {
       });
       if (error) return actionError(error.message);
       return reply({ entitlement: data });
+    }
+    case "create-cart-vcoin-order": {
+      const fullName = String(body.fullName ?? "").trim();
+      const email = String(body.email ?? "").trim();
+      const items = Array.isArray(body.items) ? body.items as Array<Record<string, unknown>> : [];
+      if (fullName.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
+          items.length < 1 || items.length > 20) {
+        return reply({ error: "Invalid subscription cart details" }, 400);
+      }
+      const normalizedItems: Array<{ productId: string; months: number; quantity: number }> = [];
+      let subtotal = 0;
+      for (const entry of items) {
+        const productId = String(entry.productId ?? "");
+        const months = Number(entry.months ?? 0);
+        const quantity = Number(entry.quantity ?? 1);
+        if (!productId || ![1, 3, 6, 12].includes(months) ||
+            !Number.isSafeInteger(quantity) || quantity !== 1) {
+          return reply({ error: "VCoin checkout supports one unit per subscription" }, 400);
+        }
+        const { data: product, error: productError } = await admin.from("store_products")
+          .select("id,type,name,prices,enabled").eq("id", productId).eq("enabled", true).maybeSingle();
+        if (productError || !product || product.type !== "subscription") {
+          return reply({ error: "VCoin cart only supports enabled subscription plans" }, 404);
+        }
+        const unitPrice = Number(product.prices?.[String(months)] ?? 0);
+        if (!Number.isSafeInteger(unitPrice) || unitPrice <= 0) {
+          return reply({ error: "A subscription price is not configured" }, 400);
+        }
+        subtotal += unitPrice;
+        if (!Number.isSafeInteger(subtotal)) return reply({ error: "Cart total is too large" }, 400);
+        normalizedItems.push({ productId, months, quantity });
+      }
+
+      let discount = 0;
+      const promoCode = String(body.promoCode ?? "").trim().toUpperCase().replaceAll(" ", "");
+      let reservedPromo: { code: string; usedCount: number } | null = null;
+      if (promoCode) {
+        const { data: promo, error: promoError } = await admin.from("store_promo_codes")
+          .select("*").eq("code", promoCode).eq("enabled", true).maybeSingle();
+        if (promoError || !promo || (promo.expires_at && Date.parse(promo.expires_at) < Date.now()) ||
+            (promo.max_uses > 0 && promo.used_count >= promo.max_uses)) {
+          return reply({ error: "Promo code is invalid, expired, or unavailable" }, 400);
+        }
+        discount = promo.discount_kind === "percent"
+          ? Math.round(subtotal * Number(promo.discount_value) / 100)
+          : Number(promo.discount_value);
+        discount = Math.max(0, Math.min(subtotal, discount));
+        const { error: reserveError } = await admin.from("store_promo_codes")
+          .update({ used_count: Number(promo.used_count) + 1 }).eq("code", promoCode)
+          .eq("used_count", promo.used_count);
+        if (reserveError) return reply({ error: "Promo code could not be reserved; please retry" }, 409);
+        reservedPromo = { code: promoCode, usedCount: Number(promo.used_count) };
+      }
+
+      const { data: result, error: purchaseError } = await admin.rpc("voidcore_purchase_cart_vcoin", {
+        p_user_id: user.id,
+        p_items: normalizedItems,
+        p_full_name: fullName,
+        p_email: email,
+        p_discount_toman: discount,
+      });
+      if (purchaseError) {
+        if (reservedPromo) {
+          await admin.from("store_promo_codes").update({ used_count: reservedPromo.usedCount })
+            .eq("code", reservedPromo.code).eq("used_count", reservedPromo.usedCount + 1);
+        }
+        const message = purchaseError.message.includes("INSUFFICIENT_VCOINS")
+          ? "Not enough VCoins in your wallet"
+          : purchaseError.message;
+        return reply({ error: message }, 400);
+      }
+      return reply({
+        orders: result?.orders ?? [],
+        walletBalance: result?.wallet_balance,
+        vcoinsCharged: result?.vcoins_charged,
+        total: result?.total_toman ?? subtotal - discount,
+        discount: result?.discount_toman ?? discount,
+        paid: true,
+      });
     }
     case "create-cart-order": {
       const fullName = String(body.fullName ?? "").trim();
@@ -216,10 +287,6 @@ Deno.serve(async (req: Request) => {
         const unitPrice = product.type === "coin" ? Number(product.price_toman ?? 0) : Number(product.prices?.[String(months)] ?? 0);
         const price = unitPrice * quantity;
         if (!Number.isSafeInteger(price) || price <= 0) return reply({ error: "A cart product has no configured price" }, 400);
-        if (product.type === "subscription") {
-          const downgradeError = await checkActivePlanDowngrade(String(product.name), Number(product.volume_bytes ?? 0));
-          if (downgradeError) return reply({ error: downgradeError }, 409);
-        }
         subtotal += price;
         if (!Number.isSafeInteger(subtotal)) return reply({ error: "Cart total is too large" }, 400);
         normalizedItems.push({ productId, months, quantity });
@@ -285,10 +352,6 @@ Deno.serve(async (req: Request) => {
       }
       const { data: product, error: productError } = await admin.from("store_products").select("*").eq("id", productId).eq("enabled", true).maybeSingle();
       if (productError || !product) return reply({ error: "Product is unavailable" }, 404);
-      if (product.type === "subscription") {
-        const downgradeError = await checkActivePlanDowngrade(String(product.name), Number(product.volume_bytes ?? 0));
-        if (downgradeError) return reply({ error: downgradeError }, 409);
-      }
       const price = product.type === "coin" ? Number(product.price_toman ?? 0) : Number(product.prices?.[String(months)] ?? 0);
       if (!Number.isSafeInteger(price) || price <= 0) return reply({ error: "Product price is not configured" }, 400);
       let discount = 0;
