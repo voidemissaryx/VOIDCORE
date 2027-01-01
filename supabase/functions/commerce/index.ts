@@ -36,10 +36,6 @@ Deno.serve(async (req: Request) => {
     return reply({ error: message }, status);
   };
 
-  const planRank = (name: unknown) => {
-    const value = String(name ?? "").trim().toLowerCase();
-    return value === "pro" ? 2 : value === "plus" ? 1 : 0;
-  };
   const checkActivePlanDowngrade = async (targetPlan: string, targetVolumeBytes: number) => {
     const { data, error } = await userClient.rpc("voidcore_get_entitlement", { p_user_id: user.id });
     if (error) return error.message;
