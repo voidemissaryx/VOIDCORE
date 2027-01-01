@@ -277,7 +277,7 @@ class _VoidcoreSetupStep extends StatefulWidget {
   State<_VoidcoreSetupStep> createState() => _VoidcoreSetupStepState();
 }
 
-class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
+class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> with WidgetsBindingObserver {
   final _auth = VoidcoreAuthService();
   final _form = GlobalKey<FormState>();
   final _username = TextEditingController();
@@ -304,7 +304,22 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _restoreExistingSession();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      Future<void>.delayed(const Duration(milliseconds: 700), _restoreExistingSession);
+    }
+  }
+
+  Future<void> _googleSignIn() async {
+    await _run(() async {
+      await _auth.signInWithGoogle();
+      if (mounted) setState(() => _message = 'Complete Google sign-in in your browser, then return to VOIDCORE.');
+    });
   }
 
   Future<void> _restoreExistingSession() async {
@@ -323,6 +338,7 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _username.dispose();
     _email.dispose();
     _password.dispose();
@@ -686,6 +702,29 @@ class _VoidcoreSetupStepState extends State<_VoidcoreSetupStep> {
                     ],
                   ),
                 ),
+              if (_signIn && !_verified && !_sent && !_signInCodeSent && !_forgotPassword) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 50,
+                  child: OutlinedButton(
+                    onPressed: _busy ? null : _googleSignIn,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: const Color(0xFF17151F),
+                      side: const BorderSide(color: Color(0xFF51465F)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                    ),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Image.network('https://developers.google.com/identity/images/g-logo.png', width: 20, height: 20,
+                        errorBuilder: (_, __, ___) => const Text('G', style: TextStyle(color: Color(0xFF4285F4), fontWeight: FontWeight.w900, fontSize: 20))),
+                      const SizedBox(width: 12),
+                      const Text('Continue with Google', style: TextStyle(fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(children: [const Expanded(child: Divider(color: _border)), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('OR', style: TextStyle(color: Colors.white54, fontSize: 11, letterSpacing: 1.2))), const Expanded(child: Divider(color: _border))]),
+              ],
               if (_message != null) ...[
                 const SizedBox(height: 15),
                 Text(
