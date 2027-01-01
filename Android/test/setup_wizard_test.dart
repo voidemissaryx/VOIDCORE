@@ -18,39 +18,38 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('first setup step presents the VOIDCORE sign-up experience', (tester) async {
+  testWidgets('setup starts with the current VOIDCORE sign-in experience', (tester) async {
     await pumpWizard(tester);
 
     expect(find.text('Step 1 of 3'), findsOneWidget);
-    expect(find.text('Create your VOIDCORE ID'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
-    expect(find.text('Sign up'), findsOneWidget);
-    expect(find.text('Create account'), findsOneWidget);
-    expect(find.text('Username'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Continue with Discord'), findsOneWidget);
+    expect(find.text('Email or username'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Create one.'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create your account'), findsOneWidget);
     expect(find.text('Email address'), findsOneWidget);
-    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Username'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('sign-in mode uses email verification code and offers password recovery', (tester) async {
+  testWidgets('sign-in proceeds to password and exposes password recovery', (tester) async {
     await pumpWizard(tester);
 
-    await tester.tap(find.text('Sign in').first);
+    await tester.enterText(find.byType(TextFormField).first, 'ratin@example.com');
+    await tester.tap(find.text('Continue').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Username'), findsNothing);
-    expect(find.text('Email address'), findsOneWidget);
-    expect(find.text('Password'), findsNothing);
-    expect(find.text('Send sign-in code'), findsOneWidget);
+    expect(find.text('Enter your password'), findsOneWidget);
     expect(find.text('Forgot password?'), findsOneWidget);
-    expect(find.text('Sign in'), findsWidgets);
-
-    await tester.tap(find.text('Sign up').first);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Create your VOIDCORE ID'), findsOneWidget);
-    expect(find.text('Username'), findsOneWidget);
-    expect(find.text('Email address'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
