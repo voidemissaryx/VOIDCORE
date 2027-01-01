@@ -37,6 +37,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
   String? _message;
   Map<String, dynamic>? _user;
   Map<String, dynamic>? _entitlement;
+  List<Map<String,dynamic>> _queuedPlans = [];
   bool _planLoading = true;
 
   @override
@@ -51,13 +52,20 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
       final user = await _auth.currentUser();
       final isAdmin = user != null && await _auth.isAdmin();
       Map<String,dynamic>? entitlement;
+      List<Map<String,dynamic>> queuedPlans=[];
       if(user!=null){
         try{
           final result=await _auth.commerceRequest({'action':'entitlement'});
           if(result['entitlement'] is Map) entitlement=Map<String,dynamic>.from(result['entitlement'] as Map);
+          if(result['queuedPlans'] is List){
+            queuedPlans=(result['queuedPlans'] as List)
+              .whereType<Map>()
+              .map((item)=>Map<String,dynamic>.from(item))
+              .toList();
+          }
         }catch(_){}
       }
-      if (mounted) setState(() { _user = user; _isAdmin = isAdmin; _entitlement=entitlement; _loading = false; _planLoading=false; });
+      if (mounted) setState(() { _user = user; _isAdmin = isAdmin; _entitlement=entitlement; _queuedPlans=queuedPlans; _loading = false; _planLoading=false; });
     } catch (_) {
       if (mounted) setState(() { _loading = false; _planLoading=false; });
     }
@@ -148,6 +156,32 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                 label:const Text('Cancel Plan',style:TextStyle(color:Colors.red,fontWeight:FontWeight.w800)),
                 style:OutlinedButton.styleFrom(side:BorderSide(color:Colors.red.withValues(alpha:.45))),
               )),
+            ],
+            if(_queuedPlans.isNotEmpty)...[
+              const SizedBox(height:16),
+              Text('Reserved Plans',style:theme.textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w900)),
+              const SizedBox(height:8),
+              for(final queued in _queuedPlans)
+                Padding(
+                  padding:const EdgeInsets.only(bottom:8),
+                  child:Container(
+                    padding:const EdgeInsets.all(12),
+                    decoration:BoxDecoration(
+                      color:scheme.primary.withValues(alpha:.07),
+                      borderRadius:BorderRadius.circular(13),
+                      border:Border.all(color:scheme.primary.withValues(alpha:.16)),
+                    ),
+                    child:Row(children:[
+                      Icon(Icons.schedule_rounded,color:scheme.primary,size:20),
+                      const SizedBox(width:10),
+                      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        Text((queued['plan_name']??'Subscription').toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
+                        Text('${_formatPlanBytes(((queued['volume_bytes'] as num?)?.toInt()??0))} · Starts after the current plan',style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurfaceVariant)),
+                      ])),
+                      const Text('QUEUED',style:TextStyle(fontSize:10,fontWeight:FontWeight.w900,color:Color(0xFFB18AFF))),
+                    ]),
+                  ),
+                ),
             ],
           ]else
             const Padding(padding:EdgeInsets.symmetric(vertical:10),child:Text('Loading plan details...')),
