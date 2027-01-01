@@ -288,6 +288,30 @@ class CommerceLocalStore {
       'promoCode':promoCode,
     });
   }
+
+  static Future<void> addCartOrder(
+    List<Map<String,dynamic>> items, {
+    required String fullName,
+    required String email,
+    required String promoCode,
+    required String receiptPath,
+  }) async {
+    await VoidcoreAuthService().commerceRequest({
+      'action':'create-cart-order',
+      'items':items.map((entry) {
+        final item=Map<String,dynamic>.from(entry['item'] as Map);
+        return {
+          'productId':item['id'],
+          'months':item['type']=='coin'?0:int.parse(entry['period'].toString()),
+        };
+      }).toList(),
+      'fullName':fullName.trim(),
+      'email':email.trim(),
+      'paymentMethod':'card_to_card',
+      'promoCode':promoCode,
+      'receiptPath':receiptPath,
+    });
+  }
 }
 
 class StorePage extends StatefulWidget {
@@ -346,8 +370,7 @@ class _StorePageState extends State<StorePage> {
     }
     await Navigator.of(context).push(MaterialPageRoute(
       builder:(_)=>CheckoutPage(
-        item:Map<String,dynamic>.from(item),
-        months:item['type']=='coin'?0:int.parse(selected),
+        items:[{'item':Map<String,dynamic>.from(item),'period':selected,'cost':cost}],
         originalPrice:cost,
       ),
     ));
@@ -385,14 +408,29 @@ class _StorePageState extends State<StorePage> {
                 title:Text(basket[i]['item']['name'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
                 subtitle:Text('${basket[i]['item']['volume']??'${CommerceLocalStore.formatCount(basket[i]['item']['amount'])} VCoins'} · ${basket[i]['item']['type']=='coin'?'VCoin package':periodName(basket[i]['period'])} · ${money(basket[i]['cost'])}'),
                 trailing:IconButton(icon:const Icon(Icons.delete_outline_rounded),onPressed:()=>setState(()=>basket.removeAt(i))),
-                onTap:() async {
-                  final entry=basket[i];
-                  Navigator.pop(sheetContext);
-                  await choose(entry['item'],selectedPeriod:entry['period'],fixedCost:entry['cost']);
-                },
               ),
             ],
-            if(basket.isNotEmpty)const Padding(padding:EdgeInsets.only(top:4),child:Text('Select a product to continue to checkout.',style:TextStyle(fontSize:12))),
+            if(basket.isNotEmpty)...[
+              const Divider(height:20),
+              Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+                const Text('Subtotal',style:TextStyle(fontWeight:FontWeight.w700)),
+                Text(money(basket.fold<int>(0,(sum,entry)=>sum+(entry['cost'] as num).toInt())),style:const TextStyle(fontWeight:FontWeight.w900)),
+              ]),
+              const SizedBox(height:12),
+              SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:() async {
+                  final selected=List<Map<String,dynamic>>.from(basket.map((e)=>Map<String,dynamic>.from(e)));
+                  final subtotal=selected.fold<int>(0,(sum,entry)=>sum+(entry['cost'] as num).toInt());
+                  Navigator.pop(sheetContext);
+                  final completed=await Navigator.of(context).push<bool>(MaterialPageRoute(
+                    builder:(_)=>CheckoutPage(items:selected,originalPrice:subtotal),
+                  ));
+                  if(completed==true && mounted)setState(()=>basket.clear());
+                },
+                icon:const Icon(Icons.lock_outline_rounded),
+                label:const Text('Check out'),
+              )),
+            ],
           ]),
         ),
       ),
@@ -543,16 +581,17 @@ class _StorePageState extends State<StorePage> {
 }
 
 class CheckoutPage extends StatefulWidget {
-  final Map<String,dynamic> item;
-  final int months;
+  final List<Map<String,dynamic>> items;
   final int originalPrice;
 
   const CheckoutPage({
     super.key,
-    required this.item,
-    required this.months,
+    required this.items,
     required this.originalPrice,
   });
+
+  Map<String,dynamic> get item => Map<String,dynamic>.from(items.first['item'] as Map);
+  int get months => item['type']=='coin'?0:int.tryParse(items.first['period'].toString())??0;
 
   @override
   State<CheckoutPage> createState()=>_CheckoutPageState();
@@ -577,7 +616,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   @override
   void initState(){
     super.initState();
-    if(widget.item['type']!='coin') _loadWallet(); else _walletLoading=false;
+    if(widget.items.length==1 && widget.item['type']!='coin') _loadWallet(); else _walletLoading=false;
     _loadPaymentCardSettings();
   }
 
@@ -717,18 +756,29 @@ class _CheckoutPageState extends State<CheckoutPage> {
         receiptPath = '$ownerId/${DateTime.now().microsecondsSinceEpoch}_$safeName';
         await VoidcoreAuthService().uploadPaymentReceipt(receiptPath, _receiptBytes!, _receiptMime!);
       }
-      await CommerceLocalStore.addOrder(
-        widget.item,
-        widget.months,
-        ownerId,
-        fullName:fullName,
-        email:email,
-        paymentMethod:_paymentMethod,
-        discount:_discount,
-        finalPrice:total,
-        promoCode:_promoApplied?_promoController.text.trim():null,
-        receiptPath:receiptPath,
-      );
+      if(widget.items.length>1){
+        if(_paymentMethod!='card_to_card') throw Exception('For a multi-item basket, use Card to Card payment.');
+        await CommerceLocalStore.addCartOrder(
+          widget.items,
+          fullName:fullName,
+          email:email,
+          promoCode:_promoApplied?_promoController.text.trim():'',
+          receiptPath:receiptPath!,
+        );
+      }else{
+        await CommerceLocalStore.addOrder(
+          widget.item,
+          widget.months,
+          ownerId,
+          fullName:fullName,
+          email:email,
+          paymentMethod:_paymentMethod,
+          discount:_discount,
+          finalPrice:total,
+          promoCode:_promoApplied?_promoController.text.trim():null,
+          receiptPath:receiptPath,
+        );
+      }
       if(!mounted)return;
       await showDialog<void>(
         context:context,
@@ -746,7 +796,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ],
         ),
       );
-      if(mounted)Navigator.pop(context);
+      if(mounted)Navigator.pop(context,true);
     }catch(error){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content:Text('Could not create order: $error')),
@@ -793,19 +843,25 @@ class _CheckoutPageState extends State<CheckoutPage> {
           _CheckoutSection(
             title:'Order summary',
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text(widget.item['name'].toString(),
-                style:const TextStyle(fontWeight:FontWeight.w800,fontSize:16)),
-              if(widget.months>0)
-                Padding(
-                  padding:const EdgeInsets.only(top:4),
-                  child:Text(switch(widget.months){
-                    1=>'Monthly',
-                    3=>'3 Months',
-                    6=>'6 Months',
-                    _=>'Yearly',
-                  },style:TextStyle(color:scheme.onSurfaceVariant)),
-                ),
-              const SizedBox(height:12),
+              for(final entry in widget.items)...[
+                Builder(builder:(context){
+                  final product=Map<String,dynamic>.from(entry['item'] as Map);
+                  final period=product['type']=='coin'?'VCoin package':switch(entry['period'].toString()){
+                    '1'=>'Monthly','3'=>'3 Months','6'=>'6 Months',_=>'Yearly',
+                  };
+                  return Padding(
+                    padding:const EdgeInsets.only(bottom:10),
+                    child:Row(children:[
+                      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        Text(product['name'].toString(),style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15)),
+                        Text(period,style:TextStyle(color:scheme.onSurfaceVariant,fontSize:12)),
+                      ])),
+                      Text(_money((entry['cost'] as num).toInt()),style:const TextStyle(fontWeight:FontWeight.w700)),
+                    ]),
+                  );
+                }),
+              ],
+              const SizedBox(height:4),
               _CheckoutPriceRow(label:'Subtotal',value:_money(widget.originalPrice)),
               if(_discount>0)
                 _CheckoutPriceRow(label:'Discount',value:'− ${_money(_discount)}'),
@@ -858,7 +914,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 title:'Card to Card',
                 subtitle:'Manual bank transfer',
               ),
-              if(widget.item['type']!='coin')...[
+              if(widget.items.length==1 && widget.item['type']!='coin')...[
                 const SizedBox(height:10),
                 _PaymentMethodTile(
                   selected:_paymentMethod=='buy_with_vcoin',
