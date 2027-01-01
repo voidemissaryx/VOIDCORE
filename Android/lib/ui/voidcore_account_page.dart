@@ -110,7 +110,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     final plan=(_entitlement?['plan_name']??'Free').toString();
     final volume=(_entitlement?['volume_bytes'] as num?)?.toInt()??524288000;
     final used=(_entitlement?['used_bytes'] as num?)?.toInt()??0;
-    final remaining=(volume-used).clamp(0,volume);
+    final remaining=(volume-used).clamp(0,volume).toInt();
     final expiry=DateTime.tryParse((_entitlement?['expires_at']??'').toString());
     final days=plan.toLowerCase()=='free'||expiry==null?null:
       (expiry.isAfter(DateTime.now())?(expiry.difference(DateTime.now()).inSeconds/Duration.secondsPerDay).ceil():0);
