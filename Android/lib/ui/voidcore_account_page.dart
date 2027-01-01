@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/voidcore_auth.dart';
+import 'voidcore_auth_flow.dart';
 import '../services/auth_validators.dart';
 import 'cf_accounts_page.dart';
 import 'admin_dashboard_page.dart';
@@ -516,6 +517,16 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     final username = metadata is Map ? (metadata['username'] ?? 'VOIDCORE User').toString() : 'VOIDCORE User';
     final email = (_user?['email'] ?? '').toString();
     final verified = _user?['email_confirmed_at'] != null;
+
+    if (!_loading && _user == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('VOIDCORE Account')),
+        body: SafeArea(child: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(padding: const EdgeInsets.all(20), child: VoidcoreAuthFlow(onAuthenticated: _load)),
+        ))),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(title: Text((appState.appearanceFor('account')['title'] ?? (_user == null ? 'VOIDCORE Account' : 'Account Settings')).toString())),
