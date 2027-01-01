@@ -313,6 +313,28 @@ class CommerceLocalStore {
       'receiptPath':receiptPath,
     });
   }
+
+  static Future<void> addVcoinCartOrder(
+    List<Map<String,dynamic>> items, {
+    required String fullName,
+    required String email,
+    required String promoCode,
+  }) async {
+    await VoidcoreAuthService().commerceRequest({
+      'action':'create-cart-vcoin-order',
+      'items':items.map((entry) {
+        final item=Map<String,dynamic>.from(entry['item'] as Map);
+        return {
+          'productId':item['id'],
+          'months':int.parse(entry['period'].toString()),
+          'quantity':(entry['quantity'] as num?)?.toInt() ?? 1,
+        };
+      }).toList(),
+      'fullName':fullName.trim(),
+      'email':email.trim(),
+      'promoCode':promoCode,
+    });
+  }
 }
 
 class StorePage extends StatefulWidget {
@@ -328,15 +350,6 @@ class _StorePageState extends State<StorePage> {
   String category='Coins';
   final Map<String,String> selectedPeriods={};
   String _periodFor(Map<String,dynamic> item)=>selectedPeriods[(item['id']??item['name']).toString()]??'1';
-  String activePlan='Free';
-  DateTime? activePlanExpiresAt;
-  int activePlanVolumeBytes=0;
-  bool _isPlanDowngrade(Map<String,dynamic> item){
-    final expires=activePlanExpiresAt;
-    final targetVolume=(item['volumeBytes'] as num?)?.toInt() ?? 0;
-    return item['type']!='coin' && expires!=null && expires.isAfter(DateTime.now()) &&
-      activePlanVolumeBytes>0 && targetVolume>0 && activePlanVolumeBytes>targetVolume;
-  }
   final List<Map<String,dynamic>> basket=[];
 
   @override
@@ -352,20 +365,6 @@ class _StorePageState extends State<StorePage> {
     try {
       final v=await CommerceLocalStore.products();
       if(mounted) setState(() { items=v; });
-      try{
-        final entitlementResult=await VoidcoreAuthService().commerceRequest({'action':'entitlement'});
-        final raw=entitlementResult['entitlement'];
-        if(mounted && raw is Map){
-          final entitlement=Map<String,dynamic>.from(raw);
-          setState((){
-            activePlan=(entitlement['plan_name']??'Free').toString();
-            activePlanExpiresAt=DateTime.tryParse((entitlement['expires_at']??'').toString());
-            activePlanVolumeBytes=(entitlement['volume_bytes'] as num?)?.toInt() ?? 0;
-          });
-        }
-      }catch(_){
-        // The server validates plan changes again at checkout.
-      }
     } catch (error) {
       if(mounted) setState(() {
         loadError=error.toString().replaceFirst('Exception: ', '');
@@ -402,12 +401,6 @@ class _StorePageState extends State<StorePage> {
 
 
   void addToBasket(Map<String,dynamic> item) {
-    if(_isPlanDowngrade(item)){
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content:Text('Your $activePlan subscription is still active. You can buy ${item['name']} after it expires.')),
-      );
-      return;
-    }
     final prices=item['prices'] as Map? ?? {};
     final isCoin=item['type']=='coin';
     final selected=isCoin?'1':_periodFor(item);
@@ -641,9 +634,9 @@ class _StorePageState extends State<StorePage> {
                         ])),
                     const SizedBox(height:12),
                     SizedBox(width:double.infinity,child:FilledButton.icon(
-                      onPressed:_isPlanDowngrade(item)?null:()=>addToBasket(item),
-                      icon:Icon(_isPlanDowngrade(item)?Icons.lock_clock_rounded:Icons.add_shopping_cart_rounded),
-                      label:Text(_isPlanDowngrade(item)?'Available after current plan expires':'Add to basket'),
+                      onPressed:()=>addToBasket(item),
+                      icon:const Icon(Icons.add_shopping_cart_rounded),
+                      label:const Text('Add to basket'),
                     )),
                   ]),
             ),
@@ -690,10 +683,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Map<String,dynamic> _paymentCardSettings={};
   bool _paymentCardLoading=true;
 
+  bool get _canUseVcoin => widget.items.isNotEmpty && widget.items.every((entry){
+    final item=entry['item'];
+    return item is Map && item['type']=='subscription' &&
+      ((entry['quantity'] as num?)?.toInt()??1)==1;
+  });
+
   @override
   void initState(){
     super.initState();
-    if(widget.items.length==1 && widget.item['type']!='coin') _loadWallet(); else _walletLoading=false;
+    if(_canUseVcoin) _loadWallet(); else _walletLoading=false;
     _loadPaymentCardSettings();
   }
 
@@ -835,21 +834,28 @@ class _CheckoutPageState extends State<CheckoutPage> {
       }
       final isCartCheckout=widget.items.length>1 ||
         widget.items.any((entry)=>((entry['quantity'] as num?)?.toInt()??1)>1);
-      final canUseVcoin=widget.items.length==1 &&
-        widget.item['type']=='subscription' &&
-        ((widget.items.first['quantity'] as num?)?.toInt()??1)==1;
-      if(_paymentMethod=='buy_with_vcoin' && !canUseVcoin){
-        throw Exception('VCoin payment is only available for a single subscription purchase.');
+      if(_paymentMethod=='buy_with_vcoin' && !_canUseVcoin){
+        throw Exception('VCoin can only be used for subscription purchases.');
       }
       if(isCartCheckout){
-        if(_paymentMethod!='card_to_card') throw Exception('For a multi-item basket, use Card to Card payment.');
-        await CommerceLocalStore.addCartOrder(
-          widget.items,
-          fullName:fullName,
-          email:email,
-          promoCode:_promoApplied?_promoController.text.trim():'',
-          receiptPath:receiptPath!,
-        );
+        if(_paymentMethod=='buy_with_vcoin'){
+          await CommerceLocalStore.addVcoinCartOrder(
+            widget.items,
+            fullName:fullName,
+            email:email,
+            promoCode:_promoApplied?_promoController.text.trim():'',
+          );
+        }else if(_paymentMethod=='card_to_card'){
+          await CommerceLocalStore.addCartOrder(
+            widget.items,
+            fullName:fullName,
+            email:email,
+            promoCode:_promoApplied?_promoController.text.trim():'',
+            receiptPath:receiptPath!,
+          );
+        }else{
+          throw Exception('Choose a supported payment method for this basket.');
+        }
       }else{
         await CommerceLocalStore.addOrder(
           widget.item,
@@ -871,7 +877,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           icon:const Icon(Icons.receipt_long_rounded,size:34),
           title:Text(_paymentMethod=='buy_with_vcoin'?'Payment successful':'Order created'),
           content:Text(_paymentMethod=='buy_with_vcoin'
-            ? 'Payment completed successfully. ${((total+999)~/1000)} VCoins were deducted from your wallet and your plan is active.'
+            ? 'Payment completed successfully. ${((total+999)~/1000)} VCoins were deducted. Higher-volume plans activate first; the other purchased plans are reserved and activate automatically in order.'
             : 'Your order and payment receipt have been submitted. Payment status: Awaiting admin confirmation. Your plan or VCoins will be delivered after an administrator verifies the transfer.'),
           actions:[
             FilledButton(
@@ -999,7 +1005,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 title:'Card to Card',
                 subtitle:'Manual bank transfer',
               ),
-              if(widget.items.length==1 && widget.item['type']!='coin' && ((widget.items.first['quantity'] as num?)?.toInt()??1)==1)...[
+              if(_canUseVcoin)...[
                 const SizedBox(height:10),
                 _PaymentMethodTile(
                   selected:_paymentMethod=='buy_with_vcoin',
