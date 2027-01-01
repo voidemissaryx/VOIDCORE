@@ -42,7 +42,7 @@ void main() {
   testWidgets('sign-in proceeds to password and exposes password recovery', (tester) async {
     await pumpWizard(tester);
 
-    await tester.enterText(find.byType(TextFormField).first, 'ratin@example.com');
+    await tester.enterText(find.byType(TextFormField).first, 'ratin.test@gmail.com');
     await tester.tap(find.text('Continue').last);
     await tester.pumpAndSettle();
 
