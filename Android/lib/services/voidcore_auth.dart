@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:pointycastle/digests/sha256.dart';
@@ -10,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'auth_validators.dart';
 
 class VoidcoreAuthService {
+  static final ValueNotifier<int> authRevision = ValueNotifier<int>(0);
   static const _url = String.fromEnvironment('SUPABASE_URL', defaultValue: 'https://fbbnyljizuddnyfslerv.supabase.co');
   static const _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY', defaultValue: 'sb_publishable_WJPxfHiiOS6FjxVuKVE63A_cFeej76u');
   static const _access = 'voidcore.auth.access';
@@ -718,6 +720,7 @@ class VoidcoreAuthService {
   Future<void> _save(Map<String, dynamic> d) async {
     if (d['access_token'] is String) await _storage.write(key: _access, value: d['access_token']);
     if (d['refresh_token'] is String) await _storage.write(key: _refresh, value: d['refresh_token']);
+    authRevision.value++;
   }
   Future<void> _clear() async {
     await _storage.delete(key: _access);
