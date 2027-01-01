@@ -281,6 +281,40 @@ class _VoidcoreSetupStep extends StatelessWidget {
   );
 }
 
+/// What the wizard installs, one after another.
+enum _Item {
+  workers('Workers deployment'),
+  pages('Pages deployment'),
+  warp('WARP registration'),
+  masque('MASQUE registration');
+
+  final String label;
+  const _Item(this.label);
+}
+
+enum _Status { waiting, running, done, failed, skipped }
+
+class _Row {
+  _Status status = _Status.waiting;
+  String? message;
+
+  /// Whether the failure was network-related (so retrying through Tor may help).
+  bool network = false;
+}
+
+/// Loads the Tor bridges bundled by scripts/fetch_tor_bridges.sh.
+Future<List<String>?> _embeddedBridges() async {
+  try {
+    final json = jsonDecode(
+      await rootBundle.loadString('assets/tor/bridges.json'),
+    ) as Map;
+    final bridges = (json['bridges'] as List).whereType<String>().toList();
+    return bridges.isEmpty ? null : bridges;
+  } catch (_) {
+    return null;
+  }
+}
+
 class _InstallStep extends StatefulWidget {
   final CheckedToken token;
   final bool addingAccount;
