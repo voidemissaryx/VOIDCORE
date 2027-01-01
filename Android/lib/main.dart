@@ -82,16 +82,20 @@ class _RootState extends State<_Root> {
     final uri = Uri.tryParse(raw);
     if (uri == null || uri.scheme != 'voidcore' || uri.host != 'auth-callback') return;
     try {
-      await VoidcoreAuthService().verifyEmailLink(uri);
+      if (uri.queryParameters.containsKey('code') || uri.queryParameters.containsKey('error')) {
+        await VoidcoreAuthService().completeGoogleSignIn(uri);
+      } else {
+        await VoidcoreAuthService().verifyEmailLink(uri);
+      }
       if (mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(content: Text('Email verified. You are now signed in to VOIDCORE.')),
+          const SnackBar(content: Text('You are now signed in to VOIDCORE.')),
         );
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(content: Text('Could not complete verification. Open Account and request a new email.')),
+          const SnackBar(content: Text('Could not complete sign-in. Please try again.')),
         );
       }
     }
