@@ -147,36 +147,42 @@ class VoidcoreAuthService {
     else { throw Exception('Email verified, but no sign-in session was returned. Please sign in.'); }
   }
 
-  /// Starts Google OAuth using PKCE. The verifier stays in secure device storage.
-  Future<void> signInWithGoogle() async {
+  /// Starts a supported social OAuth provider using PKCE.
+  Future<void> signInWithOAuth(String provider) async {
     if (!isConfigured) throw Exception('Account service is not configured.');
+    if (!const {'google', 'discord'}.contains(provider)) throw Exception('Unsupported sign-in provider.');
     final random = math.Random.secure();
     final verifier = base64UrlEncode(List<int>.generate(64, (_) => random.nextInt(256))).replaceAll('=', '');
     final challenge = base64UrlEncode(SHA256Digest().process(Uint8List.fromList(utf8.encode(verifier)))).replaceAll('=', '');
-    await _storage.write(key: _oauthVerifier, value: verifier);
+    await _storage.write(key: '$_oauthVerifier.$provider', value: verifier);
     final uri = Uri.parse('$_base/auth/v1/authorize').replace(queryParameters: {
-      'provider': 'google',
+      'provider': provider,
       'redirect_to': redirectUrl,
       'code_challenge': challenge,
       'code_challenge_method': 's256',
     });
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched) {
-      await _storage.delete(key: _oauthVerifier);
-      throw Exception('Could not open Google sign-in. Please try again.');
+      await _storage.delete(key: '$_oauthVerifier.$provider');
+      throw Exception('Could not open $provider sign-in. Please try again.');
     }
   }
 
+  Future<void> signInWithGoogle() => signInWithOAuth('google');
+  Future<void> signInWithDiscord() => signInWithOAuth('discord');
+
   /// Exchanges the one-time OAuth authorization code for a Supabase session.
-  Future<void> completeGoogleSignIn(Uri uri) async {
+  Future<void> completeOAuthSignIn(Uri uri) async {
+    final provider = (uri.queryParameters['provider'] ?? 'google').toLowerCase();
+    final verifierKey = '$_oauthVerifier.$provider';
     final providerError = uri.queryParameters['error_description'] ?? uri.queryParameters['error'];
     if (providerError != null && providerError.isNotEmpty) {
-      await _storage.delete(key: _oauthVerifier);
+      await _storage.delete(key: verifierKey);
       throw Exception(providerError);
     }
     final code = uri.queryParameters['code'];
     if (code == null || code.isEmpty) throw Exception('Google sign-in callback did not contain an authorization code.');
-    final verifier = await _storage.read(key: _oauthVerifier);
+    final verifier = await _storage.read(key: verifierKey);
     if (verifier == null || verifier.isEmpty) throw Exception('Google sign-in expired. Please try again.');
     final session = await _post('/auth/v1/token?grant_type=pkce', {
       'auth_code': code,
@@ -186,7 +192,7 @@ class VoidcoreAuthService {
       throw Exception('Google sign-in did not return a valid session.');
     }
     await _save(session);
-    await _storage.delete(key: _oauthVerifier);
+    await _storage.delete(key: verifierKey);
     final user = await currentUser();
     if (user == null || user['email_confirmed_at'] == null) {
       await _clear();
