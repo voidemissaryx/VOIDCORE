@@ -472,11 +472,13 @@ class _StorePageState extends State<StorePage> {
                       IconButton(
                         visualDensity:VisualDensity.compact,
                         tooltip:'Increase quantity',
-                        onPressed:()=>setSheetState(()=>setState((){
-                          final quantity=((basket[i]['quantity'] as num?)?.toInt()??1)+1;
-                          basket[i]['quantity']=quantity;
-                          basket[i]['cost']=(basket[i]['unitCost'] as int)*quantity;
-                        })),
+                        onPressed:((basket[i]['quantity'] as num?)?.toInt()??1)>=99
+                          ?null
+                          :()=>setSheetState(()=>setState((){
+                            final quantity=((basket[i]['quantity'] as num?)?.toInt()??1)+1;
+                            basket[i]['quantity']=quantity;
+                            basket[i]['cost']=(basket[i]['unitCost'] as int)*quantity;
+                          })),
                         icon:const Icon(Icons.add_circle_outline_rounded),
                       ),
                     ]),
@@ -831,7 +833,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
         receiptPath = '$ownerId/${DateTime.now().microsecondsSinceEpoch}_$safeName';
         await VoidcoreAuthService().uploadPaymentReceipt(receiptPath, _receiptBytes!, _receiptMime!);
       }
-      if(widget.items.length>1){
+      final isCartCheckout=widget.items.length>1 ||
+        widget.items.any((entry)=>((entry['quantity'] as num?)?.toInt()??1)>1);
+      final canUseVcoin=widget.items.length==1 &&
+        widget.item['type']=='subscription' &&
+        ((widget.items.first['quantity'] as num?)?.toInt()??1)==1;
+      if(_paymentMethod=='buy_with_vcoin' && !canUseVcoin){
+        throw Exception('VCoin payment is only available for a single subscription purchase.');
+      }
+      if(isCartCheckout){
         if(_paymentMethod!='card_to_card') throw Exception('For a multi-item basket, use Card to Card payment.');
         await CommerceLocalStore.addCartOrder(
           widget.items,
