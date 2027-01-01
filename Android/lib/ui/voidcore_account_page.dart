@@ -144,7 +144,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
               const SizedBox(height:14),
               SizedBox(width:double.infinity,child:OutlinedButton.icon(
                 onPressed:_busy?null:_cancelGiftCardPlan,
-                icon:const Icon(Symbols.cancel_schedule_send_rounded,color:Colors.red),
+                icon:const Icon(Icons.cancel_outlined,color:Colors.red),
                 label:const Text('Cancel Plan',style:TextStyle(color:Colors.red,fontWeight:FontWeight.w800)),
                 style:OutlinedButton.styleFrom(side:BorderSide(color:Colors.red.withValues(alpha:.45))),
               )),
