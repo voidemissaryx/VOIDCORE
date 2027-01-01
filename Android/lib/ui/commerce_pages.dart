@@ -303,6 +303,7 @@ class CommerceLocalStore {
         return {
           'productId':item['id'],
           'months':item['type']=='coin'?0:int.parse(entry['period'].toString()),
+          'quantity':(entry['quantity'] as num?)?.toInt() ?? 1,
         };
       }).toList(),
       'fullName':fullName.trim(),
@@ -410,12 +411,26 @@ class _StorePageState extends State<StorePage> {
     final prices=item['prices'] as Map? ?? {};
     final isCoin=item['type']=='coin';
     final selected=isCoin?'1':_periodFor(item);
-    final cost=isCoin?((item['price'] as num?)?.toInt()??0):((prices[selected] as num? ?? 0).toInt());
-    if(cost<=0){
+    final unitCost=isCoin?((item['price'] as num?)?.toInt()??0):((prices[selected] as num? ?? 0).toInt());
+    if(unitCost<=0){
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('The price for this plan has not been configured yet.')));
       return;
     }
-    setState(()=>basket.add({'item':Map<String,dynamic>.from(item),'period':selected,'cost':cost}));
+    setState((){
+      final existingIndex=isCoin?basket.indexWhere((entry)=>
+        entry['item']['type']=='coin' && entry['item']['id']==item['id']): -1;
+      if(existingIndex>=0){
+        final existing=basket[existingIndex];
+        final quantity=((existing['quantity'] as num?)?.toInt()??1)+1;
+        existing['quantity']=quantity;
+        existing['cost']=(existing['unitCost'] as int)*quantity;
+      }else{
+        basket.add({
+          'item':Map<String,dynamic>.from(item),'period':selected,
+          'unitCost':unitCost,'quantity':1,'cost':unitCost,
+        });
+      }
+    });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('${item['name']} added to basket')));
   }
 
@@ -429,7 +444,7 @@ class _StorePageState extends State<StorePage> {
         child:Padding(
           padding:const EdgeInsets.fromLTRB(18,8,18,22),
           child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text('Your basket (${basket.length})',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
+            Text('Your basket (${basket.fold<int>(0,(sum,entry)=>sum+((entry['quantity'] as num?)?.toInt()??1))})',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
             const SizedBox(height:12),
             if(basket.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Text('Your basket is empty.')),
             for(var i=0;i<basket.length;i++)...[
@@ -437,7 +452,36 @@ class _StorePageState extends State<StorePage> {
                 contentPadding:EdgeInsets.zero,
                 title:Text(basket[i]['item']['name'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
                 subtitle:Text('${basket[i]['item']['volume']??'${CommerceLocalStore.formatCount(basket[i]['item']['amount'])} VCoins'} · ${basket[i]['item']['type']=='coin'?'VCoin package':periodName(basket[i]['period'])} · ${money(basket[i]['cost'])}'),
-                trailing:IconButton(icon:const Icon(Icons.delete_outline_rounded),onPressed:()=>setSheetState(()=>setState(()=>basket.removeAt(i)))),
+                trailing:basket[i]['item']['type']=='coin'
+                  ?SizedBox(width:138,child:Directionality(
+                    textDirection:TextDirection.ltr,
+                    child:Row(mainAxisAlignment:MainAxisAlignment.end,children:[
+                      IconButton(
+                        visualDensity:VisualDensity.compact,
+                        tooltip:'Decrease quantity',
+                        onPressed:()=>setSheetState(()=>setState((){
+                          final quantity=((basket[i]['quantity'] as num?)?.toInt()??1)-1;
+                          if(quantity<=0){basket.removeAt(i);}else{
+                            basket[i]['quantity']=quantity;
+                            basket[i]['cost']=(basket[i]['unitCost'] as int)*quantity;
+                          }
+                        })),
+                        icon:const Icon(Icons.remove_circle_outline_rounded),
+                      ),
+                      SizedBox(width:25,child:Text('${basket[i]['quantity']??1}',textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w900))),
+                      IconButton(
+                        visualDensity:VisualDensity.compact,
+                        tooltip:'Increase quantity',
+                        onPressed:()=>setSheetState(()=>setState((){
+                          final quantity=((basket[i]['quantity'] as num?)?.toInt()??1)+1;
+                          basket[i]['quantity']=quantity;
+                          basket[i]['cost']=(basket[i]['unitCost'] as int)*quantity;
+                        })),
+                        icon:const Icon(Icons.add_circle_outline_rounded),
+                      ),
+                    ]),
+                  ))
+                  :IconButton(icon:const Icon(Icons.delete_outline_rounded),onPressed:()=>setSheetState(()=>setState(()=>basket.removeAt(i)))),
               ),
             ],
             if(basket.isNotEmpty)...[
@@ -480,7 +524,7 @@ class _StorePageState extends State<StorePage> {
       if(aCoin)return ((a['amount'] as num?)??0).compareTo((b['amount'] as num?)??0);
       return (a['name']??'').toString().compareTo((b['name']??'').toString());
     });
-    return Scaffold(appBar:widget.showAppBar?AppBar(title:const Text('VOIDCORE Store'),actions:[IconButton(onPressed:openBasket,icon:Stack(clipBehavior:Clip.none,children:[const Icon(Icons.shopping_basket_outlined),if(basket.isNotEmpty)Positioned(right:-7,top:-7,child:Container(padding:const EdgeInsets.all(3),decoration:const BoxDecoration(color:Color(0xFF9B6BFF),shape:BoxShape.circle),child:Text('${basket.length}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900))))])),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]):null,
+    return Scaffold(appBar:widget.showAppBar?AppBar(title:const Text('VOIDCORE Store'),actions:[IconButton(onPressed:openBasket,icon:Stack(clipBehavior:Clip.none,children:[const Icon(Icons.shopping_basket_outlined),if(basket.isNotEmpty)Positioned(right:-7,top:-7,child:Container(padding:const EdgeInsets.all(3),decoration:const BoxDecoration(color:Color(0xFF9B6BFF),shape:BoxShape.circle),child:Text('${basket.fold<int>(0,(sum,entry)=>sum+((entry['quantity'] as num?)?.toInt()??1))}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900))))])),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]):null,
       body:loading?const Center(child:CircularProgressIndicator()):loadError!=null
         ?Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
             const Icon(Icons.cloud_off_rounded,size:42),
@@ -493,7 +537,7 @@ class _StorePageState extends State<StorePage> {
           ])))
         :ListView(padding:const EdgeInsets.all(16),children:[
         Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF211637),Color(0xFF39205F)])),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('VOIDCORE STORE',style:TextStyle(color:Colors.white70,fontWeight:FontWeight.w800,letterSpacing:1.4)),SizedBox(height:8),Text('Upgrade your experience',style:TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900)),Text('VCoin packages and plans',style:TextStyle(color:Colors.white70))])),
-        if(!widget.showAppBar)Align(alignment:Alignment.centerRight,child:Padding(padding:const EdgeInsets.only(top:8),child:OutlinedButton.icon(onPressed:openBasket,icon:const Icon(Icons.shopping_basket_outlined),label:Text('Basket (${basket.length})')))),
+        if(!widget.showAppBar)Align(alignment:Alignment.centerRight,child:Padding(padding:const EdgeInsets.only(top:8),child:OutlinedButton.icon(onPressed:openBasket,icon:const Icon(Icons.shopping_basket_outlined),label:Text('Basket (${basket.fold<int>(0,(sum,entry)=>sum+((entry['quantity'] as num?)?.toInt()??1))})')))),
         const SizedBox(height:18),
         SegmentedButton<String>(segments:const [ButtonSegment(value:'All',label:Text('All'),icon:Icon(Icons.apps_rounded)),ButtonSegment(value:'Coins',label:Text('Coins'),icon:Icon(Icons.toll_rounded)),ButtonSegment(value:'Plan',label:Text('Plan'),icon:Icon(Icons.workspace_premium_rounded))],selected:{category},onSelectionChanged:(v)=>setState(()=>category=v.first)),
         if(category=='Plan')... [const SizedBox(height:12),Card(child:ListTile(leading:const Icon(Icons.shield_rounded),title:const Text('Free'),subtitle:const Text('500 MB · Free plan is not sold in Store'),trailing:const Text('FREE',style:TextStyle(color:Colors.green,fontWeight:FontWeight.w900))))],
@@ -885,7 +929,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     child:Row(children:[
                       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                         Text(product['name'].toString(),style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15)),
-                        Text(period,style:TextStyle(color:scheme.onSurfaceVariant,fontSize:12)),
+                        Text('${period}${((entry['quantity'] as num?)?.toInt()??1)>1?' · ×${entry['quantity']}':''}',style:TextStyle(color:scheme.onSurfaceVariant,fontSize:12)),
                       ])),
                       Text(_money((entry['cost'] as num).toInt()),style:const TextStyle(fontWeight:FontWeight.w700)),
                     ]),
@@ -945,7 +989,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 title:'Card to Card',
                 subtitle:'Manual bank transfer',
               ),
-              if(widget.items.length==1 && widget.item['type']!='coin')...[
+              if(widget.items.length==1 && widget.item['type']!='coin' && ((widget.items.first['quantity'] as num?)?.toInt()??1)==1)...[
                 const SizedBox(height:10),
                 _PaymentMethodTile(
                   selected:_paymentMethod=='buy_with_vcoin',
