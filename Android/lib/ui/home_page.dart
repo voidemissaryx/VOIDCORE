@@ -407,43 +407,71 @@ class _VcoinCoinPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.shortestSide * .43;
-    final outer = Paint()..shader = const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFFFFE58A), Color(0xFFFFC43D), Color(0xFFB96A12)],
-    ).createShader(Offset.zero & size);
-    final rim = Paint()
+    final radius = size.shortestSide * .45;
+
+    // Bright gold face with warm orange shading, similar to polished coin icons.
+    final face = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color(0xFFFFF3A6),
+          Color(0xFFFFD447),
+          Color(0xFFFFA51F),
+          Color(0xFFE87913),
+        ],
+        stops: [0, .34, .72, 1],
+      ).createShader(Offset.zero & size);
+    final outerRim = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = size.shortestSide * .075
-      ..color = const Color(0xFF8A4B0B);
-    final inner = Paint()
+      ..strokeWidth = size.shortestSide * .105
+      ..color = const Color(0xFFB9650D);
+    final brightRim = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = size.shortestSide * .055
-      ..color = const Color(0xFFFFF0B5);
-    canvas.drawCircle(center, radius, outer);
-    canvas.drawCircle(center, radius * .83, rim);
-    canvas.drawCircle(center, radius * .69, inner);
+      ..color = const Color(0xFFFFE88A);
+    final innerRim = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.shortestSide * .035
+      ..color = const Color(0xFFFFF5C7).withValues(alpha: .9);
+
+    canvas.drawCircle(center, radius, face);
+    canvas.drawCircle(center, radius * .91, outerRim);
+    canvas.drawCircle(center, radius * .82, brightRim);
+    canvas.drawCircle(center, radius * .70, innerRim);
+
+    // Keep the V intentionally small and understated in the center.
     final textPainter = TextPainter(
       text: TextSpan(
         text: 'V',
         style: TextStyle(
-          color: const Color(0xFF75400B),
-          fontSize: size.shortestSide * .62,
+          color: const Color(0xFF9B4E08),
+          fontSize: size.shortestSide * .39,
           fontWeight: FontWeight.w900,
           height: 1,
+          shadows: [
+            Shadow(
+              color: const Color(0xFFFFF2B2).withValues(alpha: .7),
+              offset: const Offset(0, 1),
+              blurRadius: 1,
+            ),
+          ],
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    textPainter.paint(canvas, center - Offset(textPainter.width / 2, textPainter.height / 2));
+    textPainter.paint(
+      canvas,
+      center - Offset(textPainter.width / 2, textPainter.height / 2),
+    );
+
     final shine = Paint()
-      ..color = Colors.white.withValues(alpha: .55)
-      ..strokeWidth = size.shortestSide * .07
+      ..color = Colors.white.withValues(alpha: .62)
+      ..strokeWidth = size.shortestSide * .065
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
-      Offset(center.dx - radius * .43, center.dy - radius * .47),
-      Offset(center.dx - radius * .12, center.dy - radius * .57),
+      Offset(center.dx - radius * .48, center.dy - radius * .48),
+      Offset(center.dx - radius * .20, center.dy - radius * .57),
       shine,
     );
   }
