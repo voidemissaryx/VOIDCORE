@@ -59,7 +59,7 @@ class _StatusCardState extends State<StatusCard> {
     final v2rayOwnsTunnel = state.activeV2rayId != null || state.v2rayConnecting || state.v2rayDisconnecting || state.v2raySmartConnecting;
     final homeStatus = v2rayOwnsTunnel ? VpnStatus.disconnected : state.status;
     final homeConnected = homeStatus == VpnStatus.connected;
-    final failed = homeStatus == VpnStatus.disconnected && !v2rayOwnsTunnel && state.error != null;
+    final failed = homeStatus == VpnStatus.disconnected && !v2rayOwnsTunnel && (state.error != null || state.quotaLimitReached);
     final (rawTitle, rawSubtitle) = switch (homeStatus) {
       // Psiphon / Tor say what they're doing: progress while connecting, or reconnecting.
       VpnStatus.connected => (
@@ -71,10 +71,11 @@ class _StatusCardState extends State<StatusCard> {
         state.exitDetail ?? 'Starting the tunnel…',
       ),
       VpnStatus.disconnecting => ('DISCONNECTING', 'Stopping the tunnel…'),
-      VpnStatus.disconnected when failed => ('CONNECTION FAILED', state.error!),
+      VpnStatus.disconnected when state.quotaLimitReached => ('LIMIT REACHED', 'Your subscription data allowance has been used up.'),
+      VpnStatus.disconnected when failed => ('CONNECTION FAILED', state.error ?? 'Connection failed'),
       VpnStatus.disconnected => ('DISCONNECTED', 'Tap to connect'),
     };
-    final title = state.appearanceText('home', homeConnected ? 'connectedTitle' : failed ? 'failedTitle' : homeStatus == VpnStatus.connecting ? 'connectingTitle' : homeStatus == VpnStatus.disconnecting ? 'disconnectingTitle' : 'disconnectedTitle', rawTitle);
+    final title = state.quotaLimitReached ? 'LIMIT REACHED' : state.appearanceText('home', homeConnected ? 'connectedTitle' : failed ? 'failedTitle' : homeStatus == VpnStatus.connecting ? 'connectingTitle' : homeStatus == VpnStatus.disconnecting ? 'disconnectingTitle' : 'disconnectedTitle', rawTitle);
     final subtitleKey = homeConnected ? 'connectedSubtitle' : homeStatus == VpnStatus.connecting ? 'connectingSubtitle' : homeStatus == VpnStatus.disconnecting ? 'disconnectingSubtitle' : homeStatus == VpnStatus.disconnected && !failed ? 'disconnectedSubtitle' : '';
     final subtitle = subtitleKey.isEmpty ? rawSubtitle : state.appearanceText('home', subtitleKey, rawSubtitle);
     final titleColor = homeConnected
@@ -472,7 +473,7 @@ class _PowerButtonState extends State<_PowerButton> with SingleTickerProviderSta
         return;
       }
 
-      // Check the server-authoritative daily Free quota before starting VOIDCORE.
+      // Check the server-authoritative remaining volume before starting any VPN mode.
       try {
         final result = await VoidcoreAuthService().commerceRequest({
           'action': 'entitlement',
@@ -481,12 +482,10 @@ class _PowerButtonState extends State<_PowerButton> with SingleTickerProviderSta
         final raw = result['entitlement'];
         if (raw is Map) {
           final entitlement = Map<String, dynamic>.from(raw);
-          final plan = (entitlement['plan_name'] ?? entitlement['planName'] ?? 'Free')
-              .toString()
-              .toLowerCase();
           final volume = (entitlement['volume_bytes'] as num?)?.toInt() ?? 0;
           final used = (entitlement['used_bytes'] as num?)?.toInt() ?? 0;
-          if (plan == 'free' && volume > 0 && used >= volume) {
+          final freeQuotaBlocked = entitlement['free_quota_blocked'] == true;
+          if (freeQuotaBlocked || volume <= 0 || used >= volume) {
             final purchase = await showDialog<bool>(
               context: context,
               barrierDismissible: true,
