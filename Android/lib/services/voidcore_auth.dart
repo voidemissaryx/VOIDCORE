@@ -91,6 +91,64 @@ class VoidcoreAuthService {
     });
   }
 
+  static const _pendingSignupEmail = 'voidcore.auth.pending_signup_email';
+  static const _pendingSignupUsername = 'voidcore.auth.pending_signup_username';
+
+  /// Creates a pending email-verified account using a random temporary password.
+  /// The user chooses their real password only after verifying the email OTP.
+  Future<void> beginSignUp({required String username, required String email}) async {
+    final random = math.Random.secure();
+    final temporaryPassword = base64UrlEncode(List<int>.generate(48, (_) => random.nextInt(256)));
+    await signUp(username: username, email: email, password: temporaryPassword);
+    await _storage.write(key: _pendingSignupEmail, value: email.trim());
+    await _storage.write(key: _pendingSignupUsername, value: username.trim());
+  }
+
+  Future<void> completeSignUp({required String email, required String code, required String password}) async {
+    if (password.length < 8) throw Exception('Password must be at least 8 characters.');
+    final pendingEmail = await _storage.read(key: _pendingSignupEmail);
+    if (pendingEmail == null || pendingEmail.toLowerCase() != email.trim().toLowerCase()) {
+      throw Exception('Your sign-up session expired. Start again.');
+    }
+    await verifyEmailCode(email: email, code: code, type: 'signup');
+    await updatePassword(password);
+    await _storage.delete(key: _pendingSignupEmail);
+    await _storage.delete(key: _pendingSignupUsername);
+  }
+
+  /// Signs in with an email address or username without revealing the account email.
+  Future<void> signInWithIdentifier({required String identifier, required String password}) async {
+    if (!isConfigured) throw Exception('Account service is not configured.');
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/auth-identity'),
+      headers: {'apikey': _key, 'Content-Type': 'application/json'},
+      body: jsonEncode({'action': 'sign-in', 'identifier': identifier.trim(), 'password': password}),
+    ).timeout(const Duration(seconds: 20));
+    final data = _map(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = (data['error'] ?? 'Email or username and password are incorrect.').toString();
+      if (message.toLowerCase().contains('suspended') || message.toLowerCase().contains('banned')) {
+        throw Exception('Your account is currently suspended. Contact VOIDCORE Support.');
+      }
+      throw Exception(message);
+    }
+    if (data['access_token'] is! String || data['refresh_token'] is! String) {
+      throw Exception('Sign-in did not return a valid session.');
+    }
+    await _save(data);
+  }
+
+  Future<void> sendPasswordResetForIdentifier(String identifier) async {
+    final response = await http.post(
+      Uri.parse('$_base/functions/v1/auth-identity'),
+      headers: {'apikey': _key, 'Content-Type': 'application/json'},
+      body: jsonEncode({'action': 'password-reset', 'identifier': identifier.trim()}),
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Could not request password recovery. Please try again.');
+    }
+  }
+
   /// Sends a one-time email code for passwordless sign-in without creating a new user.
   Future<void> sendSignInCode(String email) async {
     _requireGmail(email);
