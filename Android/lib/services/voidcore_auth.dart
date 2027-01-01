@@ -150,7 +150,7 @@ class VoidcoreAuthService {
     if (!isConfigured) throw Exception('Account service is not configured.');
     final random = math.Random.secure();
     final verifier = base64UrlEncode(List<int>.generate(64, (_) => random.nextInt(256))).replaceAll('=', '');
-    final challenge = base64UrlEncode(SHA256Digest().process(utf8.encode(verifier))).replaceAll('=', '');
+    final challenge = base64UrlEncode(SHA256Digest().process(Uint8List.fromList(utf8.encode(verifier)))).replaceAll('=', '');
     await _storage.write(key: _oauthVerifier, value: verifier);
     final uri = Uri.parse('$_base/auth/v1/authorize').replace(queryParameters: {
       'provider': 'google',
