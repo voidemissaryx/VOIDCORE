@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:pointycastle/digests/sha256.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'auth_validators.dart';
 
 class VoidcoreAuthService {
@@ -13,6 +15,7 @@ class VoidcoreAuthService {
   static const _access = 'voidcore.auth.access';
   static const _refresh = 'voidcore.auth.refresh';
   static const _cachedUser = 'voidcore.auth.cached_user';
+  static const _oauthVerifier = 'voidcore.auth.google_pkce_verifier';
   static const _deviceIdKey = 'voidcore.presence.device_id';
   static const _storage = FlutterSecureStorage();
   static const redirectUrl = 'voidcore://auth-callback';
@@ -140,6 +143,53 @@ class VoidcoreAuthService {
     final session = await _post('/auth/v1/verify', {'token_hash': hash, 'type': type});
     if (session['access_token'] is String) { await _save(session); }
     else { throw Exception('Email verified, but no sign-in session was returned. Please sign in.'); }
+  }
+
+  /// Starts Google OAuth using PKCE. The verifier stays in secure device storage.
+  Future<void> signInWithGoogle() async {
+    if (!isConfigured) throw Exception('Account service is not configured.');
+    final random = math.Random.secure();
+    final verifier = base64UrlEncode(List<int>.generate(64, (_) => random.nextInt(256))).replaceAll('=', '');
+    final challenge = base64UrlEncode(SHA256Digest().process(utf8.encode(verifier))).replaceAll('=', '');
+    await _storage.write(key: _oauthVerifier, value: verifier);
+    final uri = Uri.parse('$_base/auth/v1/authorize').replace(queryParameters: {
+      'provider': 'google',
+      'redirect_to': redirectUrl,
+      'code_challenge': challenge,
+      'code_challenge_method': 's256',
+    });
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched) {
+      await _storage.delete(key: _oauthVerifier);
+      throw Exception('Could not open Google sign-in. Please try again.');
+    }
+  }
+
+  /// Exchanges the one-time OAuth authorization code for a Supabase session.
+  Future<void> completeGoogleSignIn(Uri uri) async {
+    final providerError = uri.queryParameters['error_description'] ?? uri.queryParameters['error'];
+    if (providerError != null && providerError.isNotEmpty) {
+      await _storage.delete(key: _oauthVerifier);
+      throw Exception(providerError);
+    }
+    final code = uri.queryParameters['code'];
+    if (code == null || code.isEmpty) throw Exception('Google sign-in callback did not contain an authorization code.');
+    final verifier = await _storage.read(key: _oauthVerifier);
+    if (verifier == null || verifier.isEmpty) throw Exception('Google sign-in expired. Please try again.');
+    final session = await _post('/auth/v1/token?grant_type=pkce', {
+      'auth_code': code,
+      'code_verifier': verifier,
+    });
+    if (session['access_token'] is! String || session['refresh_token'] is! String) {
+      throw Exception('Google sign-in did not return a valid session.');
+    }
+    await _save(session);
+    await _storage.delete(key: _oauthVerifier);
+    final user = await currentUser();
+    if (user == null || user['email_confirmed_at'] == null) {
+      await _clear();
+      throw Exception('Google account email could not be verified.');
+    }
   }
 
   Future<void> signIn({required String email, required String password}) async {
