@@ -240,9 +240,7 @@ class _HomePageState extends State<HomePage> {
                   builder: (context, snapshot) {
                     final user = snapshot.data;
                     final metadata = user?['user_metadata'];
-                    final username = metadata is Map
-                        ? (metadata['username'] ?? 'VOIDCORE User').toString()
-                        : 'VOIDCORE Account';
+                    final username = VoidcoreAuthService.displayNameForUser(user);
                     final email = (user?['email'] ?? 'Tap to sign in').toString();
                     final verified = user?['email_confirmed_at'] != null;
                     return Material(
@@ -637,11 +635,16 @@ class _PlanBannerState extends State<_PlanBanner> {
     final remainingBytes = (volume - used - _pendingUsageBytes).clamp(0, volume).toInt();
     final remainingVolume = _formatVolume(remainingBytes);
     final expiresAt = DateTime.tryParse((_entitlement?['expires_at'] ?? '').toString());
-    final daysLeft = plan.toLowerCase() == 'free' || expiresAt == null
+    const tehranOffset = Duration(hours: 3, minutes: 30);
+    final tehranNow = DateTime.now().toUtc().add(tehranOffset);
+    final tehranExpiry = expiresAt?.toUtc().add(tehranOffset);
+    final todayTehran = DateTime.utc(tehranNow.year, tehranNow.month, tehranNow.day);
+    final expiryTehranDate = tehranExpiry == null
         ? null
-        : (expiresAt.difference(DateTime.now()).inSeconds <= 0
-            ? 0
-            : (expiresAt.difference(DateTime.now()).inSeconds / Duration.secondsPerDay).ceil());
+        : DateTime.utc(tehranExpiry.year, tehranExpiry.month, tehranExpiry.day);
+    final daysLeft = plan.toLowerCase() == 'free' || expiryTehranDate == null
+        ? null
+        : expiryTehranDate.difference(todayTehran).inDays.clamp(0, 36500);
     final subtitle = plan.toLowerCase() == 'free' ? 'Daily remaining volume' : 'Plan remaining volume';
 
     return Padding(
