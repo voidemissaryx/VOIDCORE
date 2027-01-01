@@ -123,10 +123,16 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     final used=(_entitlement?['used_bytes'] as num?)?.toInt()??0;
     final remaining=(volume-used).clamp(0,volume).toInt();
     final expiry=DateTime.tryParse((_entitlement?['expires_at']??'').toString());
-    final days=plan.toLowerCase()=='free'||expiry==null?null:
-      (expiry.isAfter(DateTime.now())?(expiry.difference(DateTime.now()).inSeconds/Duration.secondsPerDay).ceil():0);
+    const tehranOffset=Duration(hours:3,minutes:30);
+    final tehranNow=DateTime.now().toUtc().add(tehranOffset);
+    final tehranExpiry=expiry?.toUtc().add(tehranOffset);
+    final todayTehran=DateTime.utc(tehranNow.year,tehranNow.month,tehranNow.day);
+    final expiryTehranDate=tehranExpiry==null?null:
+      DateTime.utc(tehranExpiry.year,tehranExpiry.month,tehranExpiry.day);
+    final days=plan.toLowerCase()=='free'||expiryTehranDate==null?null:
+      expiryTehranDate.difference(todayTehran).inDays.clamp(0,36500);
     final giftActive=(_entitlement?['activation_source']??'').toString()=='gift_card' &&
-      plan.toLowerCase()!='free' && (expiry==null||expiry.isAfter(DateTime.now()));
+      plan.toLowerCase()!='free' && (expiry==null||expiry.toUtc().isAfter(DateTime.now().toUtc()));
     return Card(
       child:Padding(
         padding:const EdgeInsets.all(16),
