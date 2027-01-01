@@ -423,7 +423,8 @@ class _StorePageState extends State<StorePage> {
       context:context,
       isScrollControlled:true,
       showDragHandle:true,
-      builder:(sheetContext)=>SafeArea(
+      builder:(sheetContext)=>StatefulBuilder(
+        builder:(sheetContext,setSheetState)=>SafeArea(
         child:Padding(
           padding:const EdgeInsets.fromLTRB(18,8,18,22),
           child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -435,7 +436,7 @@ class _StorePageState extends State<StorePage> {
                 contentPadding:EdgeInsets.zero,
                 title:Text(basket[i]['item']['name'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
                 subtitle:Text('${basket[i]['item']['volume']??'${CommerceLocalStore.formatCount(basket[i]['item']['amount'])} VCoins'} · ${basket[i]['item']['type']=='coin'?'VCoin package':periodName(basket[i]['period'])} · ${money(basket[i]['cost'])}'),
-                trailing:IconButton(icon:const Icon(Icons.delete_outline_rounded),onPressed:()=>setState(()=>basket.removeAt(i))),
+                trailing:IconButton(icon:const Icon(Icons.delete_outline_rounded),onPressed:()=>setSheetState(()=>setState(()=>basket.removeAt(i)))),
               ),
             ],
             if(basket.isNotEmpty)...[
@@ -461,6 +462,7 @@ class _StorePageState extends State<StorePage> {
             ],
           ]),
         ),
+      )),
       ),
     );
   }
