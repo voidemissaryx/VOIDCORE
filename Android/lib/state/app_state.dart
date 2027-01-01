@@ -36,6 +36,9 @@ class AppState extends ChangeNotifier {
   static const _kSecretAccounts = 'cloudflareAccounts';
   static const _kConnectionHistory = 'voidcore.connectionHistory';
 
+  /// Opens the existing Store workspace from in-page actions such as Purchase Now.
+  VoidCallback? openStoreWorkspace;
+
   late SharedPreferences _prefs;
   final _secrets = const FlutterSecureStorage();
 
