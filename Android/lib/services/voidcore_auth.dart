@@ -233,6 +233,42 @@ class VoidcoreAuthService {
     }
   }
 
+  /// Preferred public-facing name from the linked identity provider.
+  /// The account's unique VOIDCORE username remains unchanged.
+  static String displayNameForUser(Map<String, dynamic>? user) {
+    if (user == null) return 'VOIDCORE User';
+    final metadata = user['user_metadata'];
+    final appMetadata = user['app_metadata'];
+    final provider = (appMetadata is Map ? appMetadata['provider'] : null)?.toString().toLowerCase() ?? '';
+    final identities = user['identities'];
+    Map? identityData;
+    if (identities is List) {
+      for (final identity in identities) {
+        if (identity is Map && (identity['provider']?.toString().toLowerCase() == provider || identityData == null)) {
+          final data = identity['identity_data'];
+          if (data is Map) identityData = data;
+          if (identity['provider']?.toString().toLowerCase() == provider) break;
+        }
+      }
+    }
+    String pick(Iterable<dynamic> values) {
+      for (final value in values) {
+        final text = value?.toString().trim() ?? '';
+        if (text.isNotEmpty && text.toLowerCase() != 'null') return text;
+      }
+      return '';
+    }
+    if (metadata is Map) {
+      final external = provider == 'discord'
+          ? pick([metadata['global_name'], metadata['preferred_username'], metadata['name'], identityData?['global_name'], identityData?['username'], identityData?['preferred_username'], identityData?['full_name']])
+          : pick([metadata['full_name'], metadata['name'], identityData?['full_name'], identityData?['name']]);
+      if (external.isNotEmpty) return external;
+      final username = pick([metadata['username']]);
+      if (username.isNotEmpty) return username;
+    }
+    return 'VOIDCORE User';
+  }
+
   Future<void> signInWithGoogle() => signInWithOAuth('google');
   Future<void> signInWithDiscord() => signInWithOAuth('discord');
 
