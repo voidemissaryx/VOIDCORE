@@ -110,7 +110,10 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     await _run(() async {
       await _auth.commerceRequest({'action':'cancel-gift-card-plan'});
       await _load();
-      return 'Your plan has been cancelled. You are now on Free.';
+      final nextPlan=(_entitlement?['plan_name']??'Free').toString();
+      return nextPlan.toLowerCase()=='free'
+        ? 'Your gift-card plan has been cancelled. You are now on Free.'
+        : 'Your gift-card plan has been cancelled. $nextPlan is now active.';
     });
   }
 
