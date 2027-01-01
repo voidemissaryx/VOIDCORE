@@ -26,6 +26,7 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
   final _confirm = TextEditingController();
   _AuthStep _step = _AuthStep.signInIdentity;
   bool _busy = false;
+  bool _completed = false;
   bool _hidePassword = true;
   String? _message;
 
@@ -52,7 +53,10 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
   Future<void> _checkOAuthSession() async {
     try {
       final user = await _auth.currentUser();
-      if (mounted && user != null && user['email_confirmed_at'] != null) widget.onAuthenticated();
+      if (mounted && !_completed && user != null && user['email_confirmed_at'] != null) {
+        _completed = true;
+        widget.onAuthenticated();
+      }
     } catch (_) {}
   }
 
@@ -97,6 +101,7 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
       case _AuthStep.signInPassword:
         await _run(() async {
           await _auth.signInWithIdentifier(identifier: _identifier.text.trim(), password: _password.text);
+          _completed = true;
           widget.onAuthenticated();
         });
       case _AuthStep.signUpIdentity:
@@ -112,6 +117,7 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
       case _AuthStep.signUpPassword:
         await _run(() async {
           await _auth.finishPendingSignUp(_password.text);
+          _completed = true;
           widget.onAuthenticated();
         });
       case _AuthStep.forgotEmail:
@@ -159,7 +165,7 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
   Widget _textField(TextEditingController controller, String label, IconData icon,
       {TextInputType? keyboard, String? Function(String?)? validator, bool obscure = false}) {
     return TextFormField(
-      controller: controller, keyboardType: keyboard, obscureText: obscure,
+      controller: controller, keyboardType: keyboard, obscureText: obscure && _hidePassword,
       autocorrect: false, style: const TextStyle(color: Colors.white),
       decoration: _decoration(label, icon).copyWith(
         suffixIcon: obscure ? IconButton(
