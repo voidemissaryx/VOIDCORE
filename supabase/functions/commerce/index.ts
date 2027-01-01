@@ -183,7 +183,7 @@ Deno.serve(async (req: Request) => {
       const email = String(body.email ?? "").trim();
       const receiptPath = String(body.receiptPath ?? "").trim();
       const items = Array.isArray(body.items) ? body.items as Array<Record<string, unknown>> : [];
-      if (fullName.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
+      if (fullName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
           items.length < 1 || items.length > 20 ||
           !receiptPath.startsWith(user.id + "/") || receiptPath.length > 500) {
         return reply({ error: "Invalid cart details or missing payment receipt" }, 400);
@@ -579,8 +579,12 @@ Deno.serve(async (req: Request) => {
       const { error: deleteError } = await admin.from("store_orders").delete().eq("id", orderId);
       if (deleteError) return actionError(deleteError.message);
       if (order.receipt_path) {
-        const { error: storageError } = await admin.storage.from("payment-receipts").remove([order.receipt_path]);
-        if (storageError) console.error("[commerce] deleted order but receipt cleanup failed", storageError.message);
+        const { count: remainingReceiptRefs, error: referenceError } = await admin.from("store_orders")
+          .select("id", { count: "exact", head: true }).eq("receipt_path", order.receipt_path);
+        if (!referenceError && (remainingReceiptRefs ?? 0) === 0) {
+          const { error: storageError } = await admin.storage.from("payment-receipts").remove([order.receipt_path]);
+          if (storageError) console.error("[commerce] deleted order but receipt cleanup failed", storageError.message);
+        }
       }
       return reply({ success: true, deletedOrderId: orderId, linkedPaymentDeleted: true });
     }
