@@ -329,12 +329,12 @@ class _StorePageState extends State<StorePage> {
   String _periodFor(Map<String,dynamic> item)=>selectedPeriods[(item['id']??item['name']).toString()]??'1';
   String activePlan='Free';
   DateTime? activePlanExpiresAt;
-  int _planRank(String value)=>switch(value.trim().toLowerCase()){'pro'=>2,'plus'=>1,_=>0};
+  int activePlanVolumeBytes=0;
   bool _isPlanDowngrade(Map<String,dynamic> item){
     final expires=activePlanExpiresAt;
+    final targetVolume=(item['volumeBytes'] as num?)?.toInt() ?? 0;
     return item['type']!='coin' && expires!=null && expires.isAfter(DateTime.now()) &&
-      _planRank(activePlan)>_planRank((item['name']??'').toString()) &&
-      _planRank((item['name']??'').toString())>0;
+      activePlanVolumeBytes>0 && targetVolume>0 && activePlanVolumeBytes>targetVolume;
   }
   final List<Map<String,dynamic>> basket=[];
 
@@ -359,6 +359,7 @@ class _StorePageState extends State<StorePage> {
           setState((){
             activePlan=(entitlement['plan_name']??'Free').toString();
             activePlanExpiresAt=DateTime.tryParse((entitlement['expires_at']??'').toString());
+            activePlanVolumeBytes=(entitlement['volume_bytes'] as num?)?.toInt() ?? 0;
           });
         }
       }catch(_){
