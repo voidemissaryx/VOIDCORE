@@ -105,10 +105,13 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
           if (mounted) setState(() { _step = _AuthStep.signUpCode; _message = 'A 6-digit verification code was sent to your email.'; });
         });
       case _AuthStep.signUpCode:
-        setState(() { _step = _AuthStep.signUpPassword; _message = null; });
+        await _run(() async {
+          await _auth.verifyPendingSignUpCode(email: _email.text.trim(), code: _code.text.trim());
+          if (mounted) setState(() { _step = _AuthStep.signUpPassword; _message = 'Email verified. Now choose your password.'; });
+        });
       case _AuthStep.signUpPassword:
         await _run(() async {
-          await _auth.completeSignUp(email: _email.text.trim(), code: _code.text.trim(), password: _password.text);
+          await _auth.finishPendingSignUp(_password.text);
           widget.onAuthenticated();
         });
       case _AuthStep.forgotEmail:
