@@ -148,13 +148,11 @@ Deno.serve(async (req: Request) => {
     case "entitlement": {
       const { data, error } = await userClient.rpc("voidcore_get_entitlement", { p_user_id: user.id });
       if (error) return actionError(error.message);
-      const { data: queuedPlans, error: queueError } = await admin.from("user_subscription_queue")
-        .select("id,plan_name,volume_bytes,priority_volume_bytes,duration,created_at")
-        .eq("user_id", user.id)
-        .order("priority_volume_bytes", { ascending: false })
-        .order("created_at", { ascending: true });
+      const { data: queuedPlans, error: queueError } = await admin.rpc(
+        "voidcore_get_queued_subscriptions", { p_user_id: user.id },
+      );
       if (queueError) return actionError(queueError.message);
-      return reply({ entitlement: data, queuedPlans: queuedPlans ?? [] });
+      return reply({ entitlement: data, queuedPlans: Array.isArray(queuedPlans) ? queuedPlans : [] });
     }
     case "cancel-gift-card-plan": {
       const { data, error } = await userClient.rpc("voidcore_cancel_gift_card_plan", { p_user_id: user.id });
