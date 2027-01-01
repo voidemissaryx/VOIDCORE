@@ -198,14 +198,17 @@ class _VoidcoreAuthFlowState extends State<VoidcoreAuthFlow> with WidgetsBinding
           side: BorderSide(color: discord ? const Color(0xFF5865F2) : const Color(0xFFE0E0E0)),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          if (discord)
-            const _DiscordMark(size: 23)
-          else
-            ShaderMask(shaderCallback: (bounds) => const LinearGradient(colors: [Color(0xFF4285F4), Color(0xFF34A853), Color(0xFFFBBC05), Color(0xFFEA4335)]).createShader(bounds), child: const Text('G', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: Colors.white))),
-          const SizedBox(width: 12),
-          Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: foreground)),
-        ]),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (discord)
+              const _DiscordMark(size: 23)
+            else
+              ShaderMask(shaderCallback: (bounds) => const LinearGradient(colors: [Color(0xFF4285F4), Color(0xFF34A853), Color(0xFFFBBC05), Color(0xFFEA4335)]).createShader(bounds), child: const Text('G', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: Colors.white))),
+            const SizedBox(width: 12),
+            Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: foreground)),
+          ]),
+        ),
       ),
     );
   }
