@@ -83,7 +83,7 @@ class _RootState extends State<_Root> {
     if (uri == null || uri.scheme != 'voidcore' || uri.host != 'auth-callback') return;
     try {
       if (uri.queryParameters.containsKey('code') || uri.queryParameters.containsKey('error')) {
-        await VoidcoreAuthService().completeGoogleSignIn(uri);
+        await VoidcoreAuthService().completeOAuthSignIn(uri);
       } else {
         await VoidcoreAuthService().verifyEmailLink(uri);
       }
