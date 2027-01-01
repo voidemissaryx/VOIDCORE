@@ -36,6 +36,23 @@ Deno.serve(async (req: Request) => {
     return reply({ error: message }, status);
   };
 
+  const planRank = (name: unknown) => {
+    const value = String(name ?? "").trim().toLowerCase();
+    return value === "pro" ? 2 : value === "plus" ? 1 : 0;
+  };
+  const checkActivePlanDowngrade = async (targetPlan: string) => {
+    const { data, error } = await userClient.rpc("voidcore_get_entitlement", { p_user_id: user.id });
+    if (error) return error.message;
+    const entitlement = data as Record<string, unknown> | null;
+    const active = entitlement && String(entitlement.plan_name ?? "Free").toLowerCase() !== "free" &&
+      entitlement.expires_at && Date.parse(String(entitlement.expires_at)) > Date.now();
+    if (active && planRank(entitlement?.plan_name) > planRank(targetPlan) && planRank(targetPlan) > 0) {
+      return "Your current " + String(entitlement?.plan_name) +
+        " subscription is still active. You can buy a lower plan after it expires.";
+    }
+    return null;
+  };
+
   let cachedPermissions: Record<string, unknown> | null = null;
   let cachedIsProfileAdmin = false;
   const loadAdminPermissions = async () => {
@@ -161,6 +178,86 @@ Deno.serve(async (req: Request) => {
       if (error) return actionError(error.message);
       return reply({ entitlement: data });
     }
+    case "create-cart-order": {
+      const fullName = String(body.fullName ?? "").trim();
+      const email = String(body.email ?? "").trim();
+      const receiptPath = String(body.receiptPath ?? "").trim();
+      const items = Array.isArray(body.items) ? body.items as Array<Record<string, unknown>> : [];
+      if (fullName.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
+          items.length < 1 || items.length > 20 ||
+          !receiptPath.startsWith(user.id + "/") || receiptPath.length > 500) {
+        return reply({ error: "Invalid cart details or missing payment receipt" }, 400);
+      }
+      const { data: receiptCheck, error: receiptError } = await admin.storage
+        .from("payment-receipts").createSignedUrl(receiptPath, 60);
+      if (receiptError || !receiptCheck?.signedUrl) {
+        return reply({ error: "Payment receipt upload was not found. Please upload it again." }, 400);
+      }
+      const normalizedItems: Array<{ productId: string; months: number }> = [];
+      let subtotal = 0;
+      for (const entry of items) {
+        const productId = String(entry.productId ?? "");
+        const months = Number(entry.months ?? 0);
+        if (!productId || !Number.isSafeInteger(months) || ![0,1,3,6,12].includes(months)) {
+          return reply({ error: "Invalid cart item" }, 400);
+        }
+        const { data: product, error: productError } = await admin.from("store_products")
+          .select("id,type,name,price_toman,prices,enabled").eq("id", productId).eq("enabled", true).maybeSingle();
+        if (productError || !product) return reply({ error: "A cart product is unavailable" }, 404);
+        if ((product.type === "coin" && months !== 0) ||
+            (product.type === "subscription" && ![1,3,6,12].includes(months))) {
+          return reply({ error: "Invalid billing period for " + product.name }, 400);
+        }
+        const price = product.type === "coin" ? Number(product.price_toman ?? 0) : Number(product.prices?.[String(months)] ?? 0);
+        if (!Number.isSafeInteger(price) || price <= 0) return reply({ error: "A cart product has no configured price" }, 400);
+        if (product.type === "subscription") {
+          const downgradeError = await checkActivePlanDowngrade(String(product.name));
+          if (downgradeError) return reply({ error: downgradeError }, 409);
+        }
+        subtotal += price;
+        if (!Number.isSafeInteger(subtotal)) return reply({ error: "Cart total is too large" }, 400);
+        normalizedItems.push({ productId, months });
+      }
+      let discount = 0;
+      const promoCode = String(body.promoCode ?? "").trim().toUpperCase().replaceAll(" ", "");
+      let reservedPromo: { code: string; usedCount: number } | null = null;
+      if (promoCode) {
+        const { data: promo, error: promoError } = await admin.from("store_promo_codes")
+          .select("*").eq("code", promoCode).eq("enabled", true).maybeSingle();
+        if (promoError || !promo || (promo.expires_at && Date.parse(promo.expires_at) < Date.now()) ||
+            (promo.max_uses > 0 && promo.used_count >= promo.max_uses)) {
+          return reply({ error: "Promo code is invalid, expired, or unavailable" }, 400);
+        }
+        discount = promo.discount_kind === "percent"
+          ? Math.round(subtotal * Number(promo.discount_value) / 100)
+          : Number(promo.discount_value);
+        discount = Math.max(0, Math.min(subtotal, discount));
+        const { error: reserveError } = await admin.from("store_promo_codes")
+          .update({ used_count: Number(promo.used_count) + 1 }).eq("code", promoCode)
+          .eq("used_count", promo.used_count);
+        if (reserveError) return reply({ error: "Promo code could not be reserved; please retry" }, 409);
+        reservedPromo = { code: promoCode, usedCount: Number(promo.used_count) };
+      }
+      const { data: result, error: cartError } = await admin.rpc("voidcore_create_cart_orders", {
+        p_user_id: user.id,
+        p_items: normalizedItems,
+        p_full_name: fullName,
+        p_email: email,
+        p_receipt_path: receiptPath,
+        p_discount_toman: discount,
+      });
+      if (cartError) {
+        if (reservedPromo) {
+          await admin.from("store_promo_codes").update({ used_count: reservedPromo.usedCount + 0 })
+            .eq("code", reservedPromo.code).eq("used_count", reservedPromo.usedCount + 1);
+        }
+        const message = cartError.message.includes("ACTIVE_PLAN_DOWNGRADE_NOT_ALLOWED")
+          ? "Your current subscription is still active. You can buy a lower plan after it expires."
+          : cartError.message;
+        return reply({ error: message }, 400);
+      }
+      return reply({ orders: result?.orders ?? [], total: result?.total_toman ?? subtotal - discount, discount: result?.discount_toman ?? discount });
+    }
     case "create-order": {
       const productId = String(body.productId ?? "");
       const fullName = String(body.fullName ?? "").trim();
@@ -182,6 +279,10 @@ Deno.serve(async (req: Request) => {
       }
       const { data: product, error: productError } = await admin.from("store_products").select("*").eq("id", productId).eq("enabled", true).maybeSingle();
       if (productError || !product) return reply({ error: "Product is unavailable" }, 404);
+      if (product.type === "subscription") {
+        const downgradeError = await checkActivePlanDowngrade(String(product.name));
+        if (downgradeError) return reply({ error: downgradeError }, 409);
+      }
       const price = product.type === "coin" ? Number(product.price_toman ?? 0) : Number(product.prices?.[String(months)] ?? 0);
       if (!Number.isSafeInteger(price) || price <= 0) return reply({ error: "Product price is not configured" }, 400);
       let discount = 0;
