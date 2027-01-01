@@ -220,7 +220,7 @@ class VoidcoreAuthService {
     await _storage.write(key: '$_oauthVerifier.$provider', value: verifier);
     final uri = Uri.parse('$_base/auth/v1/authorize').replace(queryParameters: {
       'provider': provider,
-      'redirect_to': redirectUrl,
+      'redirect_to': Uri.parse(redirectUrl).replace(queryParameters: {'provider': provider}).toString(),
       'code_challenge': challenge,
       'code_challenge_method': 's256',
     });
