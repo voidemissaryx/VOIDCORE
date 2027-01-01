@@ -1368,7 +1368,6 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _disconnectForQuotaLimit(int pendingBytes) async {
-    if (quotaLimitReached) return;
     quotaLimitReached = true;
 
     // Flush the final locally measured bytes before stopping the tunnel.
@@ -1407,7 +1406,7 @@ class AppState extends ChangeNotifier {
 
       final volume = (entitlement['volume_bytes'] as num?)?.toInt() ?? 0;
       final used = (entitlement['used_bytes'] as num?)?.toInt() ?? 0;
-      final remaining = (volume - used).clamp(0, volume).toInt();
+      final remaining = (volume - used).clamp(0, 1 << 62).toInt();
       final pending = traffic.pendingUsageBytes.clamp(0, 1 << 62).toInt();
 
       if (_isSubscriptionQuotaExhausted(entitlement) ||
@@ -1453,6 +1452,10 @@ class AppState extends ChangeNotifier {
           await _disconnectForQuotaLimit(0);
           return;
         }
+      }
+    } on StateError catch (e) {
+      if (e.message == 'Limit Reached') {
+        await _disconnectForQuotaLimit(0);
       }
     } catch (_) {
       // A temporary API outage does not stop a tunnel while quota remains unknown.
