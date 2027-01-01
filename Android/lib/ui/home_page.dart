@@ -48,6 +48,8 @@ class _HomePageState extends State<HomePage> {
   int _unreadTicketMessages = 0;
   bool _loadingUnreadCount = false;
   int _coinBalance = 0;
+  String _storeInitialCategory = 'Coins';
+  AppState? _appState;
 
   @override
   void initState() {
@@ -61,7 +63,18 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _ticketUnreadTimer?.cancel();
+    _appState?.openStoreWorkspace = null;
     super.dispose();
+  }
+
+  void _openStoreFromPurchase() {
+    if (!mounted) return;
+    setState(() {
+      _section = _AppSection.store;
+      _storeInitialCategory = 'Plan';
+      _selectedDrawerTool = null;
+    });
+    _refreshCoinBalance();
   }
 
   Future<void> _refreshCoinBalance() async {
@@ -101,6 +114,8 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    _appState = state;
+    state.openStoreWorkspace = _openStoreFromPurchase;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
@@ -194,7 +209,7 @@ class _HomePageState extends State<HomePage> {
                 icon: Symbols.storefront_rounded,
                 selected: _section == _AppSection.store,
                 onTap: () {
-                  setState(() { _section = _AppSection.store; _selectedDrawerTool = null; });
+                  setState(() { _section = _AppSection.store; _storeInitialCategory = 'Coins'; _selectedDrawerTool = null; });
                   Navigator.pop(context);
                 },
               ),
@@ -307,7 +322,7 @@ class _HomePageState extends State<HomePage> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(11),
                 onTap: () {
-                  setState(() { _section = _AppSection.store; _selectedDrawerTool = null; });
+                  setState(() { _section = _AppSection.store; _storeInitialCategory = 'Coins'; _selectedDrawerTool = null; });
                   _refreshCoinBalance();
                 },
                 child: Container(
@@ -361,7 +376,7 @@ class _HomePageState extends State<HomePage> {
         child: _section == _AppSection.ticket
             ? const TicketInboxPage(key: ValueKey('workspace-ticket'), showAppBar: false)
             : _section == _AppSection.store
-                ? const StorePage(key: ValueKey('workspace-store'), showAppBar: false)
+                ? StorePage(key: ValueKey('workspace-store-$_storeInitialCategory'), initialCategory: _storeInitialCategory, showAppBar: false)
                 : _section == _AppSection.v2rayNg
             ? const V2rayNgPage(key: ValueKey('workspace-v2ray'))
             : _section == _AppSection.dnsChanger
