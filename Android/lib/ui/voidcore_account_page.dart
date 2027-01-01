@@ -232,6 +232,18 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     }
   }
 
+  Future<void> _signInWithGoogle() async {
+    setState(() { _busy = true; _message = null; });
+    try {
+      await _auth.signInWithGoogle();
+      if (mounted) setState(() => _message = 'Complete Google sign-in in your browser, then return to VOIDCORE.');
+    } catch (e) {
+      if (mounted) setState(() => _message = _error(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _resend() async {
     final email = (_user?['email'] ?? _email.text).toString();
     if (email.isEmpty) return;
@@ -734,6 +746,29 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
                         ],
                       ])),
                       const SizedBox(height: 18),
+                      if (!_creating && !_forgotPassword && !_awaitingVerification && !_signInCodeSent) ...[
+                        SizedBox(
+                          height: 50,
+                          child: OutlinedButton(
+                            onPressed: _busy ? null : _signInWithGoogle,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              backgroundColor: const Color(0xFF17151F),
+                              side: const BorderSide(color: Color(0xFF51465F)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                            ),
+                            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              Image.network('https://developers.google.com/identity/images/g-logo.png', width: 20, height: 20,
+                                errorBuilder: (_, __, ___) => const Text('G', style: TextStyle(color: Color(0xFF4285F4), fontWeight: FontWeight.w900, fontSize: 20))),
+                              const SizedBox(width: 12),
+                              const Text('Continue with Google', style: TextStyle(fontWeight: FontWeight.w700)),
+                            ]),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Row(children: [const Expanded(child: Divider(color: Color(0xFF393047))), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('OR', style: TextStyle(color: Colors.white54, fontSize: 11, letterSpacing: 1.2))), const Expanded(child: Divider(color: Color(0xFF393047)))]),
+                        const SizedBox(height: 18),
+                      ],
                       if (_message != null && _message!.startsWith('Your account is currently suspended.'))
                         Container(padding: const EdgeInsets.all(14), margin: const EdgeInsets.only(bottom: 14),
                           decoration: BoxDecoration(color: const Color(0xFF3A2028), borderRadius: BorderRadius.circular(12)),
