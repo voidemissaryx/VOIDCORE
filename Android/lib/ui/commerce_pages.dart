@@ -685,7 +685,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   bool get _canUseVcoin => widget.items.isNotEmpty && widget.items.every((entry){
     final item=entry['item'];
-    return item is Map && item['type']=='subscription' &&
+    return item is Map && (item['type']=='subscription' || item['type']=='sub') &&
       ((entry['quantity'] as num?)?.toInt()??1)==1;
   });
 
