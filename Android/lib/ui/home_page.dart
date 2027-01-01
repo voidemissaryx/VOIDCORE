@@ -605,7 +605,7 @@ class _PlanBannerState extends State<_PlanBanner> {
       final now = DateTime.now();
       final shouldRefresh = _entitlement == null ||
           _lastUsageSync == null ||
-          now.difference(_lastUsageSync!).inSeconds >= 30;
+          now.difference(_lastUsageSync!).inSeconds >= 5;
 
       if (shouldRefresh) {
         final result = await _auth.commerceRequest({'action': 'entitlement'});
