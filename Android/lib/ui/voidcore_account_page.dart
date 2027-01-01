@@ -518,7 +518,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
     final email = (_user?['email'] ?? '').toString();
     final verified = _user?['email_confirmed_at'] != null;
 
-    if (!_loading && _user == null) {
+    if (!_loading && _user == null && VoidcoreAuthService.isConfigured) {
       return Scaffold(
         appBar: AppBar(title: const Text('VOIDCORE Account')),
         body: SafeArea(child: Center(child: ConstrainedBox(
