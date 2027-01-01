@@ -327,6 +327,15 @@ class _StorePageState extends State<StorePage> {
   String category='Coins';
   final Map<String,String> selectedPeriods={};
   String _periodFor(Map<String,dynamic> item)=>selectedPeriods[(item['id']??item['name']).toString()]??'1';
+  String activePlan='Free';
+  DateTime? activePlanExpiresAt;
+  int _planRank(String value)=>switch(value.trim().toLowerCase()){'pro'=>2,'plus'=>1,_=>0};
+  bool _isPlanDowngrade(Map<String,dynamic> item){
+    final expires=activePlanExpiresAt;
+    return item['type']!='coin' && expires!=null && expires.isAfter(DateTime.now()) &&
+      _planRank(activePlan)>_planRank((item['name']??'').toString()) &&
+      _planRank((item['name']??'').toString())>0;
+  }
   final List<Map<String,dynamic>> basket=[];
 
   @override
@@ -342,6 +351,19 @@ class _StorePageState extends State<StorePage> {
     try {
       final v=await CommerceLocalStore.products();
       if(mounted) setState(() { items=v; });
+      try{
+        final entitlementResult=await VoidcoreAuthService().commerceRequest({'action':'entitlement'});
+        final raw=entitlementResult['entitlement'];
+        if(mounted && raw is Map){
+          final entitlement=Map<String,dynamic>.from(raw);
+          setState((){
+            activePlan=(entitlement['plan_name']??'Free').toString();
+            activePlanExpiresAt=DateTime.tryParse((entitlement['expires_at']??'').toString());
+          });
+        }
+      }catch(_){
+        // The server validates plan changes again at checkout.
+      }
     } catch (error) {
       if(mounted) setState(() {
         loadError=error.toString().replaceFirst('Exception: ', '');
@@ -378,6 +400,12 @@ class _StorePageState extends State<StorePage> {
 
 
   void addToBasket(Map<String,dynamic> item) {
+    if(_isPlanDowngrade(item)){
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('Your $activePlan subscription is still active. You can buy ${item['name']} after it expires.')),
+      );
+      return;
+    }
     final prices=item['prices'] as Map? ?? {};
     final isCoin=item['type']=='coin';
     final selected=isCoin?'1':_periodFor(item);
@@ -564,9 +592,9 @@ class _StorePageState extends State<StorePage> {
                         ])),
                     const SizedBox(height:12),
                     SizedBox(width:double.infinity,child:FilledButton.icon(
-                      onPressed:()=>addToBasket(item),
-                      icon:const Icon(Icons.add_shopping_cart_rounded),
-                      label:const Text('Add to basket'),
+                      onPressed:_isPlanDowngrade(item)?null:()=>addToBasket(item),
+                      icon:Icon(_isPlanDowngrade(item)?Icons.lock_clock_rounded:Icons.add_shopping_cart_rounded),
+                      label:Text(_isPlanDowngrade(item)?'Available after current plan expires':'Add to basket'),
                     )),
                   ]),
             ),
