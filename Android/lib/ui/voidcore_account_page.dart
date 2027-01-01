@@ -121,7 +121,7 @@ class _VoidcoreAccountPageState extends State<VoidcoreAccountPage> with WidgetsB
         padding:const EdgeInsets.all(16),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[
-            Icon(Symbols.workspace_premium_rounded,color:scheme.primary),
+            Icon(Icons.workspace_premium_rounded,color:scheme.primary),
             const SizedBox(width:9),
             Text('Your Plan',style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),
             const Spacer(),
