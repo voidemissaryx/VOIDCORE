@@ -18,6 +18,7 @@ class VoidcoreAuthService {
   static const _refresh = 'voidcore.auth.refresh';
   static const _cachedUser = 'voidcore.auth.cached_user';
   static const _oauthVerifier = 'voidcore.auth.google_pkce_verifier';
+  static const _oauthProvider = 'voidcore.auth.oauth_provider';
   static const _deviceIdKey = 'voidcore.presence.device_id';
   static const _storage = FlutterSecureStorage();
   static const redirectUrl = 'voidcore://auth-callback';
@@ -218,9 +219,10 @@ class VoidcoreAuthService {
     final verifier = base64UrlEncode(List<int>.generate(64, (_) => random.nextInt(256))).replaceAll('=', '');
     final challenge = base64UrlEncode(SHA256Digest().process(Uint8List.fromList(utf8.encode(verifier)))).replaceAll('=', '');
     await _storage.write(key: '$_oauthVerifier.$provider', value: verifier);
+    await _storage.write(key: _oauthProvider, value: provider);
     final uri = Uri.parse('$_base/auth/v1/authorize').replace(queryParameters: {
       'provider': provider,
-      'redirect_to': Uri.parse(redirectUrl).replace(queryParameters: {'provider': provider}).toString(),
+      'redirect_to': redirectUrl,
       'code_challenge': challenge,
       'code_challenge_method': 's256',
     });
@@ -236,11 +238,12 @@ class VoidcoreAuthService {
 
   /// Exchanges the one-time OAuth authorization code for a Supabase session.
   Future<void> completeOAuthSignIn(Uri uri) async {
-    final provider = (uri.queryParameters['provider'] ?? 'google').toLowerCase();
+    final provider = (await _storage.read(key: _oauthProvider) ?? 'google').toLowerCase();
     final verifierKey = '$_oauthVerifier.$provider';
     final providerError = uri.queryParameters['error_description'] ?? uri.queryParameters['error'];
     if (providerError != null && providerError.isNotEmpty) {
       await _storage.delete(key: verifierKey);
+      await _storage.delete(key: _oauthProvider);
       throw Exception(providerError);
     }
     final code = uri.queryParameters['code'];
@@ -256,6 +259,7 @@ class VoidcoreAuthService {
     }
     await _save(session);
     await _storage.delete(key: verifierKey);
+    await _storage.delete(key: _oauthProvider);
     final user = await currentUser();
     if (user == null || user['email_confirmed_at'] == null) {
       await _clear();
